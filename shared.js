@@ -1693,6 +1693,9 @@
       }
       if (typeof raw.huntDay === 'string' && raw.huntDay.length <= 10) acct.huntDay = raw.huntDay;
       acct.tower = Math.max(1, Math.min(TOWER_TOP + 1, Math.floor(Number(raw.tower)) || 1));
+      if (Array.isArray(raw.masters)) acct.masters = [...new Set(raw.masters.filter((t) => MASTERS.some((m) => m.type === t)))];
+      if (Array.isArray(raw.dances)) acct.dances = [...new Set(raw.dances.filter((id) => danceById[id]))];
+      if (typeof raw.dance === 'string' && danceById[raw.dance] && (danceById[raw.dance].price === 0 || (acct.dances || []).includes(raw.dance))) acct.dance = raw.dance;
       if (Array.isArray(raw.drones)) acct.drones = [...new Set(raw.drones.filter((id) => droneById[id]))];
       if (typeof raw.drone === 'string' && (acct.drones || []).includes(raw.drone)) acct.drone = raw.drone;
       if (Array.isArray(raw.secrets)) acct.secrets = [...new Set(raw.secrets.filter((id) => SECRETS.some((x) => x.id === id)))];
@@ -1793,6 +1796,7 @@
     const opp = robotById[match.opp];
     if (match.weekly) return 40 + match.weekly.floor * 4;
     if (match.wchallenge) return 60;
+    if (match.master) return 50;
     if (match.survival) return 5;
     if (match.mini) return 12;
     if (match.story) return 20 + match.story * 6;
@@ -2042,6 +2046,56 @@
 
   // Våningen man står på i veckans torn just nu (1 när en ny vecka börjat).
   const weeklyFloor = (acct, week) => (acct.weekly && acct.weekly.week === week ? acct.weekly.floor : 1);
+
+  // ---------- Typmästarna ----------
+  // En mästare för varje typ: den starkaste roboten av den typen (som en boss, se MASTER_TIER i
+  // game.js). Första vinsten mot en mästare ger mynt, en låda och mästarens märke
+  // (acct.masters). Alla märken ger Stormästare-priset.
+  const MASTER_COINS = 200;
+  const MASTER_BOXES = 1;
+  const GRANDMASTER_COINS = 2000;
+  const GRANDMASTER_BOXES = 5;
+  function masterFor(type) {
+    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.mimic && !r.royal
+      && r.id !== 'wildcard' && r.rarity !== 'super' && r.rarity !== 'divine';
+    const pool = ROBOTS.filter(ok);
+    pool.sort((a, b) => (b.types[0] === type) - (a.types[0] === type) || RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.hp - a.hp);
+    return pool.length ? pool[0].id : null;
+  }
+  const MASTERS = Object.keys(TYPES).map((type) => ({ type, opp: masterFor(type) })).filter((m) => m.opp);
+
+  // ---------- Segerdanser ----------
+  // Roboten dansar när man vinner. Jubel har alla; de andra köps i Butiken (acct.dances), och
+  // man väljer en (acct.dance).
+  const DANCES = [
+    { id: 'jubel', icon: '🙌', name: 'Jubel', price: 0, desc: 'Båda armarna upp i luften.' },
+    { id: 'snurr', icon: '🌀', name: 'Snurren', price: 300, desc: 'Snurrar runt, runt, runt.' },
+    { id: 'hopp', icon: '🦘', name: 'Hoppdansen', price: 400, desc: 'Studsar upp och ner av glädje.' },
+    { id: 'vinka', icon: '👋', name: 'Vinka', price: 300, desc: 'Vinkar till publiken.' },
+    { id: 'flex', icon: '💪', name: 'Muskler', price: 500, desc: 'Visar hur stark den är.' },
+    { id: 'robot', icon: '🤖', name: 'Robotdansen', price: 600, desc: 'Den klassiska ryckiga robotdansen.' },
+  ];
+  const danceById = Object.fromEntries(DANCES.map((d) => [d.id, d]));
+  function setDance(acct, id) {
+    const d = danceById[id];
+    if (!d) return { error: 'Den dansen finns inte.' };
+    acct.dances = acct.dances || [];
+    if (d.price > 0 && !acct.dances.includes(id)) {
+      if ((acct.coins || 0) < d.price) return { error: `Du behöver ${d.price - (acct.coins || 0)} mynt till.` };
+      acct.coins -= d.price;
+      acct.dances.push(id);
+    }
+    acct.dance = id;
+    return { dance: id };
+  }
+
+  // ---------- Dagens hjälte ----------
+  // Varje dag är en robot dagens hjälte (samma för alla). Spelar man med den blir den starkare
+  // i matchen (game.js) och man får dubbel XP.
+  function dailyHero(day) {
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.mimic && !r.royal && r.id !== 'wildcard');
+    return pool[hashName(`hjälte-${day}`) % pool.length].id;
+  }
 
   // ---------- Drönare ----------
   // Köps i Butiken och flyger bredvid ens robot i alla matcher mot AI (se updateDrone i game.js).
@@ -2428,6 +2482,12 @@
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: challengeOpponent(week), wchallenge: { week, rule: rule.id } };
     }
+    if (mode === 'master') {
+      const m = MASTERS.find((x) => x.type === target);
+      if (!m) return { error: 'Den mästaren finns inte.' };
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: m.opp, master: m.type };
+    }
     if (mode === 'story') {
       const ch = acct.story || 1;
       if (ch > STORY_TOP) return { error: 'Du har redan klarat hela berättelsen!' };
@@ -2525,6 +2585,7 @@
     // XP och nivåer: varje match ger XP (mer för svårare motståndare), se xpFor().
     ensureXp(acct);
     result.xp = xpFor(match, won);
+    if (isDay(today) && match.robot === dailyHero(today)) { result.xp *= 2; result.hero = true; } // dagens hjälte
     result.levelUps = addXp(acct, result.xp, rng);
     result.seasonUps = addSeasonXp(acct, result.xp, Date.now());
     const weeklyDone = result.weekly === WEEKLY_TOP;
@@ -2603,7 +2664,21 @@
         acct.winsToBox = (acct.winsToBox || 0) + 1;
         if (acct.winsToBox >= WINS_PER_BOX) { acct.winsToBox = 0; acct.boxes += 1; } else result.box = false;
       }
-      if (match.wchallenge) {
+      if (match.master) {
+        acct.masters = acct.masters || [];
+        result.master = match.master;
+        if (!acct.masters.includes(match.master)) {
+          acct.masters.push(match.master);
+          acct.boxes += MASTER_BOXES;
+          result.coins += addCoins(acct, MASTER_COINS);
+          result.masterNew = true;
+          if (MASTERS.every((m) => acct.masters.includes(m.type))) {
+            acct.boxes += GRANDMASTER_BOXES;
+            result.coins += addCoins(acct, GRANDMASTER_COINS);
+            result.grandmaster = true;
+          }
+        }
+      } else if (match.wchallenge) {
         const { week } = match.wchallenge;
         if (acct.challengeWon !== week) {
           acct.challengeWon = week;
@@ -2783,6 +2858,10 @@
       storyBeaten: !!acct.storyBeaten,
       drones: [...(acct.drones || [])],
       drone: acct.drone || null,
+      masters: [...(acct.masters || [])],
+      dances: [...(acct.dances || [])],
+      dance: acct.dance || 'jubel',
+      hero: isDay(today) ? dailyHero(today) : null,
       secrets: [...(acct.secrets || [])],
       secretJumps: acct.secretJumps || 0,
       lossRow: acct.lossRow || 0,
@@ -3176,6 +3255,7 @@
     WEEKLY_TOP, WEEKLY_TOP_COINS, WEEKLY_TOP_BOXES, weekOf, weeklyOpponent, weeklyFloor,
     CHALLENGE_RULES, CHALLENGE_COINS, CHALLENGE_BOXES, challengeRule, challengeOpponent,
     STORY, STORY_TOP, storyCoins, STORY_TOP_BOXES, restartStory,
+    MASTERS, MASTER_COINS, MASTER_BOXES, GRANDMASTER_COINS, GRANDMASTER_BOXES, DANCES, danceById, setDance, dailyHero,
     DRONES, droneById, setDrone, SECRETS, SECRET_JUMPS, SECRET_LOSSES, unlockSecrets,
     SURVIVAL_COINS, SURVIVAL_BOX_EVERY, SURVIVAL_MAX, SURVIVAL_WAVE_MS, MINIGAMES, MINIGAME_COINS,
     TOURNEY_ROUNDS, TOURNEY_COINS, TOURNEY_WIN_COINS, TOURNEY_WIN_BOXES,

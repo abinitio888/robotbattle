@@ -180,6 +180,7 @@
         <p class="hint">Välj vilken robot du vill spela med — klicka på ett kort. Sedan går du ut i staden.</p>
         <p id="collection" class="hint"></p>
         <p id="level-info" class="hint"></p>
+        <p id="select-hero" class="hint"></p>
         <div class="bar xp"><div id="xp-fill" class="fill xp"></div></div>
         <div class="buttons">
           <button id="btn-teleport" type="button" class="teleport-btn">🚶 Gå ut i staden (Enter)</button>
@@ -389,6 +390,15 @@
         <button id="btn-wchallenge-back" type="button" class="linklike">Tillbaka till staden</button>
       </section>
 
+      <section id="screen-masters" hidden>
+        <h2>🥋 Typmästarna</h2>
+        <p class="hint">En mästare för varje typ. De är starka som bossar och blir arga när de har halva livet kvar. Välj en robot med typfördel!</p>
+        <p id="masters-status" class="hint"></p>
+        <div id="masters-list" class="shop-list"></div>
+        <p id="masters-error" class="hint"></p>
+        <button id="btn-masters-back" type="button" class="linklike">Tillbaka till staden</button>
+      </section>
+
       <section id="screen-survival" hidden>
         <h2>🌊 Överlevnad</h2>
         <p class="hint">Robotarna kommer i vågor: först en, sedan fler och fler, och de blir starkare för varje våg. Mellan vågorna får du tillbaka lite liv. Hur långt klarar du dig?</p>
@@ -509,6 +519,7 @@
         <p id="shop-coins" class="shop-coins"></p>
         <div id="shop-list" class="shop-list"></div>
         <div id="shop-drones" class="shop-skins"></div>
+        <div id="shop-dances" class="shop-skins"></div>
         <div id="shop-skins" class="shop-skins"></div>
         <p id="shop-error" class="hint"></p>
         <button id="btn-shop-back" type="button" class="linklike">Tillbaka</button>

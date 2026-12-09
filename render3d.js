@@ -1239,6 +1239,16 @@
       front = -1.25; // båda armarna uppe framför kroppen
       back = -1.1;
     }
+    if (p.dance) {
+      // Segerdanserna (Shared.DANCES).
+      const d = p.danceT || 0;
+      if (p.dance === 'jubel') { front = -2.8 + Math.sin(d * 10) * 0.25; back = -2.8 + Math.sin(d * 10 + 1.5) * 0.25; }
+      else if (p.dance === 'vinka') { front = -2.6 + Math.sin(d * 12) * 0.5; back = 0.15; }
+      else if (p.dance === 'flex') { const k = Math.abs(Math.sin(d * 4)); front = -1.5 - k; back = -1.5 - k; }
+      else if (p.dance === 'robot') { const k = Math.round(Math.sin(d * 4) * 2) / 2; front = -1 + k; back = -1 - k; rig.root.rotation.y += k * 0.6; }
+      else if (p.dance === 'snurr') { front = -1.55; back = -1.55; rig.root.rotation.y += d * 9; }
+      else if (p.dance === 'hopp') { front = -2.6; back = -2.6; rig.root.position.y += Math.abs(Math.sin(d * 6)) * 45; }
+    }
     rig.shield.visible = !!p.blocking && !sil;
     if (rig.shield.visible) rig.shield.material.opacity = (0.35 + 0.15 * Math.sin(t * 14)) * alpha;
     // 2D vrider medurs med y nedåt; i 3D med y uppåt blir samma vinkel spegelvänd.
@@ -1875,6 +1885,15 @@
       mine: makePool(scene, () => new THREE.Mesh(cyl(14, 14, 6, 16), new THREE.MeshStandardMaterial({ color: '#888888' }))),
       mineLight: makePool(scene, () => new THREE.Mesh(sphere(4), basic('#ffd93d'))),
       // Laserspåret: en glödande platta per bit laserfält, i robotens ögonfärg.
+      powerup: makePool(scene, () => {
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.BoxGeometry(34, 34, 34), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.45, roughness: 0.4 }));
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(30, 2.5, 8, 28), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        ring.rotation.x = Math.PI / 2;
+        g.add(m, ring);
+        g.userData = { m, ring };
+        return g;
+      }),
       trail: makePool(scene, () => new THREE.Mesh(box(26, 3, 26), new THREE.MeshBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }))),
       particle: makePool(scene, () => new THREE.Mesh(box(5, 5, 5), basic('#ffffff', 1))),
       halo: makePool(scene, () => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.035, 8, 64), basic('#fff3b0', 0.9, true)); m.rotation.x = -Math.PI / 2; return m; }),
@@ -2327,6 +2346,18 @@
       if (s.ball) {
         ball.position.set(wx(s.ball.x), wy(s.ball.y), s.ball.z);
         ball.rotation.z = -s.ball.spin;
+      }
+      // Kraftlådorna: en lysande låda som snurrar och guppar, med en ring runt.
+      for (const pu of s.powerups || []) {
+        const g = pools.powerup.get();
+        const { m, ring } = g.userData;
+        m.material.color.set(pu.color);
+        m.material.emissive.set(pu.color);
+        ring.material.color.set(pu.color);
+        m.rotation.y = pu.t * 2;
+        m.rotation.x = 0.3;
+        g.position.set(wx(pu.x), wy(pu.y) + 24 + Math.sin(pu.t * 4) * 6, pu.z);
+        ring.position.y = -20 - Math.sin(pu.t * 4) * 6;
       }
       // Drönaren: en liten kropp med en snurrande rotor.
       drone.visible = !!s.drone;

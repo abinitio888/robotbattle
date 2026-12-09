@@ -108,6 +108,7 @@ function hurt(target, dmg, dirX, knock, source) {
   if (target.giantT > 0) { dmg *= 0.7; knock = 0; } // Bastions jätteform
   if (target.miniT > 0) knock *= 1.3; // liten och lätt
   if (source.giantT > 0 && source.act && source.act.kind === 'punch') dmg *= 1.6;
+  if (source.powerT > 0) dmg *= 2; // kraftlådan
   if (target.passive === 'shell' && target.shellCd <= 0 && source !== target) { // Pansarskal
     dmg *= 0.25;
     target.shellCd = 4;
@@ -1202,6 +1203,8 @@ class Fighter {
     this.flash = Math.max(0, this.flash - dt);
     this.atkCd = Math.max(0, this.atkCd - dt * (this.buffT > 0 ? 2 : 1));
     if (this.moveCd) for (const k in this.moveCd) this.moveCd[k] = Math.max(0, this.moveCd[k] - dt);
+    this.speedT = Math.max(0, (this.speedT || 0) - dt); // kraftlådan SUPERFART
+    this.powerT = Math.max(0, (this.powerT || 0) - dt); // kraftlådan DUBBEL SKADA
     this.dodgeCd = Math.max(0, (this.dodgeCd || 0) - dt);
     this.buffT = Math.max(0, this.buffT - dt);
     if (this.giantT > 0) this.giantT = Math.max(0, this.giantT - dt);
@@ -1252,7 +1255,7 @@ class Fighter {
           this.jumpHeld = !!input.jump;
         } else {
           // Vargblod: Fenrir springer fortare under halva HP.
-          const rage = this.passive === 'bloodrage' && this.hp < this.maxHp * 0.5 ? 1.2 : 1;
+          const rage = (this.passive === 'bloodrage' && this.hp < this.maxHp * 0.5 ? 1.2 : 1) * (this.speedT > 0 ? 1.5 : 1);
           walk = rooted ? 0 : input.dir * this.def.speed * (this.buffT > 0 ? 1.35 : 1) * game.arena.speedMul * slow * rage * (this.miniT > 0 ? 1.45 : this.giantT > 0 ? 0.85 : 1);
           walkZ = rooted ? 0 : (input.depth || 0) * this.def.speed * DEPTH_SPEED * (this.buffT > 0 ? 1.35 : 1) * game.arena.speedMul * slow * rage * (this.miniT > 0 ? 1.45 : this.giantT > 0 ? 0.85 : 1);
           if (input.jump && this.onGround && !rooted) {
@@ -1898,6 +1901,8 @@ function storyTier(ch) {
   const boss = Shared.STORY[ch - 1].boss;
   return { skill, enrageMax: 1 + 1.4 * t, enrageSeconds: 70, hpMul: boss ? 2.4 : 1 + 0.5 * t };
 }
+// Typmästarna: starka som en boss, med två faser.
+const MASTER_TIER = { skill: BOSS_TIERS.hard.skill, enrageMax: 2, enrageSeconds: 60, hpMul: 1.6 };
 // Veckans utmaning: en stark motståndare, ungefär som en boss.
 const WCHALLENGE_TIER = { skill: SKILL_HARD, enrageMax: 1.8, enrageSeconds: 60, hpMul: 1.3 };
 
@@ -2081,6 +2086,12 @@ function aiInput(f, o, brain, dt) {
       if (Math.random() < 0.3) brain.kick = true; else brain.attack = true;
     } else brain.retreat = rand(0.35, 0.8);
     if (!f.onGround && f.vy > -100 && dist < reach && Math.random() < 0.3 * k.attack) brain.kick = true; // stampa
+    const pu = (game.powerups || [])[0];
+    if (pu && pu.y >= FLOOR - 5 && Math.random() < 0.45) { // springer efter kraftlådan
+      brain.dir = Math.abs(pu.x - f.x) > 10 ? Math.sign(pu.x - f.x) : 0;
+      brain.depth = Math.abs(pu.z - f.z) > 12 ? Math.sign(pu.z - f.z) : 0;
+      brain.attack = false;
+    }
 
     if (f.energy >= specialCost(f) && Math.random() < k.special && wantsSpecial(f, o, dist)) brain.special = true;
     if (f.onGround && Math.random() < k.jitter) brain.jump = true;
@@ -2299,6 +2310,7 @@ const screens = {
   minigames: document.getElementById('screen-minigames'),
   editor: document.getElementById('screen-editor'),
   wchallenge: document.getElementById('screen-wchallenge'),
+  masters: document.getElementById('screen-masters'),
   home: document.getElementById('screen-home'),
   bygge: document.getElementById('screen-bygge'),
   mimik: document.getElementById('screen-mimik'),
@@ -2475,7 +2487,10 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   showArenaLabel(game.arena);
   if (game.weather) hud.arena.textContent += ` · ${WEATHERS[game.weather].icon} ${WEATHERS[game.weather].name}: ${WEATHERS[game.weather].desc}`;
 
-  const pDef = applyEquipment(myDef(robotById[started.match.robot]));
+  let pDef = applyEquipment(myDef(robotById[started.match.robot]));
+  // Dagens hjälte: starkare i matchen (och dubbel XP, se Shared.finishMatch).
+  game.hero = game.acct.hero === started.match.robot;
+  if (game.hero) pDef = { ...pDef, hp: Math.round(pDef.hp * 1.2), punch: pDef.punch * 1.2 };
   const oppDef = robotById[started.match.opp]; // en eventuell AI-joker är alltid namnlös, får förvalet
   game.elite = !!started.match.elite;
   game.champion = !!started.match.champion;
@@ -2485,15 +2500,16 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.event = started.match.event !== undefined;
   game.daily = !!started.match.daily;
   game.story = started.match.story || 0;
+  game.master = started.match.master || null;
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen är jättestor
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = game.boss || game.event || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || game.event || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2513,8 +2529,9 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.training = null;
   resetArena();
   announceMimic(game.player, game.ai);
-  hud.namePlayer.textContent = `DU (nivå ${game.acct.level}) · ${displayName(pDef, true)}${game.stake ? ' (insats)' : ''}`;
+  hud.namePlayer.textContent = `${game.hero ? '⭐ ' : ''}DU (nivå ${game.acct.level}) · ${displayName(pDef, true)}${game.stake ? ' (insats)' : ''}`;
   hud.nameAi.textContent = game.event ? `👹 JÄTTEBOSSEN · ${aDef.name}`
+    : game.master ? `🥋 ${Shared.TYPES[game.master].label.toUpperCase()}MÄSTAREN · ${aDef.name}`
     : game.story ? `📚 KAPITEL ${game.story} · ${game.story === Shared.STORY_TOP ? 'ROSTKUNGEN' : aDef.name}`
     : game.wchallenge ? `🎯 ${game.wchallenge.icon} ${game.wchallenge.name.toUpperCase()} · ${aDef.name}`
     : game.daily ? `📅 DAGENS UTMANING · ${aDef.name}`
@@ -2531,6 +2548,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   if (game.mini === 'soccer') setupSoccer();
   if (game.mini === 'sumo') hud.nameAi.textContent = `🥋 SUMO · ${game.ai.def.name}`;
   if (game.wchallenge) game.superBanner = { name: `${game.wchallenge.icon} ${game.wchallenge.name}: ${game.wchallenge.desc}`, t: 3, mine: true };
+  else if (game.hero) game.superBanner = { name: '⭐ DAGENS HJÄLTE: starkare och dubbel XP!', t: 2.5, mine: true };
   showScreen(null);
 }
 
@@ -2554,6 +2572,8 @@ function resetArena() {
   game.superBanner = null;
   game.winner = null;
   game.result = null;
+  game.powerups = [];
+  game.powerT = rand(7, 10);
   game.hitTaken = false;
   game.jumps = 0;
   game.punches = 0;
@@ -2774,6 +2794,45 @@ function pickWeather() {
 }
 // Blixten har ingen ägare; den här låtsasroboten står för skadan.
 const SKY = { def: { types: ['elektrisk'], scale: 1, name: 'Blixten' }, energy: 0, act: null, enrage: 1, x: 0, z: 0, y: FLOOR, hp: 1, dead: false };
+// ---------- Kraftlådor ----------
+// Ibland faller en låda ner på banan i matcher mot AI. Den som först går fram till den får
+// kraften en stund: snabbare fart, dubbel skada eller en sköld som stoppar all skada.
+const POWERUPS = {
+  fart: { icon: '⚡', name: 'SUPERFART', color: '#ffe066', t: 6 },
+  kraft: { icon: '💪', name: 'DUBBEL SKADA', color: '#ff4f4f', t: 5 },
+  skold: { icon: '🛡', name: 'SKÖLD', color: '#3ee8ff', t: 4 },
+};
+function updatePowerups(dt, fighters) {
+  if (game.mini || game.online || game.training) return;
+  game.powerT -= dt;
+  if (game.powerT <= 0 && !game.powerups.length) {
+    game.powerT = rand(10, 15);
+    const kinds = Object.keys(POWERUPS);
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    game.powerups.push({ kind, color: POWERUPS[kind].color, x: rand(W * 0.2, W * 0.8), z: rand(-DEPTH * 0.6, DEPTH * 0.6), y: FLOOR - 520, vy: 0, t: 0 });
+    game.superBanner = { name: '🎁 En kraftlåda faller ner — ta den först!', t: 1.6, mine: true };
+  }
+  for (const pu of game.powerups) {
+    pu.t += dt;
+    if (pu.y < FLOOR) { pu.vy += 900 * dt; pu.y = Math.min(FLOOR, pu.y + pu.vy * dt); }
+    const f = fighters.find((x) => x && !x.dead && x !== game.ballF && Math.abs(x.x - pu.x) < x.w / 2 + 26
+      && Math.abs((x.z || 0) - pu.z) < x.d / 2 + 26 && pu.y > x.y - x.h - 20);
+    if (f) { grabPowerup(f, pu); pu.done = true; }
+    if (pu.t > 15) pu.done = true;
+  }
+  game.powerups = game.powerups.filter((pu) => !pu.done);
+}
+function grabPowerup(f, pu) {
+  const p = POWERUPS[pu.kind];
+  if (pu.kind === 'fart') f.speedT = p.t;
+  if (pu.kind === 'kraft') f.powerT = p.t;
+  if (pu.kind === 'skold') { f.shieldT = p.t; f.invuln = Math.max(f.invuln, p.t); }
+  sparks(pu.x, FLOOR - 20, p.color, 24, pu.z);
+  const mine = f === game.player;
+  game.superBanner = { name: `${p.icon} ${mine ? 'DU' : f.def.name.toUpperCase()} TOG ${p.name}!`, t: 1.4, mine };
+  if (mine) Sound.quest();
+}
+
 function allFighters() {
   return [game.player, game.ai, ...(game.allies || []).map((a) => a.f), ...(game.foes || []).map((x) => x.f)].filter((f) => f && !f.dead);
 }
@@ -3285,7 +3344,7 @@ function endMatch() {
   game.phase = 'over';
   game.slowMo = 1.2;
   game.winner = won ? game.player : game.ai;
-  game.overT = 1.6;
+  game.overT = won && !game.player.dead ? 3.6 : 1.6; // längre när man vann: segerdansen
   game.result = null;
   setTimeout(() => (won ? Sound.win() : Sound.lose()), 800); // efter K.O.-smällen
   const token = game.matchToken;
@@ -3311,6 +3370,8 @@ function fightAgain() {
     if (game.result && game.result.story) showStory(); // läs nästa kapitel först
     else if ((game.acct.story || 1) <= Shared.STORY_TOP) startMatch('story');
     else showHub();
+  } else if (game.master) {
+    showMasters();
   } else if (game.wchallenge) {
     if (game.acct.wchallenge.won) showHub();
     else startMatch('wchallenge');
@@ -3531,6 +3592,10 @@ function showSelect() {
   game.phase = 'select';
   if (game.mode === 'stake' && !canStake()) game.mode = 'normal';
   if (!game.acct.inv[game.selectedId]) game.selectedId = Object.keys(game.acct.inv)[0];
+  const hero = game.acct.hero && robotById[game.acct.hero];
+  byId('select-hero').textContent = !hero ? ''
+    : game.acct.inv[hero.id] ? `⭐ Dagens hjälte är ${hero.name} — och du har den! Spela med den: den blir starkare och du får dubbel XP.`
+      : `⭐ Dagens hjälte är ${hero.name}. Har du den blir den starkare och ger dubbel XP i dag.`;
 
   const cards = byId('cards');
   cards.replaceChildren();
@@ -3701,6 +3766,23 @@ function showShop(message) {
     dgrid.append(row);
   }
   drones.append(dgrid);
+  const dances = byId('shop-dances');
+  dances.replaceChildren(el('p', 'quests-title', '🕺 Segerdanser — din robot dansar när du vinner'));
+  const dagrid = el('div', 'shop-list');
+  for (const d of Shared.DANCES) {
+    const owned = d.price === 0 || (game.acct.dances || []).includes(d.id);
+    const on = (game.acct.dance || 'jubel') === d.id;
+    const row = el('div', `shop-item${owned ? ' owned' : ''}`);
+    const info = el('div', 'shop-info');
+    info.append(el('div', 'name', `${d.icon} ${d.name}`), el('div', 'stats', d.desc));
+    const btn = worldButton(on ? 'Vald ✓' : owned ? 'Välj' : `Köp · ${d.price} 🪙`, async () => {
+      try { const r = await net.setDance(d.id); applyAcct(r.acct); } catch (e) { showShop(e.message); return; }
+      showShop(`Din robot dansar nu ${d.name} när du vinner!`);
+    }, { disabled: on || (!owned && (game.acct.coins || 0) < d.price) });
+    row.append(info, btn);
+    dagrid.append(row);
+  }
+  dances.append(dagrid);
   // Skins: ändrar hur en robot ser ut. Sätts på i Garaget.
   const skins = byId('shop-skins');
   skins.replaceChildren(el('p', 'quests-title', '🎨 Skins — sätt på vilken robot du vill i Garaget'));
@@ -3954,6 +4036,7 @@ const GUIDE = [
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
   { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken. Dash, dashslag och stamp måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
+  { icon: '🎁', title: 'Kraftlådor, mästare och danser', text: 'Ibland faller en kraftlåda ner mitt i matchen: ⚡ superfart, 💪 dubbel skada eller 🛡 sköld — spring dit först! 🥋 Typmästarna vaktar varsin typ: besegra dem och samla märken. Varje dag är en robot ⭐ Dagens hjälte och ger dubbel XP. Och i Butiken kan du köpa segerdanser.' },
   { icon: '🛡', title: 'Blockera och undvik', text: 'Håll F för att blockera: du tar bara en fjärdedel av skadan, men blocket går sönder om du tar för många slag i rad. Ett steg åt sidan räddar dig ofta — skott flyger längs en linje.' },
   { icon: '💥', title: 'Kombinationer', text: 'Slå tre slag i rad som träffar snabbt: det tredje gör DUBBEL skada och knuffar iväg motståndaren. Eller slå två slag och tryck sedan E direkt — då gör specialattacken 50 % mer skada!' },
   { icon: '🆕', title: 'Nytt i staden', text: '📖 Samlaralbumet: samla alla robotar av en typ och få ett pris. 🏠 Mitt hem: ställ upp dina favoritrobotar. 📅 Dagens utmaning: en ny stark robot varje dag. 🛡 Klankrig i Klanhuset varje vecka. 🔧 Robotbygge i garaget: sätt ihop din egen robot!' },
@@ -4337,6 +4420,36 @@ function showStory() {
   showScreen('story');
 }
 
+// ---------- Typmästarna ----------
+function showMasters(msg) {
+  game.phase = 'masters';
+  const won = game.acct.masters || [];
+  byId('masters-status').textContent = won.length === Shared.MASTERS.length
+    ? `👑 Du är STORMÄSTARE — alla ${Shared.MASTERS.length} märken! Du kan utmana mästarna igen när du vill.`
+    : `Märken: ${won.length} av ${Shared.MASTERS.length}. Varje ny mästare ger ${Shared.MASTER_COINS} 🪙 och en låda. Alla märken: ${Shared.GRANDMASTER_COINS} 🪙 och ${Shared.GRANDMASTER_BOXES} lådor!`;
+  byId('masters-error').textContent = msg || '';
+  const list = byId('masters-list');
+  list.replaceChildren();
+  for (const m of Shared.MASTERS) {
+    const def = robotById[m.opp];
+    const t = Shared.TYPES[m.type];
+    const beaten = won.includes(m.type);
+    const row = el('div', `shop-item${beaten ? ' owned' : ''}`);
+    const info = el('div', 'shop-info');
+    const name = el('div', 'name', `${beaten ? '🏅' : '🥋'} ${t.label}mästaren`);
+    name.style.color = t.color;
+    info.append(name, el('div', 'stats', `${def.name}${beaten ? ' — besegrad!' : ''}`));
+    const btn = worldButton(beaten ? '⚔ Igen' : '⚔ Utmana', async () => {
+      await startMatch('master', m.type);
+      const err = byId('select-error').textContent;
+      if (game.phase === 'masters' && err) byId('masters-error').textContent = err;
+    });
+    row.append(info, btn);
+    list.append(row);
+  }
+  showScreen('masters');
+}
+
 // ---------- Veckans utmaning ----------
 function showWChallenge() {
   game.phase = 'wchallenge';
@@ -4662,6 +4775,7 @@ const STATIONS = [
   { id: 'clan', name: 'Klanhuset', emoji: '🛡', color: '#a07bff', x: 1620, z: -120 },
   { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 1620, z: 120 },
   { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1810, z: 120 },
+  { id: 'masters', name: 'Typmästarna', emoji: '🥋', color: '#ff9a2a', x: 630, z: -120 },
   { id: 'survival', name: 'Överlevnad', emoji: '🌊', color: '#3ea8ff', x: 1810, z: -120 },
   { id: 'minigames', name: 'Minispel', emoji: '🎮', color: '#ffd93d', x: 2420, z: -120 },
   { id: 'editor', name: 'Banbyggaren', emoji: '🧱', color: '#ffb347', x: 2420, z: 120 },
@@ -4696,6 +4810,7 @@ const STATION_HINT = {
   minigames: 'sumo och robotfotboll',
   editor: 'bygg en egen bana och dela koden med en kompis',
   wchallenge: 'en ny knasig regel varje vecka — vinn och få ett fint pris',
+  masters: 'en mästare för varje typ — samla alla märken!',
 };
 const HUB_HINT = 'Gå med WASD eller piltangenterna. Gå fram till en portal och tryck MELLANSLAG/J.';
 
@@ -4880,6 +4995,7 @@ function enterStation(id) {
     case 'minigames': showMinigames(); break;
     case 'editor': showEditor(); break;
     case 'wchallenge': showWChallenge(); break;
+    case 'masters': showMasters(); break;
     case 'home': showHome(); break;
     case 'garage': game.fromHub = true; showSelect(); break;
     case 'boxes':
@@ -5310,6 +5426,7 @@ byId('btn-story-restart').addEventListener('click', async () => {
   showStory();
 });
 byId('btn-wchallenge-back').addEventListener('click', showHub);
+byId('btn-masters-back').addEventListener('click', showHub);
 byId('btn-wchallenge-fight').addEventListener('click', async () => {
   await startMatch('wchallenge');
   const err = byId('select-error').textContent;
@@ -5473,6 +5590,18 @@ function showResult() {
     } else {
       celebrate(r.story === Shared.STORY_TOP ? '🏆 DU RÄDDADE ROBOTSTAD IGEN!' : `📚 KAPITEL ${r.story} KLART!`, r.story === Shared.STORY_TOP ? 'Rostkungen är besegrad!' : `Nästa: ${Shared.STORY[r.story].title}`, r.story === Shared.STORY_TOP);
     }
+  } else if (r.won && r.master) {
+    const label = Shared.TYPES[r.master].label;
+    const n = (game.acct.masters || []).length;
+    if (r.grandmaster) {
+      text = `👑 Du har besegrat ALLA typmästare! Du är STORMÄSTARE och fick ${Shared.GRANDMASTER_COINS} 🪙 och ${Shared.GRANDMASTER_BOXES} lådor!`;
+      celebrate('👑 STORMÄSTARE!', `Alla ${Shared.MASTERS.length} mästare besegrade!`, true);
+    } else if (r.masterNew) {
+      text = `🥋 Du besegrade ${label.toLowerCase()}mästaren och fick märket! ${n}/${Shared.MASTERS.length} märken. +${Shared.MASTER_COINS} 🪙 och en låda.`;
+      celebrate(`🥋 ${label.toUpperCase()}MÄSTAREN BESEGRAD!`, `Märke ${n} av ${Shared.MASTERS.length}`, n % 6 === 0);
+    } else {
+      text = `🥋 Du besegrade ${label.toLowerCase()}mästaren igen! ${boxLine(r)}`;
+    }
   } else if (r.won && r.wchallenge) {
     text = `🎯 Du klarade veckans utmaning! Du fick ${Shared.CHALLENGE_COINS} 🪙 och en låda.`;
     celebrate('🎯 VECKANS UTMANING KLARAD!', `${Shared.CHALLENGE_COINS} 🪙 + en låda!`, true);
@@ -5522,6 +5651,8 @@ function showResult() {
     text = '👹 Jättebossen var för stark den här gången. Försök igen medan den är kvar i staden!';
   } else if (game.story) {
     text = `📚 ${Shared.STORY[game.story - 1].boss ? 'Rostkungen' : robotById[game.matchToken.opp].name} var för stark den här gången. Kapitlet väntar på dig — försök igen!`;
+  } else if (game.master) {
+    text = `🥋 ${Shared.TYPES[game.master].label}mästaren var för stark den här gången. Tips: välj en robot med typfördel!`;
   } else if (game.wchallenge) {
     text = '🎯 Veckans utmaning var för svår den här gången. Försök igen — den finns kvar hela veckan!';
   } else if (game.daily) {
@@ -5537,6 +5668,7 @@ function showResult() {
       : 'Vinn en match för att få en låda.';
   }
   if (r.coins) text += ` +${r.coins} 🪙 mynt.`;
+  if (r.hero) text += ' ⭐ Dagens hjälte: dubbel XP!';
   if (r.xp) text += ` +${r.xp} XP (nivå ${game.acct.level}: ${game.acct.xp}/${game.acct.xpNeeded} XP).`;
   for (const up of r.levelUps || []) celebrate(`⬆️ NIVÅ ${up.level}!`, `Du fick ${robotById[up.prize].name} som pris!`, up.level % 5 === 0);
   for (const up of r.seasonUps || []) {
@@ -5576,6 +5708,7 @@ function showResult() {
   const tr = game.acct.tourney;
   byId('btn-again').textContent = game.event ? '👹 Tillbaka till staden (Enter)'
     : game.story ? ((game.acct.story || 1) > Shared.STORY_TOP ? '🏆 Tillbaka till staden (Enter)' : r.story ? `📚 Till kapitel ${game.acct.story} (Enter)` : '📚 Försök igen (Enter)')
+    : game.master ? '🥋 Till mästarna (Enter)'
     : game.survival ? '🌊 Försök igen (Enter)'
     : game.mini ? '🎮 Spela igen (Enter)'
     : game.wchallenge ? (r.wchallenge ? '🏙 Tillbaka till staden (Enter)' : '🎯 Försök igen (Enter)')
@@ -6192,6 +6325,8 @@ function beginFriendMatch(isHost, payload) {
   game.bossTier = null;
   game.bossPhases = false;
   game.wchallenge = null;
+  game.master = null;
+  game.hero = false;
   game.story = 0;
   game.mini = null;
   game.weather = null;
@@ -6886,7 +7021,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -6945,6 +7080,7 @@ function update(dt) {
     updateSupers(dt);
     if (fighting) {
       updateWeather(dt);
+      updatePowerups(dt, [player, ai, ...game.allies.map((a) => a.f), ...game.foes.map((x) => x.f)]);
       updateDrone(dt);
       if (game.mini === 'sumo') updateSumo();
       if (game.mini === 'soccer') updateSoccer(dt);
@@ -7319,6 +7455,14 @@ function fighterPose(f, opp) {
 function drawFighter(f, isPlayer, mysterious) {
   const pose = fighterPose(f);
   if (mysterious) pose.silhouette = true;
+  if (f === game.player && game.phase === 'over' && game.winner === f && !f.dead && !game.online && game.overT < 2.6) {
+    // Segerdansen i 2D: studsar, och armarna upp (snurren vänder sig fram och tillbaka).
+    const d = performance.now() / 1000;
+    const dance = game.acct.dance || 'jubel';
+    pose.y -= Math.abs(Math.sin(d * 6)) * (dance === 'hopp' ? 45 : 14);
+    if (dance === 'snurr' || dance === 'robot') pose.facing = Math.sin(d * (dance === 'snurr' ? 9 : 4)) > 0 ? 1 : -1;
+    else { pose.actKind = 'special'; pose.actT = 0.5; pose.actDur = 1; }
+  }
   const a = f.act;
 
   const lift = clamp((FLOOR - f.y) / 160, 0, 1);
@@ -7506,14 +7650,19 @@ function draw() {
       // Var och en tittar på sitt eget mål (i en lagstrid), annars på motståndaren.
       const aiPose = fighterPose(ai, ai.target || player);
       if (game.boss) aiPose.silhouette = true;
-      fighters.push({ f: ai, pose: aiPose }, { f: player, pose: fighterPose(player, player.target || ai), isPlayer: true });
+      const pPose = fighterPose(player, player.target || ai);
+      // Segerdansen: vann man dansar roboten, och kameran går ut så att man ser den.
+      var dancing = game.phase === 'over' && game.winner === player && !player.dead && !game.online && game.overT < 2.6;
+      if (dancing) { pPose.dance = game.acct.dance || 'jubel'; pPose.danceT = performance.now() / 1000; }
+      fighters.push({ f: ai, pose: aiPose }, { f: player, pose: pPose, isPlayer: true });
       for (const a of game.allies) fighters.push({ f: a.f, pose: fighterPose(a.f, a.f.target || ai) });
       for (const x of game.foes) fighters.push({ f: x.f, pose: fighterPose(x.f, x.f.target || player) });
       for (const c of game.clones || []) fighters.push({ f: c.f, pose: { ...fighterPose(c.f, c.target), ready: true } });
     }
     const none = [];
     r3d.render({
-      arena: game.arena, shake: game.shake, fighters, lookAt: fighting ? player.target || ai : null, eyes: !game.online, trapTime: game.trapT,
+      arena: game.arena, shake: game.shake, fighters, lookAt: fighting ? player.target || ai : null, eyes: !game.online && !dancing, trapTime: game.trapT,
+      focus: dancing ? [{ f: player }] : undefined, powerups: fighting ? game.powerups || none : none,
       megabeams: fighting ? game.megabeams : none, bolts: fighting ? game.bolts : none,
       projectiles: fighting ? game.projectiles : none, beams: fighting ? game.beams : none,
       strikes: fighting ? game.strikes : none, waves: fighting ? game.waves : none,
