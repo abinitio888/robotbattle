@@ -133,6 +133,8 @@ const Sound = (function () {
       noise(0.3, { freq: 1800, q: 0.8, vol: 0.45 });
       tone(700, 120, 0.4, { type: 'sawtooth', vol: 0.18 });
     },
+    dash() { noise(0.18, { freq: 1400, q: 0.8, vol: 0.22 }); tone(600, 1500, 0.12, { type: 'triangle', vol: 0.05 }); },
+    kick() { noise(0.12, { freq: 1200, q: 1.5, vol: 0.2, type: 'highpass' }); tone(180, 90, 0.12, { type: 'square', vol: 0.06 }); },
     jump() { tone(220, 520, 0.12, { type: 'square', vol: 0.08 }); },
     spring() { tone(180, 900, 0.3, { type: 'sine', vol: 0.18 }); tone(360, 1500, 0.25, { type: 'triangle', vol: 0.08, at: 0.05 }); },
     // Varje specialattack låter olika: först en ton efter attackens sort (skott, stråle, smäll

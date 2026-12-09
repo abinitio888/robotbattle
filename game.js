@@ -46,6 +46,19 @@ function sparks(x, y, color, n, z = 0) {
 
 // ---------- Strid ----------
 const COMBO_WINDOW = 1.1; // sekunder mellan slagen i en kombination
+// Dash (C eller O): en snabb rusning åt hållet man går (annars framåt). Man är osårbar medan
+// den pågår. Slår man under dashen blir det ett dashslag.
+const DODGE_TIME = 0.18;
+const DODGE_SPEED = 1500;
+const DODGE_CD = 0.75;
+// De olika slagen (act.move). Alla är kind 'punch', så att allt som förstärker vanliga slag
+// (jätteform, drakvrede, livsstöld, turchip...) gäller dem också.
+const MOVES = {
+  jab:       { dur: 0.32, fires: [0.1],  dmg: 1,   reach: 0,  knock: 240 },
+  kick:      { dur: 0.45, fires: [0.2],  dmg: 1.7, reach: 35, knock: 380, launch: -420, cd: 0.8, label: '🦶 SPARK!' },
+  dashpunch: { dur: 0.3,  fires: [0.06], dmg: 1.6, reach: 20, knock: 620, label: '💨 DASHSLAG!' },
+  stomp:     { dur: 3,    fires: [],     dmg: 2.2, reach: 0,  knock: 360, cd: 0.8, label: '💥 STAMP!' },
+};
 
 // Visar en kombination: guldgnistor, och en skylt om det är du (eller din motståndare) som gör den.
 function comboBanner(f, target, text) {
@@ -240,6 +253,24 @@ function drawDamageNumbers(project) {
     ctx.fillText(String(n.v), 0, 0);
     ctx.restore();
   }
+}
+
+// Spark, dashslag och stamp som träffar: en liten skylt, gnistor, och sparken lyfter motståndaren.
+function moveHit(f, o, m) {
+  sparks(o.x, o.y - o.h * 0.6, '#ffd93d', 14, o.z);
+  game.shake = Math.max(game.shake, 0.25);
+  if (m.launch && !o.blocking && !o.def.noKnock && !o.dead && o !== game.ballF) { o.vy = m.launch; o.onGround = false; }
+  if (f === game.player || o === game.player) game.superBanner = { name: m.label, t: 0.8, mine: f === game.player };
+}
+
+// Stampattacken landar: en stöt runt roboten som träffar den som står nära.
+function stompLand(f, opp) {
+  const m = MOVES.stomp;
+  game.shake = Math.max(game.shake, 0.4);
+  sparks(f.x, FLOOR - 6, '#ffd93d', 24, f.z);
+  if (!opp || opp.dead) return;
+  const near = Math.abs(opp.x - f.x) < (f.w + opp.w) / 2 + 70 * f.def.scale && inLane(opp, f.z, f.d / 2 + 40) && opp.y > FLOOR - 90;
+  if (near && hurt(opp, f.def.punch * m.dmg * (f.buffT > 0 ? 1.4 : 1), Math.sign(opp.x - f.x) || 1, m.knock, f)) moveHit(f, opp, m);
 }
 
 function meleeHit(f, o, dmg, reach, knock) {
@@ -1104,10 +1135,17 @@ class Fighter {
     this.guardBreakT = 0;
   }
 
-  startAct(kind) {
+  startAct(kind, move = 'jab') {
     if (kind === 'punch') {
-      this.act = { kind, dur: 0.32, fires: [0.1], t: 0, i: 0, hit: false };
-      if (this === game.player) { Sound.swing(); game.punches = (game.punches || 0) + 1; }
+      const m = MOVES[move];
+      this.act = { kind, move, dur: m.dur, fires: m.fires, t: 0, i: 0, hit: false };
+      if (m.cd) this.kickCd = m.cd;
+      if (move === 'stomp') { this.vy = 1100; sparks(this.x, this.y - this.h / 2, '#ffd93d', 10, this.z); }
+      if (move === 'dashpunch') sparks(this.x + this.facing * 30, this.y - this.h * 0.6, '#7fd8ff', 12, this.z);
+      if (this === game.player) {
+        if (move === 'jab') Sound.swing(); else Sound.kick();
+        game.punches = (game.punches || 0) + 1;
+      }
     } else {
       Sound.special(this.def.special.type, this.def.types[0]);
       // Två slag som träffade alldeles innan: kombo-special (+50 % i 2,5 sekunder).
@@ -1121,13 +1159,30 @@ class Fighter {
     }
   }
 
+  // Dash: åt hållet man styr (i både sidled och djupled), annars rakt fram.
+  dodge(input) {
+    let dx = input.dir || 0;
+    const dz = input.depth || 0;
+    if (!dx && !dz) dx = this.facing;
+    const len = Math.hypot(dx, dz);
+    this.dodgeX = dx / len;
+    this.dodgeZ = dz / len;
+    this.dodgeT = DODGE_TIME;
+    this.dodgeCd = DODGE_CD;
+    this.invuln = Math.max(this.invuln, DODGE_TIME + 0.05);
+    sparks(this.x, this.y - 10, '#bfefff', 8, this.z);
+    if (this === game.player) Sound.dash();
+  }
+
   updateAct(dt, opp) {
     const a = this.act;
     a.t += dt * (this.buffT > 0 ? 1.5 : 1);
     while (this.act && a.i < a.fires.length && a.t >= a.fires[a.i]) {
       a.i++;
       if (a.kind === 'punch') {
-        meleeHit(this, opp, this.def.punch * (this.buffT > 0 ? 1.4 : 1), PUNCH_REACH * this.def.scale, 240);
+        const m = MOVES[a.move || 'jab'];
+        const hit = meleeHit(this, opp, this.def.punch * m.dmg * (this.buffT > 0 ? 1.4 : 1), (PUNCH_REACH + m.reach) * this.def.scale, m.knock);
+        if (hit && m.label) moveHit(this, opp, m);
       } else {
         SPECIALS[this.def.special.type].fire(this, opp, this.def.special);
       }
@@ -1145,6 +1200,8 @@ class Fighter {
     this.invuln = Math.max(0, this.invuln - dt);
     this.flash = Math.max(0, this.flash - dt);
     this.atkCd = Math.max(0, this.atkCd - dt * (this.buffT > 0 ? 2 : 1));
+    this.kickCd = Math.max(0, (this.kickCd || 0) - dt);
+    this.dodgeCd = Math.max(0, (this.dodgeCd || 0) - dt);
     this.buffT = Math.max(0, this.buffT - dt);
     if (this.giantT > 0) this.giantT = Math.max(0, this.giantT - dt);
     if (this.miniT > 0) { this.miniT -= dt; if (this.miniT <= 0) setMini(this, false); }
@@ -1208,8 +1265,13 @@ class Fighter {
             sparks(this.x, this.y - 10, '#fff3b0', 12, this.z);
           }
           this.jumpHeld = !!input.jump;
+          const dashing = this.dodgeT > 0 || this.time - (this.dodgeEndT ?? -9) < 0.15;
+          if (input.dash && this.dodgeCd <= 0 && !rooted) this.dodge(input);
           if (input.attack && this.atkCd <= 0) {
-            this.startAct('punch');
+            this.startAct('punch', dashing ? 'dashpunch' : 'jab');
+          } else if (input.kick && this.kickCd <= 0 && this.atkCd <= 0) {
+            // Spark på marken, stampattack i luften (bara när man är en bit upp).
+            this.startAct('punch', !this.onGround && this.y < FLOOR - 50 ? 'stomp' : dashing ? 'dashpunch' : 'kick');
           } else if (input.special && this.energy >= specialCost(this)) {
             this.energy -= specialCost(this);
             this.startAct('special');
@@ -1228,6 +1290,12 @@ class Fighter {
       }
     }
 
+    if (this.dodgeT > 0) {
+      this.dodgeT -= dt;
+      walk += this.dodgeX * DODGE_SPEED;
+      walkZ += this.dodgeZ * DODGE_SPEED;
+      if (this.dodgeT <= 0) this.dodgeEndT = this.time;
+    }
     this.moving = walk !== 0 || walkZ !== 0;
     this.stillT = this.moving || !this.onGround ? 0 : this.stillT + dt; // Rotad
     if (this.moving) this.walkT += dt;
@@ -1251,6 +1319,7 @@ class Fighter {
       this.vy = 0;
       this.onGround = true;
       this.doubleUsed = false;
+      if (this.act && this.act.move === 'stomp') { this.act = null; this.atkCd = 0.15; stompLand(this, opp); }
       if (this.slam) {
         const { dmg, owner } = this.slam;
         this.slam = null;
@@ -1968,9 +2037,12 @@ function aiInput(f, o, brain, dt) {
   const input = {
     dir: blocking ? 0 : brain.dir * k.speed, depth: blocking ? 0 : brain.depth * k.speed,
     jump: brain.jump, attack: !blocking && brain.attack, special: !blocking && brain.special, block: blocking,
+    dash: !blocking && brain.dash, kick: !blocking && brain.kick,
   };
   brain.jump = false;
   brain.special = false;
+  brain.dash = false;
+  brain.kick = false;
 
   if (brain.timer <= 0) {
     brain.timer = rand(k.think[0], k.think[1]);
@@ -1992,13 +2064,20 @@ function aiInput(f, o, brain, dt) {
       if (f.onGround && Math.random() < 0.5) brain.jump = true;
     }
     if (incomingThreat(f, o) && Math.random() < k.dodge) {
-      if (Math.random() < 0.5 && f.onGround) brain.jump = true;
+      const r = Math.random();
+      if (r < 0.35 && f.onGround) brain.jump = true;
       else brain.depth = f.z > 0 ? -1 : 1;
+      if (r > 0.6) brain.dash = true; // dashar undan i djupled
     }
     if (brain.retreat > 0) brain.dir = -s;
-    else if (dist > reach) brain.dir = s;
-    else if (Math.random() < k.attack) brain.attack = true;
-    else brain.retreat = rand(0.35, 0.8);
+    else if (dist > reach) {
+      brain.dir = s;
+      // Långt bort: dasha fram, ibland rakt in i ett dashslag.
+      if (dist > reach * 2.2 && Math.random() < 0.25 * k.attack) { brain.dash = true; if (Math.random() < 0.5) brain.attack = true; }
+    } else if (Math.random() < k.attack) {
+      if (Math.random() < 0.3) brain.kick = true; else brain.attack = true;
+    } else brain.retreat = rand(0.35, 0.8);
+    if (!f.onGround && f.vy > -100 && dist < reach && Math.random() < 0.3 * k.attack) brain.kick = true; // stampa
 
     if (f.energy >= specialCost(f) && Math.random() < k.special && wantsSpecial(f, o, dist)) brain.special = true;
     if (f.onGround && Math.random() < k.jitter) brain.jump = true;
@@ -2021,6 +2100,8 @@ function playerInput() {
     jump: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyL),
     attack: !!(keys.Space || keys.KeyJ),
     block: !!keys.KeyF,
+    dash: !!(keys.KeyC || keys.KeyO),
+    kick: !!(keys.KeyR || keys.KeyU),
     special: specialBuffer > 0,
     super: superBuffer > 0,
     turn: 0,
@@ -2145,6 +2226,8 @@ bindTouchButton('touch-attack', () => { keys.Space = true; }, () => { keys.Space
 bindTouchButton('touch-special', () => { triggerSpecial(); });
 bindTouchButton('touch-super', () => { triggerSuper(); });
 bindTouchButton('touch-block', () => { keys.KeyF = true; }, () => { keys.KeyF = false; });
+bindTouchButton('touch-dash', () => { keys.KeyC = true; }, () => { keys.KeyC = false; });
+bindTouchButton('touch-kick', () => { keys.KeyR = true; }, () => { keys.KeyR = false; });
 
 // ---------- Spelstate ----------
 const canvas = document.getElementById('game');
@@ -3867,6 +3950,7 @@ const GUIDE = [
   { icon: '🤖', title: 'Välkommen till Robotstaden!', text: 'Staden har fyra kvarter: 🏠 Hemma (garaget, lådor, utrustning, uppdrag), ⚔ Matcher, 🛒 Handel och 👾 Äventyr. Gå fram till en portal och tryck MELLANSLAG eller J för att gå in. T teleporterar dig snabbt.' },
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
+  { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken.' },
   { icon: '🛡', title: 'Blockera och undvik', text: 'Håll F för att blockera: du tar bara en fjärdedel av skadan, men blocket går sönder om du tar för många slag i rad. Ett steg åt sidan räddar dig ofta — skott flyger längs en linje.' },
   { icon: '💥', title: 'Kombinationer', text: 'Slå tre slag i rad som träffar snabbt: det tredje gör DUBBEL skada och knuffar iväg motståndaren. Eller slå två slag och tryck sedan E direkt — då gör specialattacken 50 % mer skada!' },
   { icon: '🆕', title: 'Nytt i staden', text: '📖 Samlaralbumet: samla alla robotar av en typ och få ett pris. 🏠 Mitt hem: ställ upp dina favoritrobotar. 📅 Dagens utmaning: en ny stark robot varje dag. 🛡 Klankrig i Klanhuset varje vecka. 🔧 Robotbygge i garaget: sätt ihop din egen robot!' },
@@ -6019,6 +6103,8 @@ function normalizeFriendInput(data) {
     special: !!data.special,
     super: !!data.super,
     block: !!data.block,
+    dash: !!data.dash,
+    kick: !!data.kick,
   };
 }
 
@@ -6244,7 +6330,7 @@ function fighterSnapshot(f) {
   return {
     x: f.x, y: f.y, z: f.z, facing: f.facing, vy: f.vy, kx: f.kx, onGround: f.onGround,
     hp: f.hp, energy: f.energy, act: f.act, atkCd: f.atkCd, hurt: f.hurt, invuln: f.invuln,
-    flash: f.flash, dashT: f.dashT, buffT: f.buffT, shieldT: f.shieldT, reflectT: f.reflectT,
+    flash: f.flash, dashT: f.dashT, dodgeT: f.dodgeT || 0, dodgeX: f.dodgeX || 0, dodgeZ: f.dodgeZ || 0, buffT: f.buffT, shieldT: f.shieldT, reflectT: f.reflectT,
     frozenT: f.frozenT, jinxT: f.jinxT, rootT: f.rootT, vulnT: f.vulnT, dead: f.dead, moving: f.moving,
     time: f.time, walkT: f.walkT, enrage: f.enrage,
     dragonT: f.dragonT, mirrorT: f.mirrorT, floatT: f.floatT, reviveT: f.reviveT, superReady: f.superReady,
@@ -6272,6 +6358,9 @@ function applyFighterSnapshot(f, snap) {
   f.invuln = sanitizeNum(snap.invuln, f.invuln);
   f.flash = sanitizeNum(snap.flash, f.flash);
   f.dashT = sanitizeNum(snap.dashT, f.dashT);
+  f.dodgeT = sanitizeNum(snap.dodgeT, f.dodgeT || 0);
+  f.dodgeX = sanitizeNum(snap.dodgeX, f.dodgeX || 0);
+  f.dodgeZ = sanitizeNum(snap.dodgeZ, f.dodgeZ || 0);
   f.buffT = sanitizeNum(snap.buffT, f.buffT);
   f.shieldT = sanitizeNum(snap.shieldT, f.shieldT);
   f.reflectT = sanitizeNum(snap.reflectT, f.reflectT);
@@ -6773,7 +6862,7 @@ byId('mode-normal').addEventListener('click', () => { game.mode = 'normal'; show
 byId('mode-stake').addEventListener('click', () => { game.mode = 'stake'; showTeleport(); });
 
 // ---------- Uppdatering ----------
-const IDLE = { dir: 0, depth: 0, jump: false, attack: false, special: false, super: false, block: false };
+const IDLE = { dir: 0, depth: 0, jump: false, attack: false, special: false, super: false, block: false, dash: false, kick: false };
 
 function update(dt) {
   game.shake = Math.max(0, game.shake - dt);
@@ -7217,7 +7306,7 @@ function fighterPose(f, opp) {
     // Vart roboten tittar i 3D: mot motståndaren, även snett i djupled.
     aimX: opp ? opp.x - f.x : f.facing, aimZ: opp ? opp.z - f.z : 0, time: f.time, walkT: f.walkT,
     moving: f.moving, air: !f.onGround, hurt: f.hurt > 0, flash: f.flash, dead: f.dead,
-    actKind: a ? a.kind : null, actT: a ? a.t : 0, actDur: a ? a.dur : 1,
+    actKind: a ? a.kind : null, actMove: a ? a.move : null, actT: a ? a.t : 0, actDur: a ? a.dur : 1,
     ready: f.energy >= specialCost(f),
     blocking: !!f.blocking,
     sizeMul: f.giantT > 0 ? 1.6 : f.miniT > 0 ? 0.55 : 1, // Bastions formskifte
@@ -7239,6 +7328,9 @@ function drawFighter(f, isPlayer, mysterious) {
     for (let i = 1; i <= 3; i++) {
       drawRobot(ctx, f.def, { ...pose, x: f.x - f.facing * i * 32, alpha: 0.28 / i, flash: 0 });
     }
+  }
+  if (f.dodgeT > 0) {
+    for (let i = 1; i <= 3; i++) drawRobot(ctx, f.def, { ...pose, x: f.x - f.dodgeX * i * 36, alpha: 0.3 / i, flash: 0 });
   }
   if (a && a.kind === 'special' && f.def.special.type === 'teleport') {
     pose.alpha = a.t < 0.25 ? 1 - (a.t / 0.25) * 0.95 : Math.min(1, 0.05 + (a.t - 0.25) / 0.15);
