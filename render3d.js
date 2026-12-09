@@ -1227,21 +1227,7 @@
     let back = 0.15 + swing * 0.8;
     let frontLen = 40 * rig.armMul;
     let glow = 0;
-    if (p.actKind === 'punch' && p.actMove === 'kick') {
-      // Sparken: ena benet sparkar rakt fram.
-      const ext = Math.sin(Math.PI * clamp(p.actT / (p.actDur * 0.9), 0, 1));
-      if (rig.legs[0]) rig.legs[0].pivot.rotation.z = 1.5 * ext;
-      if (rig.legs[1]) rig.legs[1].pivot.rotation.z = -0.3 * ext;
-      front = 0.4;
-      back = -0.6;
-    } else if (p.actKind === 'punch' && p.actMove === 'stomp') {
-      front = -2.9; // båda armarna rakt upp
-      back = -2.9;
-      for (const leg of rig.legs) leg.pivot.rotation.z = 0;
-    } else if (p.actKind === 'punch' && p.actMove === 'dashpunch') {
-      front = -1.6;
-      frontLen = 40 * rig.armMul + 30;
-    } else if (p.actKind === 'punch') {
+    if (p.actKind === 'punch') {
       const ext = Math.sin(Math.PI * clamp(p.actT / (p.actDur * 0.9), 0, 1));
       front = lerp(-0.15, -1.55, ext);
       frontLen = 40 * rig.armMul + 24 * ext;

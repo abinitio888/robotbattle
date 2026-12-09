@@ -50,14 +50,15 @@ const COMBO_WINDOW = 1.1; // sekunder mellan slagen i en kombination
 // den pågår. Slår man under dashen blir det ett dashslag.
 const DODGE_TIME = 0.18;
 const DODGE_SPEED = 1500;
-const DODGE_CD = 0.75;
+const DODGE_CD = 3; // sekunder innan man kan dasha igen
 // De olika slagen (act.move). Alla är kind 'punch', så att allt som förstärker vanliga slag
-// (jätteform, drakvrede, livsstöld, turchip...) gäller dem också.
+// (jätteform, drakvrede, livsstöld, turchip...) gäller dem också. cd = sekunder innan just det
+// slaget går att göra igen (f.moveCd[move]), så att man inte kan använda dem hela tiden.
 const MOVES = {
   jab:       { dur: 0.32, fires: [0.1],  dmg: 1,   reach: 0,  knock: 240 },
-  kick:      { dur: 0.45, fires: [0.2],  dmg: 1.7, reach: 35, knock: 380, launch: -420, cd: 0.8, label: '🦶 SPARK!' },
-  dashpunch: { dur: 0.3,  fires: [0.06], dmg: 1.6, reach: 20, knock: 620, label: '💨 DASHSLAG!' },
-  stomp:     { dur: 3,    fires: [],     dmg: 2.2, reach: 0,  knock: 360, cd: 0.8, label: '💥 STAMP!' },
+  kick:      { dur: 0.45, fires: [0.2],  dmg: 1.7, reach: 35, knock: 380, launch: -420, cd: 1.2, label: '🦶 SPARK!' },
+  dashpunch: { dur: 0.3,  fires: [0.06], dmg: 1.6, reach: 20, knock: 620, cd: 5, label: '💨 DASHSLAG!' },
+  stomp:     { dur: 3,    fires: [],     dmg: 2.2, reach: 0,  knock: 360, cd: 6, label: '💥 STAMP!' },
 };
 
 // Visar en kombination: guldgnistor, och en skylt om det är du (eller din motståndare) som gör den.
@@ -1139,7 +1140,7 @@ class Fighter {
     if (kind === 'punch') {
       const m = MOVES[move];
       this.act = { kind, move, dur: m.dur, fires: m.fires, t: 0, i: 0, hit: false };
-      if (m.cd) this.kickCd = m.cd;
+      if (m.cd) { this.moveCd = this.moveCd || {}; this.moveCd[move] = m.cd; }
       if (move === 'stomp') { this.vy = 1100; sparks(this.x, this.y - this.h / 2, '#ffd93d', 10, this.z); }
       if (move === 'dashpunch') sparks(this.x + this.facing * 30, this.y - this.h * 0.6, '#7fd8ff', 12, this.z);
       if (this === game.player) {
@@ -1200,7 +1201,7 @@ class Fighter {
     this.invuln = Math.max(0, this.invuln - dt);
     this.flash = Math.max(0, this.flash - dt);
     this.atkCd = Math.max(0, this.atkCd - dt * (this.buffT > 0 ? 2 : 1));
-    this.kickCd = Math.max(0, (this.kickCd || 0) - dt);
+    if (this.moveCd) for (const k in this.moveCd) this.moveCd[k] = Math.max(0, this.moveCd[k] - dt);
     this.dodgeCd = Math.max(0, (this.dodgeCd || 0) - dt);
     this.buffT = Math.max(0, this.buffT - dt);
     if (this.giantT > 0) this.giantT = Math.max(0, this.giantT - dt);
@@ -1265,13 +1266,15 @@ class Fighter {
             sparks(this.x, this.y - 10, '#fff3b0', 12, this.z);
           }
           this.jumpHeld = !!input.jump;
-          const dashing = this.dodgeT > 0 || this.time - (this.dodgeEndT ?? -9) < 0.15;
+          const ready = (move) => !this.moveCd || !(this.moveCd[move] > 0);
+          const dashing = (this.dodgeT > 0 || this.time - (this.dodgeEndT ?? -9) < 0.15) && ready('dashpunch');
           if (input.dash && this.dodgeCd <= 0 && !rooted) this.dodge(input);
+          // Spark på marken, stampattack i luften (bara när man är en bit upp).
+          const kickMove = !this.onGround && this.y < FLOOR - 50 ? 'stomp' : dashing ? 'dashpunch' : 'kick';
           if (input.attack && this.atkCd <= 0) {
             this.startAct('punch', dashing ? 'dashpunch' : 'jab');
-          } else if (input.kick && this.kickCd <= 0 && this.atkCd <= 0) {
-            // Spark på marken, stampattack i luften (bara när man är en bit upp).
-            this.startAct('punch', !this.onGround && this.y < FLOOR - 50 ? 'stomp' : dashing ? 'dashpunch' : 'kick');
+          } else if (input.kick && this.atkCd <= 0 && ready(kickMove)) {
+            this.startAct('punch', kickMove);
           } else if (input.special && this.energy >= specialCost(this)) {
             this.energy -= specialCost(this);
             this.startAct('special');
@@ -3950,7 +3953,7 @@ const GUIDE = [
   { icon: '🤖', title: 'Välkommen till Robotstaden!', text: 'Staden har fyra kvarter: 🏠 Hemma (garaget, lådor, utrustning, uppdrag), ⚔ Matcher, 🛒 Handel och 👾 Äventyr. Gå fram till en portal och tryck MELLANSLAG eller J för att gå in. T teleporterar dig snabbt.' },
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
-  { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken.' },
+  { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken. Dash, dashslag och stamp måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
   { icon: '🛡', title: 'Blockera och undvik', text: 'Håll F för att blockera: du tar bara en fjärdedel av skadan, men blocket går sönder om du tar för många slag i rad. Ett steg åt sidan räddar dig ofta — skott flyger längs en linje.' },
   { icon: '💥', title: 'Kombinationer', text: 'Slå tre slag i rad som träffar snabbt: det tredje gör DUBBEL skada och knuffar iväg motståndaren. Eller slå två slag och tryck sedan E direkt — då gör specialattacken 50 % mer skada!' },
   { icon: '🆕', title: 'Nytt i staden', text: '📖 Samlaralbumet: samla alla robotar av en typ och få ett pris. 🏠 Mitt hem: ställ upp dina favoritrobotar. 📅 Dagens utmaning: en ny stark robot varje dag. 🛡 Klankrig i Klanhuset varje vecka. 🔧 Robotbygge i garaget: sätt ihop din egen robot!' },
@@ -7592,7 +7595,10 @@ function draw() {
             : '';
     const pasText = pas ? `✦ ${pas.name}${pasState}` : '';
     const supText = sp ? (player.superReady ? `Q: ${sp.name}` : `${sp.name} — använd`) : '';
-    hud.superPlayer.textContent = [pasText, supText].filter(Boolean).join(' · ');
+    const cdText = (icon, t) => (t > 0 ? `${icon} ${Math.ceil(t)} s` : `${icon} klar`);
+    const mcd = player.moveCd || {};
+    const moveText = [cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0), cdText('💥', mcd.stomp || 0)].join(' ');
+    hud.superPlayer.textContent = [moveText, pasText, supText].filter(Boolean).join(' · ');
     hud.superPlayer.classList.toggle('used', !!sp && !player.superReady);
     hud.enAi.classList.toggle('ready', ai.energy >= specialCost(ai));
   }
