@@ -98,6 +98,10 @@ module.exports = dispatch({
     method: 'POST',
     handler: acctAction((acct) => S.restartStory(acct)),
   },
+  pet: {
+    method: 'POST',
+    handler: acctAction((acct, body) => S.setPet(acct, typeof body.pet === 'string' ? body.pet : null)),
+  },
   dance: {
     method: 'POST',
     handler: acctAction((acct, body) => S.setDance(acct, typeof body.dance === 'string' ? body.dance : '')),

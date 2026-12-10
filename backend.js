@@ -182,6 +182,13 @@
       return { acct: this.view() };
     }
 
+    async setPet(pet) {
+      const result = S.setPet(this.acct, pet);
+      if (result.error) throw new Error(result.error);
+      this.save();
+      return { acct: this.view() };
+    }
+
     async buySkin(skin) {
       const result = S.buySkin(this.acct, skin);
       if (result.error) throw new Error(result.error);
@@ -322,6 +329,7 @@
     finishMatch(match, won, perfect, extra) { return this.api('/api/match/finish', { token: match.token, won, perfect, extra }); }
     setDrone(drone) { return this.api('/api/drone', { drone }); }
     setDance(dance) { return this.api('/api/dance', { dance }); }
+    setPet(pet) { return this.api('/api/pet', { pet }); }
     restartStory() { return this.api('/api/story-restart', {}); }
     openBox() { return this.api('/api/box-open', {}); }
     claimDaily() { return this.api('/api/daily-claim', {}); }
@@ -503,6 +511,13 @@
 
     async setDance(dance) {
       const result = S.setDance(this.acct, dance);
+      if (result.error) throw new Error(result.error);
+      await this.save();
+      return { acct: this.view() };
+    }
+
+    async setPet(pet) {
+      const result = S.setPet(this.acct, pet);
       if (result.error) throw new Error(result.error);
       await this.save();
       return { acct: this.view() };

@@ -1707,6 +1707,8 @@
       }
       if (typeof raw.huntDay === 'string' && raw.huntDay.length <= 10) acct.huntDay = raw.huntDay;
       acct.tower = Math.max(1, Math.min(TOWER_TOP + 1, Math.floor(Number(raw.tower)) || 1));
+      if (Array.isArray(raw.pets)) acct.pets = [...new Set(raw.pets.filter((id) => petById[id]))];
+      if (typeof raw.pet === 'string' && (acct.pets || []).includes(raw.pet)) acct.pet = raw.pet;
       if (Array.isArray(raw.masters)) acct.masters = [...new Set(raw.masters.filter((t) => MASTERS.some((m) => m.type === t)))];
       if (Array.isArray(raw.dances)) acct.dances = [...new Set(raw.dances.filter((id) => danceById[id]))];
       if (typeof raw.dance === 'string' && danceById[raw.dance] && (danceById[raw.dance].price === 0 || (acct.dances || []).includes(raw.dance))) acct.dance = raw.dance;
@@ -2062,6 +2064,29 @@
 
   // Våningen man står på i veckans torn just nu (1 när en ny vecka börjat).
   const weeklyFloor = (acct, week) => (acct.weekly && acct.weekly.week === week ? acct.weekly.floor : 1);
+
+  // ---------- Husdjursrobotar ----------
+  // Små robotdjur som följer med i matcher mot AI och hjälper till (se updatePet i game.js).
+  // Köps i Butiken; man kan äga alla men bara ha ett med sig (acct.pet). Går bra ihop med drönaren.
+  const PETS = [
+    { id: 'hund', icon: '🐕', name: 'Robothunden', price: 600, desc: 'Springer fram till motståndaren och biter den.' },
+    { id: 'katt', icon: '🐈', name: 'Robotkatten', price: 600, desc: 'Supersnabb — klöser ofta men lite.' },
+    { id: 'drakunge', icon: '🐲', name: 'Drakungen', price: 900, desc: 'Flyger bredvid dig och sprutar eldklot.' },
+  ];
+  const petById = Object.fromEntries(PETS.map((d) => [d.id, d]));
+  function setPet(acct, id) {
+    if (id === null) { acct.pet = null; return { pet: null }; }
+    const d = petById[id];
+    if (!d) return { error: 'Det husdjuret finns inte.' };
+    acct.pets = acct.pets || [];
+    if (!acct.pets.includes(id)) {
+      if ((acct.coins || 0) < d.price) return { error: `Du behöver ${d.price - (acct.coins || 0)} mynt till.` };
+      acct.coins -= d.price;
+      acct.pets.push(id);
+    }
+    acct.pet = id;
+    return { pet: id };
+  }
 
   // ---------- Typmästarna ----------
   // En mästare för varje typ: den starkaste roboten av den typen (som en boss, se MASTER_TIER i
@@ -2906,6 +2931,8 @@
       drones: [...(acct.drones || [])],
       drone: acct.drone || null,
       masters: [...(acct.masters || [])],
+      pets: [...(acct.pets || [])],
+      pet: acct.pet || null,
       dances: [...(acct.dances || [])],
       dance: acct.dance || 'jubel',
       hero: isDay(today) ? dailyHero(today) : null,
@@ -3304,6 +3331,7 @@
     WEEKLY_TOP, WEEKLY_TOP_COINS, WEEKLY_TOP_BOXES, weekOf, weeklyOpponent, weeklyFloor,
     CHALLENGE_RULES, CHALLENGE_COINS, CHALLENGE_BOXES, challengeRule, challengeOpponent,
     STORY, STORY_TOP, storyCoins, STORY_TOP_BOXES, restartStory,
+    PETS, petById, setPet,
     MASTERS, MASTER_COINS, MASTER_BOXES, GRANDMASTER_COINS, GRANDMASTER_BOXES, DANCES, danceById, setDance, dailyHero,
     DRONES, droneById, setDrone, SECRETS, SECRET_JUMPS, SECRET_LOSSES, unlockSecrets,
     BOSSRUSH, BOSSRUSH_COINS, BOSSRUSH_TOP_COINS, BOSSRUSH_TOP_BOXES, BOSSRUSH_MS,

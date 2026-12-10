@@ -1847,6 +1847,68 @@
     drone.visible = false;
     scene.add(drone);
 
+    // Husdjursrobotarna: en liten kropp med huvud och ben (hund och katt), drakungen med vingar.
+    const petMeshes = {};
+    function buildPet(id) {
+      const look = { hund: ['#c98a4b', '#6a4020'], katt: ['#9aa7c7', '#3a4256'], drakunge: ['#ff6b3d', '#ffd93d'] }[id];
+      const mat = new THREE.MeshStandardMaterial({ color: look[0], metalness: 0.4, roughness: 0.45 });
+      const dark = new THREE.MeshStandardMaterial({ color: look[1], metalness: 0.3, roughness: 0.5 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: id === 'drakunge' ? '#ffffff' : '#3ee8ff' });
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(box(34, 18, 18), mat);
+      body.position.y = 22;
+      const head = new THREE.Mesh(box(18, 16, 16), mat);
+      head.position.set(22, 32, 0);
+      const eye = new THREE.Mesh(box(3, 3, 12), eyeMat);
+      eye.position.set(31, 35, 0);
+      const tail = new THREE.Mesh(box(14, 4, 4), dark);
+      tail.position.set(-22, 28, 0);
+      tail.rotation.z = 0.6;
+      g.add(body, head, eye, tail);
+      const legs = [];
+      for (const [x, z] of [[11, 6], [11, -6], [-11, 6], [-11, -6]]) {
+        const leg = new THREE.Mesh(box(5, 13, 5), dark);
+        leg.position.set(x, 7, z);
+        g.add(leg);
+        legs.push(leg);
+      }
+      const ears = [];
+      if (id !== 'drakunge') {
+        for (const z of [5, -5]) {
+          const ear = new THREE.Mesh(id === 'katt' ? new THREE.ConeGeometry(3.5, 8, 4) : box(4, 8, 3), dark);
+          ear.position.set(id === 'katt' ? 22 : 18, 44, z);
+          g.add(ear);
+          ears.push(ear);
+        }
+      }
+      const wings = [];
+      if (id === 'drakunge') {
+        for (const side of [1, -1]) {
+          const wing = new THREE.Mesh(box(20, 2, 22), dark);
+          wing.position.set(-2, 32, side * 16);
+          g.add(wing);
+          wings.push({ wing, side });
+        }
+      }
+      g.userData = { legs, wings, tail };
+      g.visible = false;
+      scene.add(g);
+      return g;
+    }
+    function updatePet(pet) {
+      for (const k in petMeshes) petMeshes[k].visible = false;
+      if (!pet) return;
+      const g = petMeshes[pet.id] || (petMeshes[pet.id] = buildPet(pet.id));
+      g.visible = true;
+      g.position.set(wx(pet.x), wy(pet.y), pet.z);
+      g.rotation.y = pet.facing > 0 ? 0 : Math.PI;
+      const { legs, wings, tail } = g.userData;
+      const swing = pet.moving ? Math.sin(pet.t * 18) * 0.6 : 0;
+      legs.forEach((l, i) => { l.rotation.z = i % 2 ? swing : -swing; });
+      for (const { wing, side } of wings) wing.rotation.x = side * (0.3 + Math.sin(pet.t * 16) * 0.5);
+      tail.rotation.y = Math.sin(pet.t * 10) * 0.5;
+    }
+
     const rigs = new Map();
     function rigFor(owner, slot, def) {
       let byOwner = rigs.get(owner);
@@ -1896,6 +1958,12 @@
         g.add(pole, cloth, base);
         g.userData = { cloth, base };
         return g;
+      }),
+      eventWall: makePool(scene, () => new THREE.Mesh(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#5a6a80', emissive: '#3ee8ff', emissiveIntensity: 0.15, roughness: 0.6 }))),
+      lavaFloor: makePool(scene, () => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ff4a1a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+        m.rotation.x = -Math.PI / 2;
+        return m;
       }),
       powerup: makePool(scene, () => {
         const g = new THREE.Group();
@@ -2379,6 +2447,25 @@
         home.position.set(wx(fl.base), wy(FLOOR), 0);
         home.scale.setScalar(1.2);
       }
+      // Kartor som ändras: lavan på ena halvan (blinkar först som varning) och väggarna som växer upp.
+      const ev = s.mapEvent;
+      if (ev && ev.kind === 'lava') {
+        const m = pools.lavaFloor.get();
+        const on = ev.t >= ev.warn;
+        m.material.opacity = on ? 0.55 + Math.sin(ev.t * 8) * 0.15 : (Math.sin(ev.t * 14) > 0 ? 0.35 : 0.05);
+        m.scale.set(W / 2, 500, 1);
+        m.position.set(wx(W / 2 + ev.side * W / 4), 1.5, 0);
+      }
+      if (ev && ev.walls) {
+        for (const w of ev.walls) {
+          if (w.h <= 1) continue;
+          const m = pools.eventWall.get();
+          m.scale.set(w.w, w.h, w.d);
+          m.position.set(wx(w.x), w.h / 2, w.z);
+        }
+      }
+      // Husdjuret.
+      updatePet(s.pet);
       // Kraftlådorna: en lysande låda som snurrar och guppar, med en ring runt.
       for (const pu of s.powerups || []) {
         const g = pools.powerup.get();
