@@ -108,8 +108,8 @@ function fireBlaster(f, opp) {
     const dy = (opp.y - opp.h * 0.55) - p.y;
     if (Math.abs(dy) > 25) p.vy = clamp(dy * BLASTER_SPEED / dx, -500, 500);
   }
-  const ts = TYPE_SHOTS[f.def.types[0]];
-  if (ts && ts.fire) ts.fire(p);
+  // Robotar med två typer får båda typernas effekter.
+  for (const type of f.def.types || []) { const ts = TYPE_SHOTS[type]; if (ts && ts.fire) ts.fire(p); }
   sparks(p.x, p.y, color, 6 + Math.round(14 * c), p.z);
   if (c >= 0.99) {
     game.shake = Math.max(game.shake, 0.2);
@@ -1570,8 +1570,7 @@ function updateProjectiles(dt) {
       const knock = p.pull ? 260 : 300;
       const energy = p.owner.energy;
       if (p.blaster && hurt(target, p.dmg, dir, p.knock, p.owner)) {
-        const ts = TYPE_SHOTS[p.owner.def && p.owner.def.types ? p.owner.def.types[0] : ''];
-        if (ts && ts.hit) ts.hit(p.owner, target, p);
+        for (const type of (p.owner.def && p.owner.def.types) || []) { const ts = TYPE_SHOTS[type]; if (ts && ts.hit) ts.hit(p.owner, target, p); }
         p.dead = true;
         sparks(p.x, p.y, p.color, 10, p.z);
         continue;
@@ -4263,7 +4262,7 @@ const GUIDE = [
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
   { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken. Dash, dashslag och stamp måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
-  { icon: '🔫', title: 'Skjut på långt håll', text: 'G (eller H) skjuter ett skott i din robots typfärg — alla robotar kan det! HÅLL in G för att ladda ett jätteskott. Varje typ gör något eget: eld bränner, is fryser, el tömmer energi, gräs lagar dig, vatten knuffar och psykiska skott svänger efter motståndaren. Vissa motståndare är skyttar som håller avstånd — kliv åt sidan eller dasha!' },
+  { icon: '🔫', title: 'Skjut på långt håll', text: 'G (eller H) skjuter ett skott i din robots typfärg — alla robotar kan det! HÅLL in G för att ladda ett jätteskott. Varje typ gör något eget (har roboten två typer får den båda): eld bränner, is fryser, el tömmer energi, gräs lagar dig, vatten knuffar och psykiska skott svänger efter motståndaren. Vissa motståndare är skyttar som håller avstånd — kliv åt sidan eller dasha!' },
   { icon: '💀', title: 'Bossrush och Fånga flaggan', text: 'I Bossrush möter du alla mystiska bossar i rad utan att få tillbaka livet. I Minispel finns Fånga flaggan: ta den röda flaggan och spring hem — blir du träffad tappar du den! Och på Plattformsstaden kan du klättra upp högt och skjuta ner.' },
   { icon: '🎁', title: 'Kraftlådor, mästare och danser', text: 'Ibland faller en kraftlåda ner mitt i matchen: ⚡ superfart, 💪 dubbel skada eller 🛡 sköld — spring dit först! 🥋 Typmästarna vaktar varsin typ: besegra dem och samla märken. Varje dag är en robot ⭐ Dagens hjälte och ger dubbel XP. Och i Butiken kan du köpa segerdanser.' },
   { icon: '🛡', title: 'Blockera och undvik', text: 'Håll F för att blockera: du tar bara en fjärdedel av skadan, men blocket går sönder om du tar för många slag i rad. Ett steg åt sidan räddar dig ofta — skott flyger längs en linje.' },
