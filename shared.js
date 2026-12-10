@@ -1384,6 +1384,20 @@
       ],
     },
     {
+      id: 'platforms', name: 'Plattformsstaden', hint: 'Klättra upp på plattformarna och skjut ner på motståndaren!',
+      gravityMul: 1, speedMul: 1, dmgMul: 1,
+      sky: '#101a33', ground: '#080e1e', line: '#7fd8ff',
+      obstacles: [
+        { x: 300, z: 0, w: 80, d: 110, h: 55, kind: 'crate' },
+        { x: 385, z: 0, w: 80, d: 110, h: 105, kind: 'wall' },
+        { x: 480, z: 0, w: 100, d: 110, h: 150, kind: 'wall' },
+        { x: 575, z: 0, w: 80, d: 110, h: 105, kind: 'wall' },
+        { x: 660, z: 0, w: 80, d: 110, h: 55, kind: 'crate' },
+        { x: 170, z: -165, w: 90, d: 80, h: 55, kind: 'crate' },
+        { x: 790, z: 165, w: 90, d: 80, h: 55, kind: 'crate' },
+      ],
+    },
+    {
       id: 'chaos', name: 'Kaosfabriken', hint: 'Oändlig energi OCH lådor att gömma sig bakom!',
       gravityMul: 1, speedMul: 1, dmgMul: 1, infiniteEnergy: true,
       sky: '#26100e', ground: '#140806', line: '#ff6b3d',
@@ -1699,8 +1713,9 @@
       if (Array.isArray(raw.drones)) acct.drones = [...new Set(raw.drones.filter((id) => droneById[id]))];
       if (typeof raw.drone === 'string' && (acct.drones || []).includes(raw.drone)) acct.drone = raw.drone;
       if (Array.isArray(raw.secrets)) acct.secrets = [...new Set(raw.secrets.filter((id) => SECRETS.some((x) => x.id === id)))];
-      for (const k of ['secretJumps', 'lossRow', 'survivalBest']) if (Number.isInteger(raw[k]) && raw[k] > 0) acct[k] = Math.min(1e6, raw[k]);
+      for (const k of ['secretJumps', 'lossRow', 'survivalBest', 'rushBest']) if (Number.isInteger(raw[k]) && raw[k] > 0) acct[k] = Math.min(1e6, raw[k]);
       if (raw.storyBeaten === true) acct.storyBeaten = true;
+      if (raw.rushBeaten === true) acct.rushBeaten = true;
       if (Number.isInteger(raw.story) && raw.story > 1) acct.story = Math.min(STORY_TOP + 1, raw.story);
       if (typeof raw.challengeWon === 'string' && /^\d{4}-v\d{1,2}$/.test(raw.challengeWon)) acct.challengeWon = raw.challengeWon;
       if (Number.isInteger(raw.eventBeaten) && raw.eventBeaten > 0) acct.eventBeaten = raw.eventBeaten;
@@ -1798,6 +1813,7 @@
     if (match.wchallenge) return 60;
     if (match.master) return 50;
     if (match.survival) return 5;
+    if (match.bossrush) return 15 * (Math.max(1, won ? BOSSRUSH.length : 1));
     if (match.mini) return 12;
     if (match.story) return 20 + match.story * 6;
     if (match.tower) return 15 + match.tower;
@@ -2151,9 +2167,17 @@
   const SURVIVAL_BOX_EVERY = 5;  // en låda var femte våg
   const SURVIVAL_MAX = 60;
   const SURVIVAL_WAVE_MS = 6000; // en våg tar minst så lång tid
+  // Bossrush: alla mystiska bossar efter varandra, och livet kommer inte tillbaka emellan.
+  // Klienten säger hur många man besegrade; servern begränsar det efter tiden.
+  const BOSSRUSH = ['flicker', 'specter', 'warden', 'nemesis', 'colossus', 'behemoth'];
+  const BOSSRUSH_COINS = 60;        // per besegrad boss
+  const BOSSRUSH_TOP_COINS = 1000;  // alla besegrade
+  const BOSSRUSH_TOP_BOXES = 3;
+  const BOSSRUSH_MS = 8000;         // en boss tar minst så lång tid
   const MINIGAMES = [
     { id: 'sumo', icon: '🥋', name: 'Sumo', desc: 'Putta ner motståndaren från plattformen! Den som ramlar av förlorar.' },
     { id: 'soccer', icon: '⚽', name: 'Robotfotboll', desc: 'Slå in bollen i motståndarens mål. Först till 3 mål vinner!' },
+    { id: 'flag', icon: '🚩', name: 'Fånga flaggan', desc: 'Ta den röda flaggan och spring hem med den. Blir du träffad tappar du den! Först till 3.' },
   ];
   const MINIGAME_COINS = 30;
 
@@ -2465,6 +2489,10 @@
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: weeklyOpponent(week, floor), weekly: { week, floor } };
     }
+    if (mode === 'bossrush') {
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: BOSSRUSH[0], bossrush: true };
+    }
     if (mode === 'survival') {
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: pickOpponent(robotId, false, rng).id, survival: true };
@@ -2542,6 +2570,7 @@
   function finishMatch(acct, match, won, rng, today, perfect = false, extra = {}) {
     extra = extra && typeof extra === 'object' ? extra : {};
     if (match.survival) won = Math.floor(Number(extra.waves)) >= 1;
+    if (match.bossrush) won = Math.floor(Number(extra.rush)) >= BOSSRUSH.length;
     // Uppdragen: vad hände i matchen?
     const robotDef = robotById[match.robot];
     const oppDef = robotById[match.opp];
@@ -2592,13 +2621,31 @@
     // Hemliga robotar: hopp räknas (högst 80 per match), och förluster i rad.
     acct.secretJumps = Math.min(1e6, (acct.secretJumps || 0) + Math.max(0, Math.min(80, Math.floor(Number(extra.jumps)) || 0)));
     acct.lossRow = won ? 0 : (acct.lossRow || 0) + 1;
-    const fair = !match.survival && !match.mini;
+    const fair = !match.survival && !match.mini && !match.bossrush;
     result.secrets = unlockSecrets(acct, { won, noPunch: fair && extra.noPunch === true, lowHp: fair && extra.lowHp === true });
     result.medals = awardMedals(acct, { won, perfect: perfect === true, underdog: !!underdog, weeklyDone });
     return result;
   }
 
   function finishMatchInner(acct, match, won, rng, today, extra = {}) {
+    if (match.bossrush) {
+      const n = Math.max(0, Math.min(BOSSRUSH.length, Math.floor(Number(extra.rush)) || 0));
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, bossrush: n };
+      result.coins = addCoins(acct, n * BOSSRUSH_COINS);
+      if (n > (acct.rushBest || 0)) { acct.rushBest = n; result.rushBest = true; }
+      if (n >= BOSSRUSH.length) {
+        result.coins += addCoins(acct, BOSSRUSH_TOP_COINS);
+        acct.boxes += BOSSRUSH_TOP_BOXES;
+        if (!acct.rushBeaten) {
+          acct.rushBeaten = true;
+          let prize = rollBoxFrom(rng, 'legendary');
+          while (prize.id === 'wildcard') prize = rollBoxFrom(rng, 'legendary');
+          addRobot(acct, prize.id);
+          result.gained = prize.id;
+        }
+      }
+      return result;
+    }
     if (match.survival) {
       const waves = Math.max(0, Math.min(SURVIVAL_MAX, Math.floor(Number(extra.waves)) || 0));
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, survival: waves };
@@ -2866,6 +2913,8 @@
       secretJumps: acct.secretJumps || 0,
       lossRow: acct.lossRow || 0,
       survivalBest: acct.survivalBest || 0,
+      rushBest: acct.rushBest || 0,
+      rushBeaten: !!acct.rushBeaten,
       wchallenge: { week: weekOf(Date.now()), rule: challengeRule(weekOf(Date.now())).id, opp: challengeOpponent(weekOf(Date.now())), won: acct.challengeWon === weekOf(Date.now()) },
       tourney: acct.tourney ? { round: acct.tourney.round, field: [...acct.tourney.field] } : null,
       eventBeaten: acct.eventBeaten || 0,
@@ -3257,6 +3306,7 @@
     STORY, STORY_TOP, storyCoins, STORY_TOP_BOXES, restartStory,
     MASTERS, MASTER_COINS, MASTER_BOXES, GRANDMASTER_COINS, GRANDMASTER_BOXES, DANCES, danceById, setDance, dailyHero,
     DRONES, droneById, setDrone, SECRETS, SECRET_JUMPS, SECRET_LOSSES, unlockSecrets,
+    BOSSRUSH, BOSSRUSH_COINS, BOSSRUSH_TOP_COINS, BOSSRUSH_TOP_BOXES, BOSSRUSH_MS,
     SURVIVAL_COINS, SURVIVAL_BOX_EVERY, SURVIVAL_MAX, SURVIVAL_WAVE_MS, MINIGAMES, MINIGAME_COINS,
     TOURNEY_ROUNDS, TOURNEY_COINS, TOURNEY_WIN_COINS, TOURNEY_WIN_BOXES,
     TOURNEY_EVERY_MS, tourneySlot,

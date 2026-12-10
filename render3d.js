@@ -1885,6 +1885,18 @@
       mine: makePool(scene, () => new THREE.Mesh(cyl(14, 14, 6, 16), new THREE.MeshStandardMaterial({ color: '#888888' }))),
       mineLight: makePool(scene, () => new THREE.Mesh(sphere(4), basic('#ffd93d'))),
       // Laserspåret: en glödande platta per bit laserfält, i robotens ögonfärg.
+      flag: makePool(scene, () => {
+        const g = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 120, 8), new THREE.MeshStandardMaterial({ color: '#dddddd', metalness: 0.5, roughness: 0.4 }));
+        pole.position.y = 60;
+        const cloth = new THREE.Mesh(new THREE.BoxGeometry(46, 30, 2), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.35 }));
+        cloth.position.set(24, 103, 0);
+        const base = new THREE.Mesh(new THREE.TorusGeometry(46, 3, 8, 32), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        base.rotation.x = Math.PI / 2;
+        g.add(pole, cloth, base);
+        g.userData = { cloth, base };
+        return g;
+      }),
       powerup: makePool(scene, () => {
         const g = new THREE.Group();
         const m = new THREE.Mesh(new THREE.BoxGeometry(34, 34, 34), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.45, roughness: 0.4 }));
@@ -2346,6 +2358,26 @@
       if (s.ball) {
         ball.position.set(wx(s.ball.x), wy(s.ball.y), s.ball.z);
         ball.rotation.z = -s.ball.spin;
+      }
+      // Fånga flaggan: flaggorna (bärs de följer de med bäraren) och en ring vid varje bas.
+      for (const fl of s.flags || []) {
+        const g = pools.flag.get();
+        const { cloth, base } = g.userData;
+        cloth.visible = true;
+        g.children[0].visible = true;
+        cloth.material.color.set(fl.color);
+        cloth.material.emissive.set(fl.color);
+        base.material.color.set(fl.color);
+        cloth.rotation.y = Math.sin(performance.now() / 300) * 0.25;
+        g.position.set(wx(fl.x), wy(fl.y), fl.z);
+        g.scale.setScalar(fl.carrier ? 0.6 : 1);
+        base.visible = !fl.carrier;
+        const home = pools.flag.get(); // basringen står kvar när flaggan är borta
+        home.userData.cloth.visible = false;
+        home.children[0].visible = false;
+        home.userData.base.material.color.set(fl.color);
+        home.position.set(wx(fl.base), wy(FLOOR), 0);
+        home.scale.setScalar(1.2);
       }
       // Kraftlådorna: en lysande låda som snurrar och guppar, med en ring runt.
       for (const pu of s.powerups || []) {

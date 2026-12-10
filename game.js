@@ -65,18 +65,56 @@ const MOVES = {
 // siktar mot motståndaren även snett i djupled.
 const BLASTER_CD = 0.7;
 const BLASTER_SPEED = 950;
+const CHARGE_MAX = 1.2; // håll G så länge för ett fullt laddat skott
+// Typskotten: varje typ gör något extra när skottet träffar (hit) eller när det skjuts (fire).
+const TYPE_SHOTS = {
+  eld: { hit: (o, t) => burn(t, 2.5, 3, '#ff6b3d') },
+  gift: { hit: (o, t) => burn(t, 4, 2, '#a040d0') },
+  is: { hit: (o, t) => { t.slowT = Math.max(t.slowT, 0.7); } },
+  kryp: { hit: (o, t) => { t.slowT = Math.max(t.slowT, 0.35); } },
+  elektrisk: { hit: (o, t) => { t.energy = Math.max(0, t.energy - 15); } },
+  mörk: { hit: (o, t) => { const e = Math.min(10, t.energy); t.energy -= e; o.energy = Math.min(MAX_ENERGY, o.energy + e); } },
+  gräs: { hit: (o) => { o.hp = Math.min(o.maxHp, o.hp + 3); } },
+  fe: { hit: (o) => { o.hp = Math.min(o.maxHp, o.hp + 3); } },
+  vatten: { hit: (o, t, p) => { t.kx += Math.sign(p.vx) * 320; } },
+  spöke: { hit: (o, t) => { t.vulnT = Math.max(t.vulnT, 1.2); } },
+  psykisk: { fire: (p) => { p.homing = true; } },
+  flygande: { fire: (p) => { p.vx *= 1.4; p.vz *= 1.4; } },
+  strid: { fire: (p) => { p.knock += 220; } },
+  drake: { fire: (p) => { p.dmg *= 1.3; p.r += 4; } },
+  sten: { fire: (p) => { p.dmg *= 1.25; p.vx *= 0.8; } },
+  mark: { fire: (p) => { p.dmg *= 1.25; p.vx *= 0.8; } },
+  stål: { fire: (p) => { p.dmg *= 1.2; p.knock += 120; } },
+};
+// Eld och gift: skadar en stund efter träffen (men tar aldrig det sista livet).
+function burn(t, secs, dps, color) {
+  t.burnT = Math.max(t.burnT || 0, secs);
+  t.burnDps = dps;
+  t.burnColor = color;
+}
 function fireBlaster(f, opp) {
   const color = (Shared.TYPES[f.def.types[0]] || {}).color || f.def.eye;
-  shoot(f, Math.max(3, f.def.punch * 0.55), BLASTER_SPEED, 9);
+  const c = clamp(f.shotCharge || 0, 0, 1); // laddat skott: 0 = vanligt, 1 = fullt laddat
+  f.shotCharge = 0;
+  shoot(f, Math.max(3, f.def.punch * 0.55) * (1 + 2 * c), BLASTER_SPEED, 9 + 13 * c);
   const p = game.projectiles[game.projectiles.length - 1];
   p.color = color;
-  p.knock = 110;
+  p.knock = 110 + 400 * c;
   p.blaster = true;
   if (opp) {
+    // Siktar mot motståndaren, även snett i djupled och uppifrån/nedifrån (plattformarna).
     const dx = Math.max(60, Math.abs(opp.x - p.x));
     p.vz = clamp(((opp.z || 0) - p.z) * BLASTER_SPEED / dx, -450, 450);
+    const dy = (opp.y - opp.h * 0.55) - p.y;
+    if (Math.abs(dy) > 25) p.vy = clamp(dy * BLASTER_SPEED / dx, -500, 500);
   }
-  sparks(p.x, p.y, color, 6, p.z);
+  const ts = TYPE_SHOTS[f.def.types[0]];
+  if (ts && ts.fire) ts.fire(p);
+  sparks(p.x, p.y, color, 6 + Math.round(14 * c), p.z);
+  if (c >= 0.99) {
+    game.shake = Math.max(game.shake, 0.2);
+    if (f === game.player) game.superBanner = { name: '⚡ LADDAT SKOTT!', t: 0.8, mine: true };
+  }
   if (f === game.player) Sound.blaster();
 }
 
@@ -184,6 +222,7 @@ function hurt(target, dmg, dirX, knock, source) {
     knock = (knock + 180) * (1 + target.sumoPct / 45);
     dmg = 0;
   } else if (game.mini === 'soccer') dmg = 0;
+  else if (game.mini === 'flag') { if (dmg > 0) dropFlag(target); dmg = 0; }
   if (game.training && target === game.ai) trainingHit(dmg);
   if (game.training && target === game.player) game.training.taken += dmg;
   target.hp = Math.max(0, target.hp - dmg);
@@ -1223,6 +1262,11 @@ class Fighter {
     this.flash = Math.max(0, this.flash - dt);
     this.atkCd = Math.max(0, this.atkCd - dt * (this.buffT > 0 ? 2 : 1));
     if (this.moveCd) for (const k in this.moveCd) this.moveCd[k] = Math.max(0, this.moveCd[k] - dt);
+    if (this.burnT > 0 && !this.dead) { // typskott: eld och gift
+      this.burnT -= dt;
+      this.hp = Math.max(Math.min(this.hp, 1), this.hp - this.burnDps * dt);
+      if (Math.random() < 0.3) sparks(this.x, this.y - this.h * 0.5, this.burnColor, 1, this.z);
+    }
     this.speedT = Math.max(0, (this.speedT || 0) - dt); // kraftlådan SUPERFART
     this.powerT = Math.max(0, (this.powerT || 0) - dt); // kraftlådan DUBBEL SKADA
     this.dodgeCd = Math.max(0, (this.dodgeCd || 0) - dt);
@@ -1299,7 +1343,19 @@ class Fighter {
             this.startAct('punch', dashing ? 'dashpunch' : 'jab');
           } else if (input.kick && this.atkCd <= 0 && ready(kickMove)) {
             this.startAct('punch', kickMove);
-          } else if (input.shoot && this.shootCd <= 0 && this.atkCd <= 0 && !game.mini) {
+          } else if (input.shoot && this.shootCd <= 0 && this.atkCd <= 0 && (!game.mini || game.mini === 'flag')) {
+            // Håll in för att ladda skottet, släpp för att skjuta.
+            this.chargeT = Math.min(CHARGE_MAX, (this.chargeT || 0) + dt);
+            if (this.chargeT > 0.2 && Math.random() < 0.5) sparks(this.x + this.facing * 30, this.y - this.h * 0.6, (Shared.TYPES[this.def.types[0]] || {}).color || '#fff', 1, this.z);
+            if (this.chargeT >= CHARGE_MAX && !this.chargeFull) {
+              this.chargeFull = true;
+              sparks(this.x + this.facing * 30, this.y - this.h * 0.6, '#ffffff', 12, this.z);
+              if (this === game.player) Sound.quest();
+            }
+          } else if (this.chargeT > 0) {
+            this.shotCharge = this.chargeT >= 0.25 ? this.chargeT / CHARGE_MAX : 0;
+            this.chargeT = 0;
+            this.chargeFull = false;
             this.shootCd = BLASTER_CD;
             this.startAct('punch', 'shot');
           } else if (input.special && this.energy >= specialCost(this)) {
@@ -1487,6 +1543,7 @@ function updateProjectiles(dt) {
       p.y += p.vy * dt;
     }
     if (!p.grav && (p.y < -40 || p.y > FLOOR)) { p.dead = true; continue; }
+    if (p.homing && !p.dead) { const t = enemyOf(p.owner); if (t) p.vz = clamp(((t.z || 0) - p.z) * 5, -420, 420); } // psykiska skott
     if (obstacleAt(p.x, p.z, FLOOR - p.y, p.r * 0.5)) { p.dead = true; sparks(p.x, p.y, '#cfcfcf', 8, p.z); continue; } // stoppas av hinder
     const target = enemyOf(p.owner);
     if (p.x < -60 || p.x > W + 60) { p.dead = true; continue; }
@@ -1512,7 +1569,14 @@ function updateProjectiles(dt) {
       const dir = p.pull ? (Math.sign(p.owner.x - target.x) || 1) : Math.sign(p.vx);
       const knock = p.pull ? 260 : 300;
       const energy = p.owner.energy;
-      if (hurt(target, p.dmg, dir, p.knock !== undefined ? p.knock : knock, p.owner)) {
+      if (p.blaster && hurt(target, p.dmg, dir, p.knock, p.owner)) {
+        const ts = TYPE_SHOTS[p.owner.def && p.owner.def.types ? p.owner.def.types[0] : ''];
+        if (ts && ts.hit) ts.hit(p.owner, target, p);
+        p.dead = true;
+        sparks(p.x, p.y, p.color, 10, p.z);
+        continue;
+      }
+      if (!p.blaster && hurt(target, p.dmg, dir, p.knock !== undefined ? p.knock : knock, p.owner)) {
         p.dead = true;
         if (p.noEnergy) p.owner.energy = energy; // byggets raketer ger ingen energi tillbaka
         if (p.root) target.rootT = Math.max(target.rootT || 0, p.root); // elnätet
@@ -2061,6 +2125,7 @@ function aiInput(f, o, brain, dt) {
   // Blockera: när motståndaren börjar ett slag nära en kan AI:n hinna lyfta armarna (bättre AI
   // gör det oftare). Varje slag bedöms bara en gång.
   brain.blockT = Math.max(0, (brain.blockT || 0) - dt);
+  brain.holdShoot = Math.max(0, (brain.holdShoot || 0) - dt); // laddar ett skott
   if (o.act && o.act !== brain.sawAct) {
     brain.sawAct = o.act;
     const near = Math.abs(o.x - f.x) < (f.w + o.w) / 2 + PUNCH_REACH * o.def.scale + 20;
@@ -2070,7 +2135,7 @@ function aiInput(f, o, brain, dt) {
   const input = {
     dir: blocking ? 0 : brain.dir * k.speed, depth: blocking ? 0 : brain.depth * k.speed,
     jump: brain.jump, attack: !blocking && brain.attack, special: !blocking && brain.special, block: blocking,
-    dash: !blocking && brain.dash, kick: !blocking && brain.kick, shoot: !blocking && brain.shoot,
+    dash: !blocking && brain.dash, kick: !blocking && brain.kick, shoot: !blocking && (brain.shoot || brain.holdShoot > 0),
   };
   brain.jump = false;
   brain.special = false;
@@ -2108,6 +2173,7 @@ function aiInput(f, o, brain, dt) {
     else if (dist > reach && !game.mini && Math.random() < (skytt ? 0.75 : 0.4)) {
       // På avstånd: skjut, och kliv åt sidan så att motståndarens skott missar.
       brain.shoot = true;
+      if (Math.random() < (skytt ? 0.35 : 0.15)) brain.holdShoot = rand(0.6, 1.3);
       brain.dir = skytt ? (dist < 380 ? -s : dist > 650 ? s : 0) : s;
       if (Math.random() < 0.4) brain.depth = Math.random() < 0.5 ? -1 : 1;
     } else if (skytt && dist <= reach && Math.random() < 0.35 && !game.mini) {
@@ -2350,6 +2416,7 @@ const screens = {
   editor: document.getElementById('screen-editor'),
   wchallenge: document.getElementById('screen-wchallenge'),
   masters: document.getElementById('screen-masters'),
+  bossrush: document.getElementById('screen-bossrush'),
   home: document.getElementById('screen-home'),
   bygge: document.getElementById('screen-bygge'),
   mimik: document.getElementById('screen-mimik'),
@@ -2518,6 +2585,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.mini = started.match.mini || null;
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
   if (game.mini === 'soccer') game.arena = SOCCER_ARENA;
+  if (game.mini === 'flag') game.arena = FLAG_ARENA;
+  game.flags = null;
   game.weather = game.mini ? null : pickWeather();
   if (game.weather === 'snow') game.arena = { ...game.arena, speedMul: game.arena.speedMul * 1.2 };
   game.lightning = [];
@@ -2560,6 +2629,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.team = started.match.team || 0;
   if (game.team) setupTeamFight(game.team, started.match.foes || []);
   game.survival = started.match.survival ? { wave: 1 } : null;
+  game.bossrush = started.match.bossrush ? { i: 0 } : null;
+  if (game.bossrush) { game.bossPhases = true; spawnRushBoss(); }
   if (game.survival) {
     game.team = 1;
     game.player.side = 'A';
@@ -2585,6 +2656,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   setupDrone();
   if (game.survival) spawnWave();
   if (game.mini === 'soccer') setupSoccer();
+  if (game.mini === 'flag') setupFlag();
+  if (game.bossrush) hud.nameAi.textContent = `💀 BOSSRUSH 1/${Shared.BOSSRUSH.length} · ${game.ai.def.name}`;
   if (game.mini === 'sumo') hud.nameAi.textContent = `🥋 SUMO · ${game.ai.def.name}`;
   if (game.wchallenge) game.superBanner = { name: `${game.wchallenge.icon} ${game.wchallenge.name}: ${game.wchallenge.desc}`, t: 3, mine: true };
   else if (game.hero) game.superBanner = { name: '⭐ DAGENS HJÄLTE: starkare och dubbel XP!', t: 2.5, mine: true };
@@ -3001,6 +3074,41 @@ function nextWave() {
   spawnWave();
 }
 
+// ---------- Bossrush ----------
+// Alla mystiska bossar efter varandra (Shared.BOSSRUSH). Livet kommer inte tillbaka emellan,
+// bara energin. Varje boss är lite svårare än den förra.
+function rushTier(i) {
+  const t = i / (Shared.BOSSRUSH.length - 1);
+  return { skill: t < 0.5 ? BOSS_TIERS.easy.skill : t < 0.9 ? BOSS_TIERS.medium.skill : BOSS_TIERS.hard.skill, enrageMax: 1.4 + t, enrageSeconds: 60, hpMul: 0.8 + 0.3 * t };
+}
+function spawnRushBoss() {
+  const br = game.bossrush;
+  const base = robotById[Shared.BOSSRUSH[br.i]];
+  game.bossTier = rushTier(br.i);
+  const def = { ...base, hp: Math.round(base.hp * game.bossTier.hpMul) };
+  game.ai = new Fighter(def, W * 0.8, -1);
+  game.brain = makeBrain(game.bossTier.skill);
+  game.bossTime = 0;
+  hud.nameAi.textContent = `💀 BOSSRUSH ${br.i + 1}/${Shared.BOSSRUSH.length} · ${def.name}`;
+  setHudType(hud.typeAi, game.ai.def);
+  game.superBanner = { name: `💀 BOSS ${br.i + 1} AV ${Shared.BOSSRUSH.length}: ${def.name.toUpperCase()}!`, t: 1.8, mine: false };
+}
+function nextRushBoss() {
+  game.bossrush.i += 1;
+  const p = game.player;
+  p.energy = MAX_ENERGY;
+  sparks(p.x, p.y - p.h * 0.6, '#ffd93d', 16, p.z);
+  Sound.quest();
+  spawnRushBoss();
+}
+function showBossrush() {
+  game.phase = 'bossrush';
+  const best = game.acct.rushBest || 0;
+  byId('bossrush-list').textContent = Shared.BOSSRUSH.map((id, i) => `${i + 1}. ${robotById[id].name}`).join('  ·  ');
+  byId('bossrush-status').textContent = `🏅 Ditt rekord: ${best} av ${Shared.BOSSRUSH.length} bossar · ${Shared.BOSSRUSH_COINS} 🪙 per boss · alla: ${Shared.BOSSRUSH_TOP_COINS} 🪙 + ${Shared.BOSSRUSH_TOP_BOXES} lådor${game.acct.rushBeaten ? '' : ' + en legendarisk robot första gången'}!`;
+  showScreen('bossrush');
+}
+
 // ---------- Minispel ----------
 // Sumo: en rund ring. Den som hamnar utanför kanten (på marken) ramlar ner och förlorar. Träffar
 // gör ingen skada men knuffar längre och längre (se hurt()).
@@ -3037,6 +3145,83 @@ function updateSumo() {
     Sound.ko();
   }
 }
+// Fånga flaggan: din (blå) flagga står till vänster, motståndarens (röda) till höger. Ta den röda
+// och spring hem till din bas med den. Blir man träffad tappar man flaggan (den åker hem).
+// Träffar gör ingen skada (se hurt()). Först till 3.
+const FLAG_BASE = [90, W - 90];
+const FLAG_TOP = 3;
+const FLAG_ARENA = {
+  id: 'flag', name: 'Flaggfältet', hint: 'Ta den röda flaggan och spring hem till vänster med den! Först till 3.',
+  gravityMul: 1, speedMul: 1, dmgMul: 1, sky: '#14102a', ground: '#0a0816', line: '#ffd93d',
+};
+function setupFlag() {
+  game.score = [0, 0];
+  game.flags = [
+    { owner: game.player, base: FLAG_BASE[0], x: FLAG_BASE[0], z: 0, y: FLOOR, carrier: null, color: '#35d0ff' },
+    { owner: game.ai, base: FLAG_BASE[1], x: FLAG_BASE[1], z: 0, y: FLOOR, carrier: null, color: '#ff4d4d' },
+  ];
+  hud.namePlayer.textContent = 'DU · 🚩 0';
+  hud.nameAi.textContent = `🚩 0 · ${game.ai.def.name}`;
+}
+function flagHome(fl) {
+  fl.carrier = null;
+  fl.x = fl.base;
+  fl.z = 0;
+  fl.y = FLOOR;
+}
+function dropFlag(f) {
+  for (const fl of game.flags || []) {
+    if (fl.carrier !== f) continue;
+    flagHome(fl);
+    sparks(f.x, f.y - f.h, fl.color, 16, f.z);
+    game.superBanner = { name: f === game.player ? 'Du tappade flaggan!' : '🚩 Motståndaren tappade flaggan!', t: 1.2, mine: f !== game.player };
+  }
+}
+function updateFlag() {
+  for (const fl of game.flags) {
+    const thief = fl.owner === game.player ? game.ai : game.player;
+    if (fl.carrier) {
+      fl.x = fl.carrier.x - fl.carrier.facing * 18;
+      fl.z = fl.carrier.z;
+      fl.y = fl.carrier.y - fl.carrier.h * 0.4;
+      const home = thief === game.player ? FLAG_BASE[0] : FLAG_BASE[1];
+      if (Math.abs(thief.x - home) < 55 && Math.abs(thief.z) < 70) flagScore(thief === game.player ? 0 : 1, fl);
+    } else if (!thief.dead && Math.abs(thief.x - fl.x) < thief.w / 2 + 22 && Math.abs(thief.z - fl.z) < thief.d / 2 + 22) {
+      fl.carrier = thief;
+      game.superBanner = { name: thief === game.player ? '🚩 Du har flaggan — spring hem!' : '🚩 Motståndaren tog din flagga!', t: 1.2, mine: thief === game.player };
+      if (thief === game.player) Sound.quest();
+    }
+  }
+}
+function flagScore(who, fl) {
+  game.score[who] += 1;
+  flagHome(fl);
+  const [a, c] = game.score;
+  hud.namePlayer.textContent = `DU · 🚩 ${a}`;
+  hud.nameAi.textContent = `🚩 ${c} · ${game.ai.def.name}`;
+  game.shake = 0.5;
+  game.superBanner = { name: who === 0 ? `🚩 POÄNG! ${a}–${c}` : `Motståndaren tog poäng. ${a}–${c}`, t: 1.6, mine: who === 0 };
+  if (who === 0) Sound.fanfare(false); else Sound.lose();
+  if (game.score[who] >= FLAG_TOP) {
+    const loser = who === 0 ? game.ai : game.player;
+    loser.hp = 0;
+    loser.dead = true;
+  }
+}
+// AI:n i Fånga flaggan: slåss som vanligt, men springer mot din flagga, hem med den, eller
+// jagar dig om du har dess flagga.
+function flagInput(f, o, dt) {
+  const input = aiInput(f, o, game.brain, dt);
+  const [mine, theirs] = game.flags; // mine = spelarens flagga, som AI:n vill ta
+  if (theirs.carrier === o) return input; // jaga spelaren (vanliga aiInput)
+  const tx = mine.carrier === f ? FLAG_BASE[1] : mine.x;
+  const tz = mine.carrier === f ? 0 : mine.z;
+  const sp = game.brain.skill.speed;
+  input.dir = Math.abs(tx - f.x) > 12 ? Math.sign(tx - f.x) * sp : 0;
+  input.depth = Math.abs(tz - f.z) > 12 ? Math.sign(tz - f.z) * sp : 0;
+  return input;
+}
+
 function setupSoccer() {
   game.score = [0, 0];
   game.ball = { x: W / 2, y: FLOOR - BALL_R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 };
@@ -3390,6 +3575,7 @@ function endMatch() {
   const extra = {
     jumps: game.jumps || 0, noPunch: (game.punches || 0) <= 5, lowHp: game.player.hp > 0 && game.player.hp < game.player.maxHp * 0.25,
     waves: game.survival ? game.survival.wave - 1 : 0,
+    rush: game.bossrush ? game.bossrush.i + (game.ai.hp <= 0 ? 1 : 0) : 0,
   };
   net.finishMatch(token, won, won && !game.hitTaken, extra)
     .then((r) => { applyAcct(r.acct); game.result = r.result; })
@@ -3398,7 +3584,9 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.survival) {
+  if (game.bossrush) {
+    startMatch('bossrush');
+  } else if (game.survival) {
     startMatch('survival');
   } else if (game.mini) {
     startMatch('mini', game.mini);
@@ -4075,7 +4263,8 @@ const GUIDE = [
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
   { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken. Dash, dashslag och stamp måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
-  { icon: '🔫', title: 'Skjut på långt håll', text: 'G (eller H) skjuter ett skott i din robots typfärg — alla robotar kan det! Skotten siktar mot motståndaren. Vissa motståndare är skyttar som håller avstånd, så kliv åt sidan eller dasha när skotten kommer.' },
+  { icon: '🔫', title: 'Skjut på långt håll', text: 'G (eller H) skjuter ett skott i din robots typfärg — alla robotar kan det! HÅLL in G för att ladda ett jätteskott. Varje typ gör något eget: eld bränner, is fryser, el tömmer energi, gräs lagar dig, vatten knuffar och psykiska skott svänger efter motståndaren. Vissa motståndare är skyttar som håller avstånd — kliv åt sidan eller dasha!' },
+  { icon: '💀', title: 'Bossrush och Fånga flaggan', text: 'I Bossrush möter du alla mystiska bossar i rad utan att få tillbaka livet. I Minispel finns Fånga flaggan: ta den röda flaggan och spring hem — blir du träffad tappar du den! Och på Plattformsstaden kan du klättra upp högt och skjuta ner.' },
   { icon: '🎁', title: 'Kraftlådor, mästare och danser', text: 'Ibland faller en kraftlåda ner mitt i matchen: ⚡ superfart, 💪 dubbel skada eller 🛡 sköld — spring dit först! 🥋 Typmästarna vaktar varsin typ: besegra dem och samla märken. Varje dag är en robot ⭐ Dagens hjälte och ger dubbel XP. Och i Butiken kan du köpa segerdanser.' },
   { icon: '🛡', title: 'Blockera och undvik', text: 'Håll F för att blockera: du tar bara en fjärdedel av skadan, men blocket går sönder om du tar för många slag i rad. Ett steg åt sidan räddar dig ofta — skott flyger längs en linje.' },
   { icon: '💥', title: 'Kombinationer', text: 'Slå tre slag i rad som träffar snabbt: det tredje gör DUBBEL skada och knuffar iväg motståndaren. Eller slå två slag och tryck sedan E direkt — då gör specialattacken 50 % mer skada!' },
@@ -4816,6 +5005,7 @@ const STATIONS = [
   { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 1620, z: 120 },
   { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1810, z: 120 },
   { id: 'masters', name: 'Typmästarna', emoji: '🥋', color: '#ff9a2a', x: 630, z: -120 },
+  { id: 'bossrush', name: 'Bossrush', emoji: '💀', color: '#ff3b3b', x: 630, z: 120 },
   { id: 'survival', name: 'Överlevnad', emoji: '🌊', color: '#3ea8ff', x: 1810, z: -120 },
   { id: 'minigames', name: 'Minispel', emoji: '🎮', color: '#ffd93d', x: 2420, z: -120 },
   { id: 'editor', name: 'Banbyggaren', emoji: '🧱', color: '#ffb347', x: 2420, z: 120 },
@@ -4851,6 +5041,7 @@ const STATION_HINT = {
   editor: 'bygg en egen bana och dela koden med en kompis',
   wchallenge: 'en ny knasig regel varje vecka — vinn och få ett fint pris',
   masters: 'en mästare för varje typ — samla alla märken!',
+  bossrush: 'alla bossar i rad, utan att få tillbaka livet',
 };
 const HUB_HINT = 'Gå med WASD eller piltangenterna. Gå fram till en portal och tryck MELLANSLAG/J.';
 
@@ -5036,6 +5227,7 @@ function enterStation(id) {
     case 'editor': showEditor(); break;
     case 'wchallenge': showWChallenge(); break;
     case 'masters': showMasters(); break;
+    case 'bossrush': showBossrush(); break;
     case 'home': showHome(); break;
     case 'garage': game.fromHub = true; showSelect(); break;
     case 'boxes':
@@ -5467,6 +5659,8 @@ byId('btn-story-restart').addEventListener('click', async () => {
 });
 byId('btn-wchallenge-back').addEventListener('click', showHub);
 byId('btn-masters-back').addEventListener('click', showHub);
+byId('btn-bossrush-back').addEventListener('click', showHub);
+byId('btn-bossrush-start').addEventListener('click', () => startMatch('bossrush'));
 byId('btn-wchallenge-fight').addEventListener('click', async () => {
   await startMatch('wchallenge');
   const err = byId('select-error').textContent;
@@ -5615,9 +5809,17 @@ function showResult() {
     text = w ? `🌊 Du klarade ${w} ${w === 1 ? 'våg' : 'vågor'}!${r.survivalBest ? ' Nytt rekord!' : ''}${r.survivalBoxes ? ` Du fick ${r.survivalBoxes === 1 ? 'en låda' : `${r.survivalBoxes} lådor`}!` : ''}`
       : '🌊 Den första vågen var för svår den här gången. Försök igen!';
     if (r.survivalBest) celebrate('🌊 NYTT REKORD!', `${w} ${w === 1 ? 'våg' : 'vågor'}!`, w >= 10);
+  } else if (game.bossrush) {
+    const n = r.bossrush || 0;
+    const all = n >= Shared.BOSSRUSH.length;
+    text = all ? `💀 Du besegrade ALLA ${n} bossar i rad! +${Shared.BOSSRUSH_TOP_BOXES} lådor${r.gained ? ` och ${robotById[r.gained].name}` : ''}!`
+      : `💀 Du besegrade ${n} av ${Shared.BOSSRUSH.length} bossar.${r.rushBest ? ' Nytt rekord!' : ''} Försök igen!`;
+    if (r.gained) rewardItem('BOSSRUSH!', robotById[r.gained], { isNew: true, n: invCount(r.gained) });
+    if (all) celebrate('💀 BOSSRUSH KLARAD!', 'Alla bossar besegrade i rad!', true);
+    else if (r.rushBest) celebrate('💀 NYTT REKORD!', `${n} bossar i rad`, false);
   } else if (game.mini) {
     const m = Shared.MINIGAMES.find((x) => x.id === game.mini);
-    const score = game.mini === 'soccer' && game.score ? ` (${game.score[0]}–${game.score[1]})` : '';
+    const score = (game.mini === 'soccer' || game.mini === 'flag') && game.score ? ` (${game.score[0]}–${game.score[1]})` : '';
     text = r.won ? `${m.icon} Du vann ${m.name}${score}!` : `${m.icon} Du förlorade ${m.name}${score} den här gången. Försök igen!`;
     if (r.won) celebrate(`${m.icon} DU VANN!`, m.name, false);
   } else if (r.won && r.story) {
@@ -5750,6 +5952,7 @@ function showResult() {
     : game.story ? ((game.acct.story || 1) > Shared.STORY_TOP ? '🏆 Tillbaka till staden (Enter)' : r.story ? `📚 Till kapitel ${game.acct.story} (Enter)` : '📚 Försök igen (Enter)')
     : game.master ? '🥋 Till mästarna (Enter)'
     : game.survival ? '🌊 Försök igen (Enter)'
+    : game.bossrush ? '💀 Försök igen (Enter)'
     : game.mini ? '🎮 Spela igen (Enter)'
     : game.wchallenge ? (r.wchallenge ? '🏙 Tillbaka till staden (Enter)' : '🎯 Försök igen (Enter)')
     : game.tourney
@@ -6367,6 +6570,8 @@ function beginFriendMatch(isHost, payload) {
   game.bossPhases = false;
   game.wchallenge = null;
   game.master = null;
+  game.bossrush = null;
+  game.flags = null;
   game.hero = false;
   game.story = 0;
   game.mini = null;
@@ -7062,7 +7267,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -7088,7 +7293,7 @@ function update(dt) {
       if (soccer) syncBallF();
       const pIn = !fighting ? IDLE : soccer ? { ...playerInput(), special: false, super: false } : playerInput();
       player.step(dt, pIn, soccer ? game.ballF : ai, fighting);
-      const aiIn = !fighting ? IDLE : game.training ? trainingInput(dt) : soccer ? soccerInput(ai, dt) : aiInput(ai, bossTarget, game.brain, dt);
+      const aiIn = !fighting ? IDLE : game.training ? trainingInput(dt) : soccer ? soccerInput(ai, dt) : game.flags ? flagInput(ai, player, dt) : aiInput(ai, bossTarget, game.brain, dt);
       ai.step(dt, aiIn, soccer ? game.ballF : bossTarget, fighting);
       for (const a of allies) a.f.step(dt, fighting ? aiInput(a.f, ai, a.brain, dt) : IDLE, ai, fighting);
       separate(player, ai);
@@ -7125,12 +7330,14 @@ function update(dt) {
       updateDrone(dt);
       if (game.mini === 'sumo') updateSumo();
       if (game.mini === 'soccer') updateSoccer(dt);
+      if (game.flags) updateFlag();
     }
 
     const lost = allies.length ? player.hp <= 0 && allies.every((a) => a.f.hp <= 0) : player.hp <= 0;
     const beaten = game.team ? teamDown(teamB()) : ai.hp <= 0;
     if (game.training) updateTraining(dt);
     else if (fighting && game.survival && beaten && !player.dead) nextWave();
+    else if (fighting && game.bossrush && beaten && !player.dead && game.bossrush.i < Shared.BOSSRUSH.length - 1) nextRushBoss();
     else if (fighting && (lost || beaten)) endMatch();
   }
 
@@ -7704,6 +7911,7 @@ function draw() {
     r3d.render({
       arena: game.arena, shake: game.shake, fighters, lookAt: fighting ? player.target || ai : null, eyes: !game.online && !dancing, trapTime: game.trapT,
       focus: dancing ? [{ f: player }] : undefined, powerups: fighting ? game.powerups || none : none,
+      flags: fighting && game.flags ? game.flags : none,
       megabeams: fighting ? game.megabeams : none, bolts: fighting ? game.bolts : none,
       projectiles: fighting ? game.projectiles : none, beams: fighting ? game.beams : none,
       strikes: fighting ? game.strikes : none, waves: fighting ? game.waves : none,
@@ -7787,7 +7995,7 @@ function draw() {
     const supText = sp ? (player.superReady ? `Q: ${sp.name}` : `${sp.name} — använd`) : '';
     const cdText = (icon, t) => (t > 0 ? `${icon} ${Math.ceil(t)} s` : `${icon} klar`);
     const mcd = player.moveCd || {};
-    const moveText = [cdText('🔫', player.shootCd || 0), cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0), cdText('💥', mcd.stomp || 0)].join(' ');
+    const moveText = [player.chargeT > 0 ? `🔫 ${'▮'.repeat(Math.ceil(player.chargeT / CHARGE_MAX * 5))}${'▯'.repeat(5 - Math.ceil(player.chargeT / CHARGE_MAX * 5))}` : cdText('🔫', player.shootCd || 0), cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0), cdText('💥', mcd.stomp || 0)].join(' ');
     hud.superPlayer.textContent = [moveText, pasText, supText].filter(Boolean).join(' · ');
     hud.superPlayer.classList.toggle('used', !!sp && !player.superReady);
     hud.enAi.classList.toggle('ready', ai.energy >= specialCost(ai));

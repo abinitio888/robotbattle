@@ -14,7 +14,7 @@ module.exports = dispatch({
       const session = await requireSession(req);
       const { robot, mode } = body;
       const acct = session.user.acct;
-      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master'].includes(mode) ? mode : 'normal';
+      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush'].includes(mode) ? mode : 'normal';
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
         : typeof body.target === 'string' ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
@@ -42,6 +42,8 @@ module.exports = dispatch({
       const maxWaves = Math.floor((Date.now() - entry.startedAt) / S.SURVIVAL_WAVE_MS);
       const extra = {
         waves: Math.min(maxWaves, Math.floor(Number(rawExtra.waves)) || 0),
+        // Bossrush: man hinner inte besegra fler bossar än tiden räcker till.
+        rush: Math.min(Math.floor((Date.now() - entry.startedAt) / S.BOSSRUSH_MS), Math.floor(Number(rawExtra.rush)) || 0),
         jumps: Math.floor(Number(rawExtra.jumps)) || 0,
         noPunch: rawExtra.noPunch === true,
         lowHp: rawExtra.lowHp === true,
