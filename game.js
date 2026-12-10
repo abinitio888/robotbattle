@@ -222,8 +222,8 @@ function hurt(target, dmg, dirX, knock, source) {
     target.sumoPct = (target.sumoPct || 0) + dmg;
     knock = (knock + 180) * (1 + target.sumoPct / 45);
     dmg = 0;
-  } else if (game.mini === 'soccer') dmg = 0;
-  else if (game.mini === 'flag') { if (dmg > 0) dropFlag(target); dmg = 0; }
+  } else if (game.mini === 'soccer' && target === game.ballF) dmg = 0;
+  else if (game.mini === 'flag' && dmg > 0) dropFlag(target);
   if (game.training && target === game.ai) trainingHit(dmg);
   if (game.training && target === game.player) game.training.taken += dmg;
   target.hp = Math.max(0, target.hp - dmg);
@@ -365,7 +365,7 @@ function setMini(f, on) {
 // är bara en fantom — den kan inte bli träffad, och försvinner av sig själv.
 function spawnClone(owner, target, dmg) {
   const def = { ...owner.def, id: `${owner.def.id}-klon`, scale: owner.def.scale * 0.55, passive: null };
-  const c = new Fighter(def, clamp(owner.x - owner.facing * 50, 30, W - 30), owner.facing);
+  const c = new Fighter(def, clamp(owner.x - owner.facing * 50, 30, AW() - 30), owner.facing);
   c.z = owner.z;
   c.target = target;
   game.clones = game.clones || [];
@@ -384,7 +384,7 @@ function updateClones(dt) {
     f.facing = Math.sign(dx) || f.facing;
     f.moving = Math.abs(dx) > 170;
     if (f.moving) {
-      f.x = clamp(f.x + f.facing * 260 * dt, 20, W - 20);
+      f.x = clamp(f.x + f.facing * 260 * dt, 20, AW() - 20);
       f.walkT += dt;
     }
     f.z += clamp(c.target.z - f.z, -120 * dt, 120 * dt);
@@ -472,7 +472,7 @@ const SPECIALS = {
     dur: 0.7, fires: [0.25],
     fire: (f, o, sp) => {
       [0, -90, 90].forEach((off, i) => {
-        game.strikes.push({ owner: f, x: clamp(o.x + off, 30, W - 30), z: o.z, t: 0, delay: 0.55 + i * 0.2, dmg: sp.dmg, done: false });
+        game.strikes.push({ owner: f, x: clamp(o.x + off, 30, AW() - 30), z: o.z, t: 0, delay: 0.55 + i * 0.2, dmg: sp.dmg, done: false });
       });
     },
   },
@@ -532,7 +532,7 @@ const SPECIALS = {
     dur: 1.4, fires: [0.15, 0.45, 0.75, 1.05],
     fire: (f, o, sp) => {
       const last = f.act.i === 4;
-      f.x = clamp(f.x + f.facing * 30, f.w / 2, W - f.w / 2);
+      f.x = clamp(f.x + f.facing * 30, f.w / 2, AW() - f.w / 2);
       meleeHit(f, o, last ? sp.dmg * 1.5 : sp.dmg, 70 * f.def.scale, last ? 450 : 110);
     },
   },
@@ -558,7 +558,7 @@ const SPECIALS = {
   mine: {
     dur: 0.5, fires: [0.15],
     fire: (f, o, sp) => {
-      const x = clamp(f.x + f.facing * 50, 24, W - 24);
+      const x = clamp(f.x + f.facing * 50, 24, AW() - 24);
       game.mines.push({ owner: f, x, z: f.z, armT: 0.55, life: 6, dmg: sp.dmg, r: 34, color: f.def.color });
       sparks(x, FLOOR - 6, f.def.accent, 8, f.z);
     },
@@ -601,7 +601,7 @@ const SPECIALS = {
   meteorslam: {
     dur: 0.5, fires: [0.15],
     fire: (f, o, sp) => {
-      game.strikes.push({ owner: f, x: clamp(o.x, 30, W - 30), z: o.z, t: 0, delay: 0.6, dmg: sp.dmg, done: false });
+      game.strikes.push({ owner: f, x: clamp(o.x, 30, AW() - 30), z: o.z, t: 0, delay: 0.6, dmg: sp.dmg, done: false });
       game.shake = Math.max(game.shake, 0.3);
     },
   },
@@ -610,7 +610,7 @@ const SPECIALS = {
     fire: (f, o, sp) => {
       sparks(f.x, f.y - f.h / 2, f.def.color, 14, f.z);
       const side = o.x >= f.x ? 1 : -1;
-      f.x = clamp(o.x + side * (o.w / 2 + f.w / 2 + 10), f.w / 2, W - f.w / 2);
+      f.x = clamp(o.x + side * (o.w / 2 + f.w / 2 + 10), f.w / 2, AW() - f.w / 2);
       f.z = o.z;
       f.facing = o.x >= f.x ? 1 : -1;
       sparks(f.x, f.y - f.h / 2, f.def.color, 14, f.z);
@@ -713,7 +713,7 @@ const SPECIALS = {
       const y0 = f.y - f.h * 0.9;
       const vy = -760;
       const grav = 1400;
-      const tx = clamp(o.x + off, 20, W - 20);
+      const tx = clamp(o.x + off, 20, AW() - 20);
       const t = (-vy + Math.sqrt(vy * vy - 2 * grav * (y0 - FLOOR))) / grav;
       game.projectiles.push({ owner: f, x: x0, y: y0, z: f.z, vx: (tx - x0) / t, vy, vz: (o.z - f.z) / t, grav, dmg: sp.dmg, r: 10, blast: 70, color: '#ff8a1a' });
       sparks(x0, y0, '#ffd28a', 8, f.z);
@@ -765,7 +765,7 @@ const SPECIALS = {
         o.frozenT = 0.6;
         sparks(o.x, o.y - o.h * 0.6, '#9ff6ff', 18, o.z);
       }
-      game.strikes.push({ owner: f, x: clamp(o.x, 30, W - 30), z: o.z, t: 0, delay: 0.75, dmg: Math.round(sp.dmg * 0.6), done: false });
+      game.strikes.push({ owner: f, x: clamp(o.x, 30, AW() - 30), z: o.z, t: 0, delay: 0.75, dmg: Math.round(sp.dmg * 0.6), done: false });
     },
   },
   artillery: {
@@ -777,7 +777,7 @@ const SPECIALS = {
       f.invuln = Math.max(f.invuln, 1.2);
       const dir = Math.sign(o.x - f.x) || f.facing;
       for (let k = 0; k < 5; k++) {
-        const x = clamp(o.x + dir * (k - 2) * 70, 30, W - 30);
+        const x = clamp(o.x + dir * (k - 2) * 70, 30, AW() - 30);
         game.strikes.push({ owner: f, x, z: o.z, t: 0, delay: 0.5 + k * 0.18, dmg: sp.dmg, done: false });
       }
       game.shake = Math.max(game.shake, 0.25);
@@ -824,7 +824,7 @@ const SPECIALS = {
       sparks(f.x + f.facing * f.w, f.y - f.h * 0.7, '#ffe28a', 20, f.z);
       if (pick === 'ufo') {
         banner('Evolution: Åskfarkosten!');
-        for (let k = 0; k < 3; k++) game.strikes.push({ owner: f, x: clamp(o.x, 30, W - 30), z: o.z, t: 0, delay: 0.45 + k * 0.4, dmg: Math.round(sp.dmg * 0.7), done: false });
+        for (let k = 0; k < 3; k++) game.strikes.push({ owner: f, x: clamp(o.x, 30, AW() - 30), z: o.z, t: 0, delay: 0.45 + k * 0.4, dmg: Math.round(sp.dmg * 0.7), done: false });
       } else if (pick === 'sticky') {
         banner('Evolution: Skräckklistret!');
         shoot(f, sp.dmg, 620, 14);
@@ -869,7 +869,7 @@ const SPECIALS = {
     fire: (f, o, sp) => {
       f.invuln = Math.max(f.invuln, 0.7);
       const y = o.y - o.h * 0.6;
-      const from = [[clamp(o.x - 240, 10, W - 10), y, 620, 0], [clamp(o.x + 240, 10, W - 10), y, -620, 0], [o.x - 120, y - 220, 300, 560]];
+      const from = [[clamp(o.x - 240, 10, AW() - 10), y, 620, 0], [clamp(o.x + 240, 10, AW() - 10), y, -620, 0], [o.x - 120, y - 220, 300, 560]];
       for (const [x, y0, vx, vy] of from) {
         sparks(x, y0, f.def.color, 14, o.z);
         game.projectiles.push({ owner: f, x, y: y0, z: o.z, vx, vy, dmg: sp.dmg, r: 9, color: f.def.eye });
@@ -882,7 +882,7 @@ const SPECIALS = {
     dur: 0.8, fires: [0.3],
     fire: (f, o, sp) => {
       sparks(f.x + f.facing * (f.w / 2 + 30), f.y - f.h * 0.7, '#b46bff', 26, f.z);
-      game.strikes.push({ owner: f, x: clamp(o.x, 30, W - 30), z: o.z, t: 0, delay: 0.7, dmg: sp.dmg, done: false });
+      game.strikes.push({ owner: f, x: clamp(o.x, 30, AW() - 30), z: o.z, t: 0, delay: 0.7, dmg: sp.dmg, done: false });
       game.shake = Math.max(game.shake, 0.2);
     },
   },
@@ -895,7 +895,7 @@ const SPECIALS = {
         const y0 = f.y - f.h * 0.95;
         const vy = -620 - i * 60; // olika höga bågar: de landar en i taget
         const grav = 1300;
-        const tx = clamp(o.x + off, 20, W - 20);
+        const tx = clamp(o.x + off, 20, AW() - 20);
         const t = (-vy + Math.sqrt(vy * vy - 2 * grav * (y0 - FLOOR))) / grav;
         game.projectiles.push({ owner: f, x: x0, y: y0, z: f.z, vx: (tx - x0) / t, vy, vz: (o.z - f.z) / t, grav, dmg: sp.dmg, r: 8, blast: 34, color: '#ff9a2a', noEnergy: true, knock: 120 });
       });
@@ -1101,7 +1101,7 @@ const SPECIALS = {
     fire: (f, o, sp) => {
       // Återanvänder samma försenade-nedslag-system som orbital/meteorslam: siktet syns i förväg,
       // och flyttar man sig undan hinner man missa den helt.
-      game.strikes.push({ owner: f, x: clamp(o.x, 30, W - 30), z: o.z, t: 0, delay: 1.1, dmg: sp.dmg, done: false });
+      game.strikes.push({ owner: f, x: clamp(o.x, 30, AW() - 30), z: o.z, t: 0, delay: 1.1, dmg: sp.dmg, done: false });
     },
   },
   swapplace: {
@@ -1346,7 +1346,7 @@ class Fighter {
             this.startAct('punch', dashing ? 'dashpunch' : 'jab');
           } else if (input.kick && this.atkCd <= 0 && ready(kickMove)) {
             this.startAct('punch', kickMove);
-          } else if (input.shoot && this.shootCd <= 0 && this.atkCd <= 0 && (!game.mini || game.mini === 'flag')) {
+          } else if (input.shoot && this.shootCd <= 0 && this.atkCd <= 0 && (!game.mini || miniTeams())) {
             // Håll in för att ladda skottet, släpp för att skjuta.
             this.chargeT = Math.min(CHARGE_MAX, (this.chargeT || 0) + dt);
             if (this.chargeT > 0.2 && Math.random() < 0.5) sparks(this.x + this.facing * 30, this.y - this.h * 0.6, (Shared.TYPES[this.def.types[0]] || {}).color || '#fff', 1, this.z);
@@ -1390,7 +1390,7 @@ class Fighter {
     if (this.moving) this.walkT += dt;
     this.x += (walk + dash + this.kx) * dt;
     this.kx *= Math.exp(-9 * dt);
-    this.x = clamp(this.x, this.w / 2, W - this.w / 2);
+    this.x = clamp(this.x, this.w / 2, AW() - this.w / 2);
     this.z = clamp(this.z + walkZ * dt, -DEPTH, DEPTH);
 
     if (floating) {
@@ -1511,7 +1511,7 @@ function resolveObstacles(f, prevY) {
     if (px < pz) { f.x = o.x + Math.sign(dx || 1) * ox; f.kx = 0; f.blockedT = 0.4; }
     else f.z = o.z + Math.sign(dz || 1) * oz;
   }
-  f.x = clamp(f.x, f.w / 2, W - f.w / 2);
+  f.x = clamp(f.x, f.w / 2, AW() - f.w / 2);
   if (support > 0 && f.y >= FLOOR - support) {
     f.y = FLOOR - support;
     f.vy = 0;
@@ -1531,8 +1531,8 @@ function separate(a, b) {
   if (Math.abs(a.z - b.z) > (a.d + b.d) / 2) return;
   const push = (minDx - Math.abs(dx)) / 2;
   const s = dx >= 0 ? 1 : -1;
-  a.x = clamp(a.x - s * push, a.w / 2, W - a.w / 2);
-  b.x = clamp(b.x + s * push, b.w / 2, W - b.w / 2);
+  a.x = clamp(a.x - s * push, a.w / 2, AW() - a.w / 2);
+  b.x = clamp(b.x + s * push, b.w / 2, AW() - b.w / 2);
 }
 
 function updateProjectiles(dt) {
@@ -1553,7 +1553,7 @@ function updateProjectiles(dt) {
     if (p.homing && !p.dead) { const t = enemyOf(p.owner); if (t) p.vz = clamp(((t.z || 0) - p.z) * 5, -420, 420); } // psykiska skott
     if (obstacleAt(p.x, p.z, FLOOR - p.y, p.r * 0.5)) { p.dead = true; sparks(p.x, p.y, '#cfcfcf', 8, p.z); continue; } // stoppas av hinder
     const target = enemyOf(p.owner);
-    if (p.x < -60 || p.x > W + 60) { p.dead = true; continue; }
+    if (p.x < -60 || p.x > AW() + 60) { p.dead = true; continue; }
     for (const q of list) {
       if (q !== p && !q.dead && q.owner !== p.owner && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < p.r + q.r) {
         p.dead = true;
@@ -1615,7 +1615,7 @@ function updateWaves(dt) {
     w.x += w.vx * dt;
     w.travelled += Math.abs(w.vx) * dt;
     const target = enemyOf(w.owner);
-    if (w.travelled > 560 || w.x < -30 || w.x > W + 30) { w.dead = true; continue; }
+    if (w.travelled > 560 || w.x < -30 || w.x > AW() + 30) { w.dead = true; continue; }
     if (obstacleAt(w.x, w.z, 10)) { w.dead = true; sparks(w.x, FLOOR - 10, '#cfcfcf', 8, w.z); continue; }
     if (Math.abs(w.x - target.x) < target.w / 2 + 14 && inLane(target, w.z, 18) && target.y >= FLOOR - 26) {
       if (hurt(target, w.dmg, w.dir, 420, w.owner)) w.dead = true;
@@ -1734,7 +1734,7 @@ function updateHoles(dt) {
     const d = Math.hypot(dx, dz);
     if (d > 4 && d < 320) {
       const pull = 175 * dt / d;
-      target.x = clamp(target.x + dx * pull, target.w / 2, W - target.w / 2);
+      target.x = clamp(target.x + dx * pull, target.w / 2, AW() - target.w / 2);
       target.z = clamp(target.z + dz * pull, -DEPTH, DEPTH);
     }
     if (h.tickT <= 0 && h.life > 0) {
@@ -2230,7 +2230,7 @@ function aiInput(f, o, brain, dt) {
     }
     const skytt = brain.style === 'skytt';
     if (brain.retreat > 0) brain.dir = -s;
-    else if (dist > reach && !game.mini && Math.random() < (skytt ? 0.75 : 0.4)) {
+    else if (dist > reach && (!game.mini || miniTeams()) && Math.random() < (skytt ? 0.75 : 0.4)) {
       // På avstånd: skjut, och kliv åt sidan så att motståndarens skott missar.
       brain.shoot = true;
       if (Math.random() < (skytt ? 0.35 : 0.15)) brain.holdShoot = rand(0.6, 1.3);
@@ -2720,6 +2720,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   setupDrone();
   setupPet();
   if (game.survival) spawnWave();
+  game.miniOver = null;
+  if (miniTeams()) setupMiniTeams();
   if (game.mini === 'soccer') setupSoccer();
   if (game.mini === 'flag') setupFlag();
   if (game.bossrush) hud.nameAi.textContent = `💀 BOSSRUSH 1/${Shared.BOSSRUSH.length} · ${game.ai.def.name}`;
@@ -3052,7 +3054,7 @@ function updateMapEvent(dt, fighters) {
   }
   if (ev.kind === 'walls') for (const w of ev.walls) w.h = on ? Math.min(w.max, w.h + dt * 240) : 0;
   if (ev.kind === 'wind' && on) {
-    for (const f of fighters) if (f && !f.dead && f !== game.ballF && !f.def.noKnock) f.x = clamp(f.x + ev.side * 140 * dt, f.w / 2, W - f.w / 2);
+    for (const f of fighters) if (f && !f.dead && f !== game.ballF && !f.def.noKnock) f.x = clamp(f.x + ev.side * 140 * dt, f.w / 2, AW() - f.w / 2);
     if (Math.random() < 0.6) game.particles.push({ x: ev.side > 0 ? 0 : W, y: rand(FLOOR - 260, FLOOR - 10), z: rand(-DEPTH, DEPTH), vx: ev.side * rand(500, 800), vy: 0, vz: 0, life: 1.4, max: 1.4, color: '#dff6ff', float: true });
   }
   if (ev.kind === 'float') game.gravityEvent = on ? 0.35 : 1;
@@ -3295,13 +3297,96 @@ const SUMO_ARENA = {
   id: 'sumo', name: 'Sumoringen', hint: 'Putta ner motståndaren från ringen!',
   gravityMul: 1, speedMul: 1, dmgMul: 1, sky: '#1d0f22', ground: '#0d0610', line: '#ff8ac0', ring: SUMO_RING,
 };
-// Robotfotboll: mål i varsin ände (mellan stolparna). Du anfaller åt höger. Först till 3 mål.
-const GOAL_Z = 95;
-const GOAL_X = [40, W - 40];
+// Fotbollen och Fånga flaggan spelas på en större bana (MINI_W bred), tre mot tre: du och två
+// robotkompisar mot tre motståndare. Den som dör kommer tillbaka efter några sekunder vid sin
+// egen ände (se updateRespawns). I varje lag (utom du) är den första AI:n "löparen" som går på
+// bollen/flaggan, de andra slåss mot närmaste fiende. Sumo är som förut: en mot en, ingen återkomst.
+const MINI_W = 1500;
+const MINI_TEAM = 3;
+const RESPAWN_T = 3;
+const AW = () => (game.mini && game.arena && game.arena.width) || W; // banans bredd
+const miniTeams = () => game.mini === 'soccer' || game.mini === 'flag';
+const sideDir = (f) => (f.side === 'B' ? -1 : 1); // åt vilket håll laget anfaller
+const spawnX = (side) => (side === 'B' ? MINI_W * 0.85 : MINI_W * 0.15);
+function setupMiniTeams() {
+  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && r.rarity !== 'divine' && r.rarity !== 'super' && r.id !== 'wildcard' && !r.mimic);
+  const pick = () => pool[Math.floor(Math.random() * pool.length)];
+  game.player.side = 'A';
+  game.ai.side = 'B';
+  game.player.x = spawnX('A');
+  game.ai.x = spawnX('B');
+  game.player.z = 0;
+  game.ai.z = 0;
+  game.allies = makeTeamSide(Array.from({ length: MINI_TEAM - 1 }, pick), spawnX('A'), 1, 'A');
+  game.foes = makeTeamSide(Array.from({ length: MINI_TEAM - 1 }, pick), spawnX('B'), -1, 'B');
+  game.allies[0].runner = true;
+  game.runnerB = true; // game.ai är lag B:s löpare
+}
+function miniFighters() { return [game.player, game.ai, ...game.allies.map((a) => a.f), ...game.foes.map((x) => x.f)]; }
+function brainOf(f) {
+  if (f === game.ai) return game.brain;
+  const m = [...game.allies, ...game.foes].find((x) => x.f === f);
+  return m ? m.brain : game.brain;
+}
+const isRunner = (f) => f === game.ai || (game.allies[0] && game.allies[0].f === f);
+// Döda robotar kommer tillbaka efter RESPAWN_T sekunder vid sin egen ände, med fullt liv.
+function updateRespawns(dt) {
+  for (const f of miniFighters()) {
+    if (!f.dead) { f.respawnT = 0; continue; }
+    if (!f.respawnT) {
+      f.respawnT = RESPAWN_T;
+      if (f === game.player) game.superBanner = { name: `💀 Du kommer tillbaka om ${RESPAWN_T} sekunder...`, t: 1.6, mine: false };
+      continue;
+    }
+    f.respawnT -= dt;
+    if (f.respawnT > 0) continue;
+    f.respawnT = 0;
+    f.dead = false;
+    f.hp = f.maxHp;
+    f.x = spawnX(f.side);
+    f.z = rand(-60, 60);
+    f.y = FLOOR;
+    f.vy = 0;
+    f.kx = 0;
+    f.act = null;
+    f.hurt = 0;
+    f.burnT = 0;
+    f.invuln = 1.5;
+    f.shieldT = 1.5;
+    sparks(f.x, f.y - f.h / 2, f.side === 'A' ? '#35d0ff' : '#ff4d4d', 24, f.z);
+    if (f === game.player) game.superBanner = { name: '✨ DU ÄR TILLBAKA!', t: 1.2, mine: true };
+  }
+}
+// Ett steg för alla sex robotarna i fotboll och Fånga flaggan.
+function stepMiniTeams(dt, fighting) {
+  if (fighting) chooseTeamTargets(dt);
+  const soccer = game.mini === 'soccer';
+  if (soccer) syncBallF();
+  const { player } = game;
+  // Du slår bollen om den är närmare än närmaste fiende.
+  let pTarget = player.target || game.ai;
+  if (soccer && Math.hypot(game.ball.x - player.x, game.ball.z - player.z) < Math.hypot(pTarget.x - player.x, pTarget.z - player.z) + 40) pTarget = game.ballF;
+  player.step(dt, fighting ? playerInput() : IDLE, pTarget, fighting);
+  for (const f of miniFighters()) {
+    if (f === player) continue;
+    const runner = isRunner(f);
+    const enemy = f.target || (f.side === 'A' ? game.ai : player);
+    let input = IDLE;
+    if (fighting) input = soccer ? (runner ? soccerInput(f, dt) : aiInput(f, enemy, brainOf(f), dt)) : flagInput(f, enemy, dt);
+    f.step(dt, input, soccer && runner ? game.ballF : enemy, fighting);
+  }
+  const all = miniFighters();
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) separate(all[i], all[j]);
+  if (fighting) updateRespawns(dt);
+}
+
+// Robotfotboll: mål i varsin ände (mellan stolparna). Ditt lag anfaller åt höger. Först till 3 mål.
+const GOAL_Z = 110;
+const GOAL_X = [40, MINI_W - 40];
 const BALL_R = 16;
 const SOCCER_TOP = 3;
 const SOCCER_ARENA = {
-  id: 'soccer', name: 'Robotstadion', hint: 'Slå in bollen i målet till höger! Först till 3 mål.',
+  id: 'soccer', name: 'Robotstadion', hint: 'Slå in bollen i målet till höger! Tre mot tre, först till 3 mål.', width: MINI_W,
   gravityMul: 1, speedMul: 1, dmgMul: 1, sky: '#0b1f14', ground: '#06140b', line: '#7fd94a',
   obstacles: [
     { x: GOAL_X[0], z: -GOAL_Z - 8, w: 14, d: 14, h: 110, kind: 'pillar' },
@@ -3323,23 +3408,30 @@ function updateSumo() {
     Sound.ko();
   }
 }
-// Fånga flaggan: din (blå) flagga står till vänster, motståndarens (röda) till höger. Ta den röda
-// och spring hem till din bas med den. Blir man träffad tappar man flaggan (den åker hem).
-// Träffar gör ingen skada (se hurt()). Först till 3.
-const FLAG_BASE = [90, W - 90];
+
+// Fånga flaggan: ditt lags (blå) flagga står till vänster, motståndarnas (röda) till höger. Ta den
+// röda och spring hem till din bas med den. Blir man träffad tappar man flaggan (den åker hem).
+// Först till 3.
+const FLAG_BASE = [90, MINI_W - 90];
 const FLAG_TOP = 3;
 const FLAG_ARENA = {
-  id: 'flag', name: 'Flaggfältet', hint: 'Ta den röda flaggan och spring hem till vänster med den! Först till 3.',
+  id: 'flag', name: 'Flaggfältet', hint: 'Ta den röda flaggan och spring hem till vänster med den! Tre mot tre, först till 3.', width: MINI_W,
   gravityMul: 1, speedMul: 1, dmgMul: 1, sky: '#14102a', ground: '#0a0816', line: '#ffd93d',
+  obstacles: [
+    { x: MINI_W * 0.35, z: -90, w: 50, d: 50, h: 55, kind: 'crate' },
+    { x: MINI_W * 0.5, z: 110, w: 28, d: 140, h: 120, kind: 'wall' },
+    { x: MINI_W * 0.5, z: -130, w: 46, d: 46, h: 200, kind: 'pillar' },
+    { x: MINI_W * 0.65, z: 90, w: 50, d: 50, h: 55, kind: 'crate' },
+  ],
 };
 function setupFlag() {
   game.score = [0, 0];
   game.flags = [
-    { owner: game.player, base: FLAG_BASE[0], x: FLAG_BASE[0], z: 0, y: FLOOR, carrier: null, color: '#35d0ff' },
-    { owner: game.ai, base: FLAG_BASE[1], x: FLAG_BASE[1], z: 0, y: FLOOR, carrier: null, color: '#ff4d4d' },
+    { side: 'A', base: FLAG_BASE[0], x: FLAG_BASE[0], z: 0, y: FLOOR, carrier: null, color: '#35d0ff' },
+    { side: 'B', base: FLAG_BASE[1], x: FLAG_BASE[1], z: 0, y: FLOOR, carrier: null, color: '#ff4d4d' },
   ];
-  hud.namePlayer.textContent = 'DU · 🚩 0';
-  hud.nameAi.textContent = `🚩 0 · ${game.ai.def.name}`;
+  hud.namePlayer.textContent = 'DITT LAG · 🚩 0';
+  hud.nameAi.textContent = '🚩 0 · MOTSTÅNDARNA';
 }
 function flagHome(fl) {
   fl.carrier = null;
@@ -3352,49 +3444,56 @@ function dropFlag(f) {
     if (fl.carrier !== f) continue;
     flagHome(fl);
     sparks(f.x, f.y - f.h, fl.color, 16, f.z);
-    game.superBanner = { name: f === game.player ? 'Du tappade flaggan!' : '🚩 Motståndaren tappade flaggan!', t: 1.2, mine: f !== game.player };
+    if (f === game.player) game.superBanner = { name: 'Du tappade flaggan!', t: 1.2, mine: false };
+    else if (f.side === 'B') game.superBanner = { name: '🚩 Motståndarna tappade din flagga!', t: 1.2, mine: true };
   }
 }
 function updateFlag() {
   for (const fl of game.flags) {
-    const thief = fl.owner === game.player ? game.ai : game.player;
     if (fl.carrier) {
-      fl.x = fl.carrier.x - fl.carrier.facing * 18;
-      fl.z = fl.carrier.z;
-      fl.y = fl.carrier.y - fl.carrier.h * 0.4;
-      const home = thief === game.player ? FLAG_BASE[0] : FLAG_BASE[1];
-      if (Math.abs(thief.x - home) < 55 && Math.abs(thief.z) < 70) flagScore(thief === game.player ? 0 : 1, fl);
-    } else if (!thief.dead && Math.abs(thief.x - fl.x) < thief.w / 2 + 22 && Math.abs(thief.z - fl.z) < thief.d / 2 + 22) {
-      fl.carrier = thief;
-      game.superBanner = { name: thief === game.player ? '🚩 Du har flaggan — spring hem!' : '🚩 Motståndaren tog din flagga!', t: 1.2, mine: thief === game.player };
-      if (thief === game.player) Sound.quest();
+      const c = fl.carrier;
+      if (c.dead) { flagHome(fl); continue; }
+      fl.x = c.x - c.facing * 18;
+      fl.z = c.z;
+      fl.y = c.y - c.h * 0.4;
+      const home = c.side === 'A' ? FLAG_BASE[0] : FLAG_BASE[1];
+      if (Math.abs(c.x - home) < 60 && Math.abs(c.z) < 80) flagScore(c.side === 'A' ? 0 : 1, fl, c);
+      continue;
     }
+    const thief = miniFighters().find((f) => !f.dead && f.side !== fl.side && Math.abs(f.x - fl.x) < f.w / 2 + 22 && Math.abs(f.z - fl.z) < f.d / 2 + 22);
+    if (!thief) continue;
+    fl.carrier = thief;
+    game.superBanner = {
+      name: thief === game.player ? '🚩 Du har flaggan — spring hem!' : thief.side === 'A' ? `🚩 ${thief.def.name} har flaggan!` : '🚩 Motståndarna tog er flagga!',
+      t: 1.2, mine: thief.side === 'A',
+    };
+    if (thief === game.player) Sound.quest();
   }
 }
-function flagScore(who, fl) {
+function flagScore(who, fl, carrier) {
   game.score[who] += 1;
   flagHome(fl);
   const [a, c] = game.score;
-  hud.namePlayer.textContent = `DU · 🚩 ${a}`;
-  hud.nameAi.textContent = `🚩 ${c} · ${game.ai.def.name}`;
+  hud.namePlayer.textContent = `DITT LAG · 🚩 ${a}`;
+  hud.nameAi.textContent = `🚩 ${c} · MOTSTÅNDARNA`;
   game.shake = 0.5;
-  game.superBanner = { name: who === 0 ? `🚩 POÄNG! ${a}–${c}` : `Motståndaren tog poäng. ${a}–${c}`, t: 1.6, mine: who === 0 };
+  game.superBanner = { name: who === 0 ? `🚩 POÄNG${carrier === game.player ? '' : ` (${carrier.def.name})`}! ${a}–${c}` : `Motståndarna tog poäng. ${a}–${c}`, t: 1.6, mine: who === 0 };
   if (who === 0) Sound.fanfare(false); else Sound.lose();
-  if (game.score[who] >= FLAG_TOP) {
-    const loser = who === 0 ? game.ai : game.player;
-    loser.hp = 0;
-    loser.dead = true;
-  }
+  if (game.score[who] >= FLAG_TOP) game.miniOver = who === 0 ? 'A' : 'B';
 }
-// AI:n i Fånga flaggan: slåss som vanligt, men springer mot din flagga, hem med den, eller
-// jagar dig om du har dess flagga.
-function flagInput(f, o, dt) {
-  const input = aiInput(f, o, game.brain, dt);
-  const [mine, theirs] = game.flags; // mine = spelarens flagga, som AI:n vill ta
-  if (theirs.carrier === o) return input; // jaga spelaren (vanliga aiInput)
-  const tx = mine.carrier === f ? FLAG_BASE[1] : mine.x;
-  const tz = mine.carrier === f ? 0 : mine.z;
-  const sp = game.brain.skill.speed;
+// AI:n i Fånga flaggan: löparen springer mot fiendens flagga (och hem med den), de andra
+// slåss — men har en fiende ens egen flagga jagar alla den.
+function flagInput(f, enemy, dt) {
+  const brain = brainOf(f);
+  const mine = game.flags.find((fl) => fl.side === f.side);
+  const theirs = game.flags.find((fl) => fl.side !== f.side);
+  if (mine.carrier) f.target = mine.carrier; // jaga den som har vår flagga
+  const input = aiInput(f, f.target || enemy, brain, dt);
+  if (!isRunner(f) && theirs.carrier !== f) return input;
+  const home = f.side === 'A' ? FLAG_BASE[0] : FLAG_BASE[1];
+  const tx = theirs.carrier === f ? home : theirs.x;
+  const tz = theirs.carrier === f ? 0 : theirs.z;
+  const sp = brain.skill.speed;
   input.dir = Math.abs(tx - f.x) > 12 ? Math.sign(tx - f.x) * sp : 0;
   input.depth = Math.abs(tz - f.z) > 12 ? Math.sign(tz - f.z) * sp : 0;
   return input;
@@ -3402,11 +3501,12 @@ function flagInput(f, o, dt) {
 
 function setupSoccer() {
   game.score = [0, 0];
-  game.ball = { x: W / 2, y: FLOOR - BALL_R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 };
+  game.ball = { x: MINI_W / 2, y: FLOOR - BALL_R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0 };
   // En osynlig "robot" som följer bollen: den är vad robotarna siktar och slår på (se updateSoccer).
-  game.ballF = new Fighter({ ...DUMMY, id: 'ball', name: 'Bollen', scale: 0.35, hp: 1e9 }, W / 2, 1);
-  hud.namePlayer.textContent = `DU · ⚽ 0`;
-  hud.nameAi.textContent = `⚽ 0 · ${game.ai.def.name}`;
+  game.ballF = new Fighter({ ...DUMMY, id: 'ball', name: 'Bollen', scale: 0.35, hp: 1e9 }, MINI_W / 2, 1);
+  game.ballF.side = 'ball';
+  hud.namePlayer.textContent = 'DITT LAG · ⚽ 0';
+  hud.nameAi.textContent = '⚽ 0 · MOTSTÅNDARNA';
 }
 function syncBallF() {
   const b = game.ball;
@@ -3419,20 +3519,22 @@ function syncBallF() {
   bf.dead = false;
   bf.hp = bf.maxHp;
 }
-// AI:n springer till platsen bakom bollen (sett från ditt mål) och slår den mot målet.
+// Löparen springer till platsen bakom bollen (sett från det mål laget försvarar) och slår den
+// mot motståndarnas mål.
 function soccerInput(f, dt) {
   const b = game.ball;
+  const dir = sideDir(f);
   f.soccerT = (f.soccerT || 0) - dt;
-  const wrongSide = f.x < b.x - 10;
-  const tx = wrongSide ? b.x + 70 : b.x + 34;
+  const wrongSide = dir > 0 ? f.x > b.x + 10 : f.x < b.x - 10;
+  const tx = wrongSide ? b.x - dir * 70 : b.x - dir * 34;
   const tz = wrongSide ? b.z + (f.z > b.z ? 70 : -70) : b.z;
-  const sp = game.brain.skill.speed * 0.9;
-  const dir = Math.abs(tx - f.x) > 10 ? Math.sign(tx - f.x) * sp : 0;
+  const sp = brainOf(f).skill.speed * 0.9;
+  const mx = Math.abs(tx - f.x) > 10 ? Math.sign(tx - f.x) * sp : 0;
   const depth = Math.abs(tz - f.z) > 10 ? Math.sign(tz - f.z) * sp : 0;
   const near = !wrongSide && Math.abs(b.x - f.x) < f.w / 2 + 46 && Math.abs(b.z - f.z) < 26;
   const attack = near && f.soccerT <= 0;
   if (attack) f.soccerT = rand(0.35, 0.8);
-  return { dir, depth, jump: false, attack, special: false, block: false, super: false };
+  return { dir: mx, depth, jump: false, attack, special: false, block: false, super: false };
 }
 function updateSoccer(dt) {
   const b = game.ball;
@@ -3440,8 +3542,9 @@ function updateSoccer(dt) {
   // Ett slag som träffade bollen (hurt() gav den en knuff): en hård spark.
   if (bf.kx) {
     const dir = Math.sign(bf.kx);
+    const kicker = miniFighters().filter((f) => !f.dead).sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z))[0];
     b.vx = dir * 780;
-    b.vz = clamp((b.z - (dir > 0 ? game.player : game.ai).z) * 5, -260, 260);
+    b.vz = clamp((b.z - (kicker ? kicker.z : 0)) * 5, -260, 260);
     b.vy = -360;
   }
   b.vy += 1400 * dt;
@@ -3456,7 +3559,7 @@ function updateSoccer(dt) {
   if (b.y >= FLOOR - BALL_R - 1) { b.vx *= 1 - 1.1 * dt; b.vz *= 1 - 1.1 * dt; }
   if (Math.abs(b.z) > DEPTH - BALL_R) { b.z = Math.sign(b.z) * (DEPTH - BALL_R); b.vz *= -0.8; }
   // Robotarna knuffar bollen när de springer in i den.
-  for (const f of [game.player, game.ai]) {
+  for (const f of miniFighters()) {
     if (f.dead) continue;
     const dx = b.x - f.x;
     const dz = b.z - f.z;
@@ -3484,21 +3587,15 @@ function updateSoccer(dt) {
 function goal(who) {
   game.score[who] += 1;
   const [a, c] = game.score;
-  hud.namePlayer.textContent = `DU · ⚽ ${a}`;
-  hud.nameAi.textContent = `⚽ ${c} · ${game.ai.def.name}`;
+  hud.namePlayer.textContent = `DITT LAG · ⚽ ${a}`;
+  hud.nameAi.textContent = `⚽ ${c} · MOTSTÅNDARNA`;
   sparks(game.ball.x, game.ball.y, who === 0 ? '#3ddc84' : '#ff4d4d', 40, game.ball.z);
   game.shake = 0.5;
-  game.superBanner = { name: who === 0 ? `⚽ MÅÅÅL! ${a}–${c}` : `Motståndaren gjorde mål. ${a}–${c}`, t: 1.6, mine: who === 0 };
+  game.superBanner = { name: who === 0 ? `⚽ MÅÅÅL! ${a}–${c}` : `Motståndarna gjorde mål. ${a}–${c}`, t: 1.6, mine: who === 0 };
   if (who === 0) Sound.fanfare(false); else Sound.lose();
-  if (game.score[who] >= SOCCER_TOP) {
-    const loser = who === 0 ? game.ai : game.player;
-    loser.hp = 0;
-    loser.dead = true;
-    return;
-  }
-  Object.assign(game.ball, { x: W / 2, y: FLOOR - BALL_R - 120, z: 0, vx: 0, vy: 0, vz: 0 });
-  game.player.x = W * 0.25; game.player.z = 0;
-  game.ai.x = W * 0.75; game.ai.z = 0;
+  if (game.score[who] >= SOCCER_TOP) { game.miniOver = who === 0 ? 'A' : 'B'; return; }
+  Object.assign(game.ball, { x: MINI_W / 2, y: FLOOR - BALL_R - 120, z: 0, vx: 0, vy: 0, vz: 0 });
+  for (const f of miniFighters()) { f.x = spawnX(f.side) + sideDir(f) * MINI_W * 0.15; f.kx = 0; }
   syncBallF();
 }
 
@@ -3742,7 +3839,7 @@ function updateBossEnrage(dt) {
 function endMatch() {
   // I en kungastrid vinner laget när kungen faller, även om du själv redan ligger ner. I en
   // lagstrid när hela motståndarlaget ligger ner.
-  const won = game.team ? teamDown(teamB()) : game.allies.length ? game.ai.hp <= 0 : game.player.hp > 0;
+  const won = game.miniOver ? game.miniOver === 'A' : game.team ? teamDown(teamB()) : game.allies.length ? game.ai.hp <= 0 : game.player.hp > 0;
   game.phase = 'over';
   game.slowMo = 1.2;
   game.winner = won ? game.player : game.ai;
@@ -6769,6 +6866,7 @@ function beginFriendMatch(isHost, payload) {
   game.master = null;
   game.bossrush = null;
   game.flags = null;
+  game.miniOver = null;
   game.hero = false;
   game.story = 0;
   game.mini = null;
@@ -7481,7 +7579,9 @@ function update(dt) {
     const fighting = game.phase === 'fight';
     if (fighting) updateBossEnrage(dt);
     const allies = game.allies;
-    if (game.team) {
+    if (miniTeams()) {
+      stepMiniTeams(dt, fighting);
+    } else if (game.team) {
       stepTeamFight(dt, fighting);
     } else {
       if (allies.length && fighting) chooseBossTarget(dt);
@@ -7490,7 +7590,7 @@ function update(dt) {
       if (soccer) syncBallF();
       const pIn = !fighting ? IDLE : soccer ? { ...playerInput(), special: false, super: false } : playerInput();
       player.step(dt, pIn, soccer ? game.ballF : ai, fighting);
-      const aiIn = !fighting ? IDLE : game.training ? trainingInput(dt) : soccer ? soccerInput(ai, dt) : game.flags ? flagInput(ai, player, dt) : aiInput(ai, bossTarget, game.brain, dt);
+      const aiIn = !fighting ? IDLE : game.training ? trainingInput(dt) : aiInput(ai, bossTarget, game.brain, dt);
       ai.step(dt, aiIn, soccer ? game.ballF : bossTarget, fighting);
       for (const a of allies) a.f.step(dt, fighting ? aiInput(a.f, ai, a.brain, dt) : IDLE, ai, fighting);
       separate(player, ai);
@@ -7534,7 +7634,8 @@ function update(dt) {
 
     const lost = allies.length ? player.hp <= 0 && allies.every((a) => a.f.hp <= 0) : player.hp <= 0;
     const beaten = game.team ? teamDown(teamB()) : ai.hp <= 0;
-    if (game.training) updateTraining(dt);
+    if (miniTeams()) { if (fighting && game.miniOver) endMatch(); }
+    else if (game.training) updateTraining(dt);
     else if (fighting && game.survival && beaten && !player.dead) nextWave();
     else if (fighting && game.bossrush && beaten && !player.dead && game.bossrush.i < Shared.BOSSRUSH.length - 1) nextRushBoss();
     else if (fighting && (lost || beaten)) endMatch();
@@ -8155,7 +8256,7 @@ function draw() {
 
   if (game.phase === 'intro') drawBanner(String(Math.ceil(game.introT / 0.8)), 120);
   else if (game.banner > 0) drawBanner('KÄMPA!', 84);
-  else if (game.phase === 'over') drawBanner('K.O.', 96);
+  else if (game.phase === 'over') drawBanner(game.miniOver ? (game.miniOver === 'A' ? 'SEGER!' : 'FÖRLUST') : 'K.O.', 96);
   if (game.superBanner && game.phase === 'fight') {
     const b = game.superBanner;
     ctx.save();

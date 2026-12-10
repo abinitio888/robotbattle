@@ -2201,8 +2201,8 @@
   const BOSSRUSH_MS = 8000;         // en boss tar minst så lång tid
   const MINIGAMES = [
     { id: 'sumo', icon: '🥋', name: 'Sumo', desc: 'Putta ner motståndaren från plattformen! Den som ramlar av förlorar.' },
-    { id: 'soccer', icon: '⚽', name: 'Robotfotboll', desc: 'Slå in bollen i motståndarens mål. Först till 3 mål vinner!' },
-    { id: 'flag', icon: '🚩', name: 'Fånga flaggan', desc: 'Ta den röda flaggan och spring hem med den. Blir du träffad tappar du den! Först till 3.' },
+    { id: 'soccer', icon: '⚽', name: 'Robotfotboll', desc: 'Tre mot tre på en stor plan! Slå in bollen i motståndarnas mål — och slåss! Den som dör kommer tillbaka. Först till 3 mål.' },
+    { id: 'flag', icon: '🚩', name: 'Fånga flaggan', desc: 'Tre mot tre på ett stort fält! Ta den röda flaggan och spring hem. Blir du träffad tappar du den, och den som dör kommer tillbaka. Först till 3.' },
   ];
   const MINIGAME_COINS = 30;
 
