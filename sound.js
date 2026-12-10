@@ -133,6 +133,7 @@ const Sound = (function () {
       noise(0.3, { freq: 1800, q: 0.8, vol: 0.45 });
       tone(700, 120, 0.4, { type: 'sawtooth', vol: 0.18 });
     },
+    blaster() { tone(1100, 260, 0.12, { type: 'square', vol: 0.06 }); noise(0.06, { freq: 3000, q: 1, vol: 0.08, type: 'highpass' }); },
     dash() { noise(0.18, { freq: 1400, q: 0.8, vol: 0.22 }); tone(600, 1500, 0.12, { type: 'triangle', vol: 0.05 }); },
     kick() { noise(0.12, { freq: 1200, q: 1.5, vol: 0.2, type: 'highpass' }); tone(180, 90, 0.12, { type: 'square', vol: 0.06 }); },
     jump() { tone(220, 520, 0.12, { type: 'square', vol: 0.08 }); },

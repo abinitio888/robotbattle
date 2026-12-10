@@ -59,7 +59,26 @@ const MOVES = {
   kick:      { dur: 0.45, fires: [0.2],  dmg: 1.7, reach: 35, knock: 380, launch: -420, cd: 1.2, label: '🦶 SPARK!' },
   dashpunch: { dur: 0.3,  fires: [0.06], dmg: 1.6, reach: 20, knock: 620, cd: 5, label: '💨 DASHSLAG!' },
   stomp:     { dur: 3,    fires: [],     dmg: 2.2, reach: 0,  knock: 360, cd: 6, label: '💥 STAMP!' },
+  shot:      { dur: 0.22, fires: [0.05], dmg: 0,   reach: 0,  knock: 0, ranged: true },
 };
+// Skottet (G eller H): alla robotar kan skjuta på långt håll. Skottet har robotens typfärg och
+// siktar mot motståndaren även snett i djupled.
+const BLASTER_CD = 0.7;
+const BLASTER_SPEED = 950;
+function fireBlaster(f, opp) {
+  const color = (Shared.TYPES[f.def.types[0]] || {}).color || f.def.eye;
+  shoot(f, Math.max(3, f.def.punch * 0.55), BLASTER_SPEED, 9);
+  const p = game.projectiles[game.projectiles.length - 1];
+  p.color = color;
+  p.knock = 110;
+  p.blaster = true;
+  if (opp) {
+    const dx = Math.max(60, Math.abs(opp.x - p.x));
+    p.vz = clamp(((opp.z || 0) - p.z) * BLASTER_SPEED / dx, -450, 450);
+  }
+  sparks(p.x, p.y, color, 6, p.z);
+  if (f === game.player) Sound.blaster();
+}
 
 // Visar en kombination: guldgnistor, och en skylt om det är du (eller din motståndare) som gör den.
 function comboBanner(f, target, text) {
@@ -1144,7 +1163,7 @@ class Fighter {
       if (m.cd) { this.moveCd = this.moveCd || {}; this.moveCd[move] = m.cd; }
       if (move === 'stomp') { this.vy = 1100; sparks(this.x, this.y - this.h / 2, '#ffd93d', 10, this.z); }
       if (move === 'dashpunch') sparks(this.x + this.facing * 30, this.y - this.h * 0.6, '#7fd8ff', 12, this.z);
-      if (this === game.player) {
+      if (this === game.player && move !== 'shot') {
         if (move === 'jab') Sound.swing(); else Sound.kick();
         game.punches = (game.punches || 0) + 1;
       }
@@ -1183,6 +1202,7 @@ class Fighter {
       a.i++;
       if (a.kind === 'punch') {
         const m = MOVES[a.move || 'jab'];
+        if (m.ranged) { fireBlaster(this, opp); continue; }
         const hit = meleeHit(this, opp, this.def.punch * m.dmg * (this.buffT > 0 ? 1.4 : 1), (PUNCH_REACH + m.reach) * this.def.scale, m.knock);
         if (hit && m.label) moveHit(this, opp, m);
       } else {
@@ -1206,6 +1226,7 @@ class Fighter {
     this.speedT = Math.max(0, (this.speedT || 0) - dt); // kraftlådan SUPERFART
     this.powerT = Math.max(0, (this.powerT || 0) - dt); // kraftlådan DUBBEL SKADA
     this.dodgeCd = Math.max(0, (this.dodgeCd || 0) - dt);
+    this.shootCd = Math.max(0, (this.shootCd || 0) - dt);
     this.buffT = Math.max(0, this.buffT - dt);
     if (this.giantT > 0) this.giantT = Math.max(0, this.giantT - dt);
     if (this.miniT > 0) { this.miniT -= dt; if (this.miniT <= 0) setMini(this, false); }
@@ -1278,6 +1299,9 @@ class Fighter {
             this.startAct('punch', dashing ? 'dashpunch' : 'jab');
           } else if (input.kick && this.atkCd <= 0 && ready(kickMove)) {
             this.startAct('punch', kickMove);
+          } else if (input.shoot && this.shootCd <= 0 && this.atkCd <= 0 && !game.mini) {
+            this.shootCd = BLASTER_CD;
+            this.startAct('punch', 'shot');
           } else if (input.special && this.energy >= specialCost(this)) {
             this.energy -= specialCost(this);
             this.startAct('special');
@@ -1953,7 +1977,8 @@ function skillForLevel(level) {
 }
 
 function makeBrain(skill = SKILL_EASY) {
-  return { skill, timer: 0.9, dir: 0, depth: 0, attack: false, jump: false, special: false, retreat: 0 };
+  // style: 'skytt' håller avstånd och skjuter mest, 'fajter' går fram men skjuter på vägen.
+  return { skill, timer: 0.9, dir: 0, depth: 0, attack: false, jump: false, special: false, retreat: 0, style: Math.random() < 0.5 ? 'skytt' : 'fajter' };
 }
 
 function incomingThreat(f, o) {
@@ -2045,12 +2070,13 @@ function aiInput(f, o, brain, dt) {
   const input = {
     dir: blocking ? 0 : brain.dir * k.speed, depth: blocking ? 0 : brain.depth * k.speed,
     jump: brain.jump, attack: !blocking && brain.attack, special: !blocking && brain.special, block: blocking,
-    dash: !blocking && brain.dash, kick: !blocking && brain.kick,
+    dash: !blocking && brain.dash, kick: !blocking && brain.kick, shoot: !blocking && brain.shoot,
   };
   brain.jump = false;
   brain.special = false;
   brain.dash = false;
   brain.kick = false;
+  brain.shoot = false;
 
   if (brain.timer <= 0) {
     brain.timer = rand(k.think[0], k.think[1]);
@@ -2077,8 +2103,19 @@ function aiInput(f, o, brain, dt) {
       else brain.depth = f.z > 0 ? -1 : 1;
       if (r > 0.6) brain.dash = true; // dashar undan i djupled
     }
+    const skytt = brain.style === 'skytt';
     if (brain.retreat > 0) brain.dir = -s;
-    else if (dist > reach) {
+    else if (dist > reach && !game.mini && Math.random() < (skytt ? 0.75 : 0.4)) {
+      // På avstånd: skjut, och kliv åt sidan så att motståndarens skott missar.
+      brain.shoot = true;
+      brain.dir = skytt ? (dist < 380 ? -s : dist > 650 ? s : 0) : s;
+      if (Math.random() < 0.4) brain.depth = Math.random() < 0.5 ? -1 : 1;
+    } else if (skytt && dist <= reach && Math.random() < 0.35 && !game.mini) {
+      // Skytten vill inte stå nära: dasha undan.
+      brain.dir = -s;
+      brain.dash = Math.random() < 0.5;
+      brain.retreat = rand(0.3, 0.6);
+    } else if (dist > reach) {
       brain.dir = s;
       // Långt bort: dasha fram, ibland rakt in i ett dashslag.
       if (dist > reach * 2.2 && Math.random() < 0.25 * k.attack) { brain.dash = true; if (Math.random() < 0.5) brain.attack = true; }
@@ -2116,6 +2153,7 @@ function playerInput() {
     block: !!keys.KeyF,
     dash: !!(keys.KeyC || keys.KeyO),
     kick: !!(keys.KeyR || keys.KeyU),
+    shoot: !!(keys.KeyG || keys.KeyH),
     special: specialBuffer > 0,
     super: superBuffer > 0,
     turn: 0,
@@ -2242,6 +2280,7 @@ bindTouchButton('touch-super', () => { triggerSuper(); });
 bindTouchButton('touch-block', () => { keys.KeyF = true; }, () => { keys.KeyF = false; });
 bindTouchButton('touch-dash', () => { keys.KeyC = true; }, () => { keys.KeyC = false; });
 bindTouchButton('touch-kick', () => { keys.KeyR = true; }, () => { keys.KeyR = false; });
+bindTouchButton('touch-shoot', () => { keys.KeyG = true; }, () => { keys.KeyG = false; });
 
 // ---------- Spelstate ----------
 const canvas = document.getElementById('game');
@@ -4036,6 +4075,7 @@ const GUIDE = [
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
   { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken. Dash, dashslag och stamp måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
+  { icon: '🔫', title: 'Skjut på långt håll', text: 'G (eller H) skjuter ett skott i din robots typfärg — alla robotar kan det! Skotten siktar mot motståndaren. Vissa motståndare är skyttar som håller avstånd, så kliv åt sidan eller dasha när skotten kommer.' },
   { icon: '🎁', title: 'Kraftlådor, mästare och danser', text: 'Ibland faller en kraftlåda ner mitt i matchen: ⚡ superfart, 💪 dubbel skada eller 🛡 sköld — spring dit först! 🥋 Typmästarna vaktar varsin typ: besegra dem och samla märken. Varje dag är en robot ⭐ Dagens hjälte och ger dubbel XP. Och i Butiken kan du köpa segerdanser.' },
   { icon: '🛡', title: 'Blockera och undvik', text: 'Håll F för att blockera: du tar bara en fjärdedel av skadan, men blocket går sönder om du tar för många slag i rad. Ett steg åt sidan räddar dig ofta — skott flyger längs en linje.' },
   { icon: '💥', title: 'Kombinationer', text: 'Slå tre slag i rad som träffar snabbt: det tredje gör DUBBEL skada och knuffar iväg motståndaren. Eller slå två slag och tryck sedan E direkt — då gör specialattacken 50 % mer skada!' },
@@ -6241,6 +6281,7 @@ function normalizeFriendInput(data) {
     block: !!data.block,
     dash: !!data.dash,
     kick: !!data.kick,
+    shoot: !!data.shoot,
   };
 }
 
@@ -7000,7 +7041,7 @@ byId('mode-normal').addEventListener('click', () => { game.mode = 'normal'; show
 byId('mode-stake').addEventListener('click', () => { game.mode = 'stake'; showTeleport(); });
 
 // ---------- Uppdatering ----------
-const IDLE = { dir: 0, depth: 0, jump: false, attack: false, special: false, super: false, block: false, dash: false, kick: false };
+const IDLE = { dir: 0, depth: 0, jump: false, attack: false, special: false, super: false, block: false, dash: false, kick: false, shoot: false };
 
 function update(dt) {
   game.shake = Math.max(0, game.shake - dt);
@@ -7746,7 +7787,7 @@ function draw() {
     const supText = sp ? (player.superReady ? `Q: ${sp.name}` : `${sp.name} — använd`) : '';
     const cdText = (icon, t) => (t > 0 ? `${icon} ${Math.ceil(t)} s` : `${icon} klar`);
     const mcd = player.moveCd || {};
-    const moveText = [cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0), cdText('💥', mcd.stomp || 0)].join(' ');
+    const moveText = [cdText('🔫', player.shootCd || 0), cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0), cdText('💥', mcd.stomp || 0)].join(' ');
     hud.superPlayer.textContent = [moveText, pasText, supText].filter(Boolean).join(' · ');
     hud.superPlayer.classList.toggle('used', !!sp && !player.superReady);
     hud.enAi.classList.toggle('ready', ai.energy >= specialCost(ai));
