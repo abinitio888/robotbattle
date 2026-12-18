@@ -1263,9 +1263,9 @@
   const TOMTE_ROBOT_CHANCE = 0.15;
   // Vad som kan ligga i en julklapp. weight: hur ofta.
   const GIFTS = [
-    { coins: 40, weight: 25 }, { coins: 80, weight: 15 },
-    { robot: 'snogubbe', weight: 26 }, { robot: 'pepparkaka', weight: 18 },
-    { robot: 'renbot', weight: 11 }, { robot: 'snoangel', weight: 5 },
+    { coins: 40, weight: 20 }, { coins: 80, weight: 10 },
+    { robot: 'snogubbe', weight: 25 }, { robot: 'pepparkaka', weight: 18 },
+    { robot: 'renbot', weight: 12 }, { robot: 'snoangel', weight: 15 },
   ];
 
   function claimAdvent(acct, today) {

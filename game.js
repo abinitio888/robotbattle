@@ -5152,7 +5152,7 @@ function showXmas(message) {
     const owned = invCount(def.id) > 0;
     row.append(createCard(myDef(def), { locked: !owned, compact: true, n: owned ? invCount(def.id) : null }));
   }
-  box.append(row, el('p', 'hint', 'Julrobotarna finns bara i julklappar — aldrig i vanliga lådor. Snöängeln är gudomlig!'));
+  box.append(row, el('p', 'hint', 'Julrobotarna finns bara i julklappar — aldrig i vanliga lådor. Snöängeln är gudomlig — 15 % chans i varje julklapp!'));
 }
 
 async function openGift() {
