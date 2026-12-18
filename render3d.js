@@ -202,6 +202,18 @@
         }
         break;
       }
+      case 'santa': { // tomteluva: rött huvud, vit kant och en vit tofs
+        head.add(mesh(sphere(15), M.body, 0, 108, 0));
+        visor(12, 109, 6, 6, 14);
+        const brim = mesh(new THREE.TorusGeometry(14, 4, 8, 24), M.dark, 0, 118, 0);
+        brim.rotation.x = Math.PI / 2;
+        head.add(brim);
+        const hat = mesh(cone(13, 30, 16), M.body, -4, 134, 0);
+        hat.rotation.z = 0.45;
+        head.add(hat);
+        head.add(mesh(sphere(5), M.dark, -15, 146, 0));
+        break;
+      }
       default: { // huva
         const g = mesh(cone(19, 40, 16), M.dark, -2, 114, 0);
         g.rotation.z = 0.25;
@@ -1791,6 +1803,28 @@
     moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
     const moteMat = new THREE.PointsMaterial({ size: 7, map: softTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#3ee8ff', opacity: 0.8 });
     scene.add(new THREE.Points(moteGeo, moteMat));
+    // Snö (julevent i december): vita flingor som faller sakta över hela banan.
+    const SNOW = 700;
+    const snowPos = new Float32Array(SNOW * 3);
+    for (let i = 0; i < SNOW; i++) {
+      snowPos[i * 3] = -1400 + Math.random() * 4400;
+      snowPos[i * 3 + 1] = Math.random() * 600;
+      snowPos[i * 3 + 2] = -700 + Math.random() * 1100;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: 6, map: softTex(), transparent: true, depthWrite: false, color: '#ffffff', opacity: 0.9 }));
+    snowPts.visible = false;
+    scene.add(snowPts);
+    function fallSnow(dt) {
+      for (let i = 0; i < SNOW; i++) {
+        snowPos[i * 3 + 1] -= (40 + (i % 7) * 8) * dt;
+        snowPos[i * 3] += Math.sin(snowPos[i * 3 + 1] * 0.015 + i) * 14 * dt;
+        if (snowPos[i * 3 + 1] < 0) snowPos[i * 3 + 1] = 600;
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+    }
+
     function driftMotes(dt) {
       for (let i = 0; i < MOTES; i++) {
         motePos[i * 3 + 1] += moteSpeed[i] * dt;
@@ -2728,6 +2762,8 @@
         camera.position.y += (Math.random() * 2 - 1) * s.shake * 24;
       }
       driftMotes(frameDt);
+      snowPts.visible = !!s.snow;
+      if (s.snow) fallSnow(frameDt);
       if (composer) composer.render(); else renderer.render(scene, camera);
     }
 

@@ -154,6 +154,22 @@ module.exports = dispatch({
     handler: acctAction((acct, body) => S.trade(acct, body.give, typeof body.want === 'string' ? body.want : null)),
   },
 
+  // Julevent — se claimAdvent() och openGift() i shared.js.
+  'advent-claim': {
+    method: 'POST',
+    handler: acctAction((acct) => S.claimAdvent(acct, clock().today)),
+  },
+  'gift-open': {
+    method: 'POST',
+    async handler(req) {
+      const session = await requireSession(req);
+      const gift = S.openGift(session.user.acct, randomFloat);
+      if (gift.error) throw new HttpError(400, gift.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), gift };
+    },
+  },
+
   'box-open': {
     method: 'POST',
     async handler(req) {

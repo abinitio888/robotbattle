@@ -697,6 +697,40 @@
       scale: 1.05, hp: 115, speed: 210, punch: 10,
       special: { type: 'meteorslam', name: 'Taggregn', dmg: 24, desc: 'Slår ner en jättesmäll där motståndaren står.' },
     },
+    // ---- Julrobotarna ----
+    // xmas: true → finns aldrig i vanliga lådor, hos Handlaren eller som slumpad motståndare.
+    // De går bara att få ur julklappar (se openGift) — och Robottomten genom att besegra honom.
+    {
+      id: 'snogubbe', name: 'Snögubbot', rarity: 'rare', xmas: true, types: ['is'],
+      color: '#f4f8ff', accent: '#2a3a5a', eye: '#ff7a1a', head: 'round', extra: 'none',
+      scale: 1.05, hp: 115, speed: 200, punch: 8,
+      special: { type: 'freeze', name: 'Snöboll', dmg: 12, desc: 'En snöboll som fryser motståndaren i 1,1 sekunder.' },
+    },
+    {
+      id: 'pepparkaka', name: 'Pepparkaksbot', rarity: 'epic', xmas: true, types: ['normal', 'eld'],
+      color: '#b8692e', accent: '#ffffff', eye: '#ff3b3b', head: 'round', extra: 'none',
+      scale: 0.95, hp: 105, speed: 250, punch: 9,
+      special: { type: 'burst', name: 'Kryddskott', dmg: 8, desc: 'Tre heta pepparkaksskott i rad.' },
+    },
+    {
+      id: 'renbot', name: 'Renbot', rarity: 'legendary', xmas: true, types: ['is', 'flygande'],
+      color: '#8a5a32', accent: '#3a2414', eye: '#ff2020', head: 'horn', extra: 'jet',
+      scale: 1.1, hp: 125, speed: 270, punch: 10,
+      special: { type: 'dash', name: 'Slädrusning', dmg: 28, desc: 'Rusar fram som en släde och slår till.' },
+    },
+    {
+      id: 'snoangel', name: 'Snöängel', rarity: 'divine', xmas: true, types: ['is', 'fe'],
+      color: '#eaf6ff', accent: '#3ee8ff', eye: '#bfe8ff', head: 'crown', extra: 'jet',
+      scale: 1.15, hp: 135, speed: 260, punch: 10,
+      passive: { type: 'frostskin', name: 'Frostpansar', desc: 'Den som slår Snöängeln fryser till och blir långsam en kort stund.' },
+      special: { type: 'snowballs', name: 'Snöbollskrig', dmg: 9, desc: 'Kastar fem snöbollar i bågar runt motståndaren. Varje träff fryser en kort stund — spring!' },
+    },
+    {
+      id: 'tomte', name: 'Robottomten', rarity: 'legendary', xmas: true, xmasBoss: true, difficulty: 'medium', types: ['is', 'normal'],
+      color: '#d4202a', accent: '#ffffff', eye: '#ffd93d', head: 'santa', extra: 'cape',
+      scale: 1.3, hp: 170, speed: 235, punch: 12,
+      special: { type: 'lob', name: 'Julklappsbomb', dmg: 30, desc: 'Kastar en julklapp i en båge som exploderar.' },
+    },
     // ---- Monstervärldens kungar och drottning ----
     // Man möter dem alltid fem mot en: du och fyra AI-robotar (se makeAllies i game.js).
     // Långt, långt svårare än de vanliga monstren: enormt mycket HP, hårda slag, dubbelt så
@@ -1183,6 +1217,81 @@
     });
   }
 
+  // ---------- Ligor ----------
+  // Vinster mot AI-robotar, bossar och riktiga spelare ger ligapoäng, förluster tar några. Når
+  // man en ny liga för första gången får man ett pris. Monster, minispel, överlevnad, bossrush,
+  // turneringar och Robottomten räknas inte. (Turneringspokalerna är något annat, se tourney.)
+  const LEAGUES = [
+    { id: 'brons', name: 'Brons', emoji: '🥉', min: 0, color: '#cd7f32' },
+    { id: 'silver', name: 'Silver', emoji: '🥈', min: 150, color: '#c0c8d8', reward: { coins: 100, boxes: 1 } },
+    { id: 'guld', name: 'Guld', emoji: '🥇', min: 400, color: '#ffd93d', reward: { coins: 250, boxes: 2 } },
+    { id: 'diamant', name: 'Diamant', emoji: '💎', min: 800, color: '#3ee8ff', reward: { coins: 500, boxes: 3 } },
+    { id: 'mastare', name: 'Mästare', emoji: '👑', min: 1500, color: '#ff5fd2', reward: { coins: 1000, boxes: 5 } },
+  ];
+  const LEAGUE_POINTS = { win: 25, stakeWin: 30, bossWin: 35, loss: -12 };
+  function leagueIndex(lp) {
+    let i = 0;
+    while (i + 1 < LEAGUES.length && lp >= LEAGUES[i + 1].min) i++;
+    return i;
+  }
+  function leagueView(lp) {
+    const i = leagueIndex(lp);
+    const next = LEAGUES[i + 1] || null;
+    return { ...LEAGUES[i], lp, next: next ? { name: next.name, emoji: next.emoji, min: next.min } : null };
+  }
+  // Lägger till (eller drar) ligapoäng och delar ut ligapriset första gången man når en liga.
+  function addLeaguePoints(acct, delta) {
+    const before = acct.lp || 0;
+    acct.lp = Math.max(0, Math.min(1e6, before + delta));
+    const out = { lp: acct.lp - before, leagueUp: null };
+    const now = leagueIndex(acct.lp);
+    while ((acct.bestLeague || 0) < now) {
+      acct.bestLeague = (acct.bestLeague || 0) + 1;
+      const l = LEAGUES[acct.bestLeague];
+      acct.boxes += l.reward.boxes;
+      addCoins(acct, l.reward.coins);
+      out.leagueUp = { id: l.id, name: l.name, emoji: l.emoji, ...l.reward };
+    }
+    return out;
+  }
+
+  // ---------- Julevent (hela december) ----------
+  // Snö på banorna, Julgranen i Robotstaden med en julklapp om dagen, Robottomten att slåss
+  // mot och julklappar med julrobotar som bara finns nu.
+  const isXmas = (today) => typeof today === 'string' && today.slice(5, 7) === '12';
+  const XMAS_COINS = 40;
+  const TOMTE_ROBOT_CHANCE = 0.15;
+  // Vad som kan ligga i en julklapp. weight: hur ofta.
+  const GIFTS = [
+    { coins: 40, weight: 25 }, { coins: 80, weight: 15 },
+    { robot: 'snogubbe', weight: 26 }, { robot: 'pepparkaka', weight: 18 },
+    { robot: 'renbot', weight: 11 }, { robot: 'snoangel', weight: 5 },
+  ];
+
+  function claimAdvent(acct, today) {
+    if (!isXmas(today)) return { error: 'Julen är inte här än — kom tillbaka i december!' };
+    if (acct.advent === today) return { error: 'Du har redan hämtat dagens julklapp. Kom tillbaka i morgon!' };
+    acct.advent = today;
+    acct.gifts = (acct.gifts || 0) + 1;
+    return { gifts: acct.gifts };
+  }
+
+  function openGift(acct, rng) {
+    if (!(acct.gifts > 0)) return { error: 'Du har inga julklappar att öppna.' };
+    acct.gifts -= 1;
+    let pick = rng() * GIFTS.reduce((s, g) => s + g.weight, 0);
+    let gift = GIFTS[GIFTS.length - 1];
+    for (const g of GIFTS) {
+      pick -= g.weight;
+      if (pick <= 0) { gift = g; break; }
+    }
+    if (gift.robot) {
+      addRobot(acct, gift.robot);
+      return { robot: gift.robot, n: count(acct, gift.robot) };
+    }
+    return { coins: addCoins(acct, gift.coins) };
+  }
+
   // ---------- Monsterjakt ----------
   // Varje dag är ett av de vanliga monstren dagens jaktbyte: första vinsten mot det ger
   // 100 extra mynt och alltid en supervapendel.
@@ -1503,6 +1612,13 @@
       gravityMul: 1, speedMul: 1, dmgMul: 1,
       sky: '#1a0f08', ground: '#0a0503', line: '#5a3a1a',
     },
+    // Julbyn: bara för striden mot Robottomten i december. Också monster: true, så den aldrig
+    // slumpas fram som vanlig bana.
+    {
+      id: 'xmas', name: 'Julbyn', hint: 'Robottomten är här — vinn en julklapp!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1,
+      sky: '#0c1a3a', ground: '#2a3550', line: '#ff4d4d',
+    },
     // Robotstaden: världen man går omkring i mellan matcherna (se showHub i game.js). Också
     // monster: true, så den aldrig slumpas fram som bana för en match.
     {
@@ -1529,7 +1645,7 @@
   const DAILY_COINS = 120;
   const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
   function dailyChallenge(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[hashName(`dag-${day}`) % pool.length].id;
   }
 
@@ -1606,7 +1722,7 @@
   const ALBUM_COINS = 250;
   const ALBUM_BOXES = 1;
   function albumPages() {
-    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && r.id !== 'wildcard');
+    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && r.id !== 'wildcard');
     return Object.keys(TYPES)
       .map((type) => ({ type, ids: robots.filter((r) => r.types.includes(type)).map((r) => r.id) }))
       .filter((page) => page.ids.length > 0);
@@ -1706,6 +1822,11 @@
         acct.streak = { last: raw.streak.last, count: n(raw.streak.count), best: n(raw.streak.best) };
       }
       if (typeof raw.huntDay === 'string' && raw.huntDay.length <= 10) acct.huntDay = raw.huntDay;
+      const clampInt = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+      if (raw.lp) acct.lp = clampInt(raw.lp, 1e6);
+      if (raw.bestLeague) acct.bestLeague = clampInt(raw.bestLeague, LEAGUES.length - 1);
+      if (raw.gifts) acct.gifts = clampInt(raw.gifts, 1e4);
+      if (typeof raw.advent === 'string' && raw.advent.length <= 10) acct.advent = raw.advent;
       acct.tower = Math.max(1, Math.min(TOWER_TOP + 1, Math.floor(Number(raw.tower)) || 1));
       if (Array.isArray(raw.pets)) acct.pets = [...new Set(raw.pets.filter((id) => petById[id]))];
       if (typeof raw.pet === 'string' && (acct.pets || []).includes(raw.pet)) acct.pet = raw.pet;
@@ -1866,7 +1987,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.xmas && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -1904,7 +2025,7 @@
   const TRADE_VALUE = { common: 1, rare: 3, epic: 10, legendary: 100, divine: 500, boss: 150, mythic: 300 };
   // Robotbygget går inte att byta (varken ge eller få) — det är ens eget.
   const tradeValue = (id) => (robotById[id] && id !== 'bygge' ? TRADE_VALUE[robotById[id].rarity] || 0 : 0);
-  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && tradeValue(id) > 0;
+  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !robotById[id].xmas && tradeValue(id) > 0;
 
   // give: { robotId: antal }. Returnerar { got } eller { error }.
   function trade(acct, give, want) {
@@ -1941,7 +2062,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.xmas && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -1950,7 +2071,7 @@
   function pickOpponent(robotId, stake, rng) {
     const def = robotById[robotId];
     const maxRank = rankOf(def) + (stake ? 0 : 1);
-    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.monster);
+    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.xmas && !r.monster);
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2097,7 +2218,7 @@
   const GRANDMASTER_COINS = 2000;
   const GRANDMASTER_BOXES = 5;
   function masterFor(type) {
-    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.mimic && !r.royal
+    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && !r.royal
       && r.id !== 'wildcard' && r.rarity !== 'super' && r.rarity !== 'divine';
     const pool = ROBOTS.filter(ok);
     pool.sort((a, b) => (b.types[0] === type) - (a.types[0] === type) || RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.hp - a.hp);
@@ -2134,7 +2255,7 @@
   // Varje dag är en robot dagens hjälte (samma för alla). Spelar man med den blir den starkare
   // i matchen (game.js) och man får dubbel XP.
   function dailyHero(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.mimic && !r.royal && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && !r.royal && r.id !== 'wildcard');
     return pool[hashName(`hjälte-${day}`) % pool.length].id;
   }
 
@@ -2224,7 +2345,7 @@
   const challengeRule = (week) => CHALLENGE_RULES[(hashName(`regel-${week}`) >>> 0) % CHALLENGE_RULES.length];
   function challengeOpponent(week) {
     const rule = challengeRule(week);
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.mimic && r.id !== 'wildcard'
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && r.id !== 'wildcard'
       && (rule.id === 'common' ? r.rarity === 'common' : r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[(hashName(`utmaning-${week}`) >>> 0) % pool.length].id;
   }
@@ -2352,7 +2473,7 @@
 
   // Vilken gudomlig robot som är jättebossen den här gången.
   function eventBoss(id) {
-    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret);
+    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.xmas);
     return pool[hashName(`jatte-${id}`) % pool.length].id;
   }
 
@@ -2469,6 +2590,11 @@
   function startMatch(acct, robotId, mode, rng, target, now = Date.now()) {
     unlockSecrets(acct, {}); // t.ex. Kärnväktaren för den som redan klarat berättelsen
     if (!robotById[robotId] || count(acct, robotId) < 1) return { error: 'Du äger inte den roboten.' };
+    if (mode === 'xmas') {
+      if (new Date(now).getMonth() !== 11) return { error: 'Robottomten kommer bara i december.' };
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: 'tomte', xmas: true };
+    }
     if (mode === 'street') {
       for (const slot of [now, now - 60 * 1000].map(streetSlot)) {
         const hit = streetChallengers(acct, now, slot).find((r) => r.id === target);
@@ -2615,6 +2741,12 @@
     }
     const quest = questEvent(acct, events, robotDef);
     const result = finishMatchInner(acct, match, won, rng, today, extra);
+    // Ligan: vanliga matcher (mot AI, bossar, insats, torn, stadsrobotar och riktiga spelare).
+    if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.xmas && !match.tourney) {
+      const lg = addLeaguePoints(acct, !won ? LEAGUE_POINTS.loss : match.boss ? LEAGUE_POINTS.bossWin : match.stake ? LEAGUE_POINTS.stakeWin : LEAGUE_POINTS.win);
+      result.lp = lg.lp;
+      result.leagueUp = lg.leagueUp;
+    }
     // Vecko- och månadsuppdragen (bara när dagens datum är känt).
     for (const period of ['week', 'month']) {
       if (!today) break;
@@ -2653,6 +2785,20 @@
   }
 
   function finishMatchInner(acct, match, won, rng, today, extra = {}) {
+    if (match.xmas) {
+      // Robottomten: en julklapp och mynt vid vinst, och ibland följer han med hem.
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, gifts: 0 };
+      if (won) {
+        result.coins = addCoins(acct, XMAS_COINS);
+        acct.gifts = (acct.gifts || 0) + 1;
+        result.gifts = 1;
+        if (rng() < TOMTE_ROBOT_CHANCE) {
+          addRobot(acct, 'tomte');
+          result.bossWon = 'tomte';
+        }
+      }
+      return result;
+    }
     if (match.bossrush) {
       const n = Math.max(0, Math.min(BOSSRUSH.length, Math.floor(Number(extra.rush)) || 0));
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, bossrush: n };
@@ -2959,6 +3105,10 @@
       robotSkin: { ...(acct.robotSkin || {}) },
       sets: setsStatus(acct),
       hunt: { id: huntFor(today), done: acct.huntDay === today, coins: HUNT_COINS },
+      league: leagueView(acct.lp || 0),
+      xmas: isXmas(today),
+      gifts: acct.gifts || 0,
+      adventAvailable: isXmas(today) && acct.advent !== today,
     };
   }
 
@@ -3344,5 +3494,7 @@
     ROBOT_MAX_LV, upgradeCost, levelUpDef, upgradeRobot,
     SKINS, skinById, buySkin, setSkin,
     ITEM_LOOK, SETS, setsStatus, huntFor, HUNT_COINS, STREAK_MILESTONES,
+    LEAGUES, LEAGUE_POINTS, leagueView, addLeaguePoints,
+    isXmas, GIFTS, claimAdvent, openGift, XMAS_COINS,
   };
 });

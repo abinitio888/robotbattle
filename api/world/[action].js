@@ -17,6 +17,7 @@
 //   tops:tower           sorterad mängd: spelarnamn -> högsta klarade våningen i Utmaningstornet
 //   tops:weekly:<vecka>  sorterad mängd: spelarnamn -> högsta klarade våningen i veckans torn
 //   tops:trophies        sorterad mängd: spelarnamn -> antal vunna turneringar
+//   tops:league          sorterad mängd: spelarnamn -> ligapoäng (se LEAGUES i shared.js)
 //   tops:wins:<vecka>    sorterad mängd: spelarnamn -> antal vunna matcher den veckan
 //   tops:season:<id>     sorterad mängd: spelarnamn -> säsongsnivå den säsongen
 const crypto = require('crypto');
@@ -174,11 +175,11 @@ module.exports = dispatch({
       const me = session ? session.user.name : null;
       const week = S.weekOf(Date.now());
       const season = S.seasonOf(Date.now());
-      const [tower, weekly, trophies, wins, seasonTop] = await Promise.all([
+      const [tower, weekly, trophies, wins, seasonTop, league] = await Promise.all([
         topList('tops:tower', me), topList(`tops:weekly:${week}`, me), topList('tops:trophies', me), topList(`tops:wins:${week}`, me),
-        topList(`tops:season:${season.id}`, me),
+        topList(`tops:season:${season.id}`, me), topList('tops:league', me),
       ]);
-      return { loggedIn: !!session, week, tower, weekly, trophies, wins, season: seasonTop, seasonName: season.name };
+      return { loggedIn: !!session, week, tower, weekly, trophies, wins, season: seasonTop, seasonName: season.name, league };
     },
   },
 

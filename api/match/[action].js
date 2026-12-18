@@ -14,7 +14,7 @@ module.exports = dispatch({
       const session = await requireSession(req);
       const { robot, mode } = body;
       const acct = session.user.acct;
-      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush'].includes(mode) ? mode : 'normal';
+      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas'].includes(mode) ? mode : 'normal';
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
         : typeof body.target === 'string' ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
@@ -66,6 +66,7 @@ module.exports = dispatch({
       const name = session.user.name;
       if (result.tower) await redis.zadd('tops:tower', { gt: true }, { score: result.tower, member: name }).catch(() => {});
       if (result.tourneyWon) await redis.zincrby('tops:trophies', 1, name).catch(() => {});
+      if (result.lp) await redis.zadd('tops:league', { score: session.user.acct.lp || 0, member: name }).catch(() => {});
       if (result.seasonUps && result.seasonUps.length) {
         const season = session.user.acct.season;
         const seasonKey = `tops:season:${season.id}`;

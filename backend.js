@@ -203,6 +203,20 @@
       return { acct: this.view() };
     }
 
+    async claimAdvent() {
+      const result = S.claimAdvent(this.acct, todayKey());
+      if (result.error) throw new Error(result.error);
+      await this.save();
+      return { acct: this.view() };
+    }
+
+    async openGift() {
+      const gift = S.openGift(this.acct, Math.random);
+      if (gift.error) throw new Error(gift.error);
+      await this.save();
+      return { acct: this.view(), gift };
+    }
+
     async finishMatch(match, won, perfect, extra) {
       if (!this.match) throw new Error('Ingen match pågår.');
       const result = S.finishMatch(this.acct, this.match, won, Math.random, todayKey(), perfect, extra);
@@ -347,6 +361,8 @@
     upgradeRobot(robot) { return this.api('/api/upgrade', { robot }); }
     buySkin(skin) { return this.api('/api/buy-skin', { skin }); }
     setSkin(robot, skin) { return this.api('/api/set-skin', { robot, skin }); }
+    claimAdvent() { return this.api('/api/advent-claim', {}); }
+    openGift() { return this.api('/api/gift-open', {}); }
     setCustomWildcardAttack(type, name, desc, dmg, heal, types) { return this.api('/api/wildcard/attack', { type, name, desc, dmg, heal, types }); }
     setWildcardColor(hex) { return this.api('/api/wildcard/color', { hex }); }
     setWildcardHead(head) { return this.api('/api/wildcard/head', { head }); }
@@ -535,6 +551,20 @@
       if (result.error) throw new Error(result.error);
       await this.save();
       return { acct: this.view() };
+    }
+
+    async claimAdvent() {
+      const result = S.claimAdvent(this.acct, todayKey());
+      if (result.error) throw new Error(result.error);
+      await this.save();
+      return { acct: this.view() };
+    }
+
+    async openGift() {
+      const gift = S.openGift(this.acct, Math.random);
+      if (gift.error) throw new Error(gift.error);
+      await this.save();
+      return { acct: this.view(), gift };
     }
 
     async finishMatch(match, won, perfect, extra) {

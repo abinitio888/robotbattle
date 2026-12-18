@@ -56,9 +56,7 @@ const DODGE_CD = 3; // sekunder innan man kan dasha igen
 // slaget går att göra igen (f.moveCd[move]), så att man inte kan använda dem hela tiden.
 const MOVES = {
   jab:       { dur: 0.32, fires: [0.1],  dmg: 1,   reach: 0,  knock: 240 },
-  kick:      { dur: 0.45, fires: [0.2],  dmg: 1.7, reach: 35, knock: 380, launch: -420, cd: 1.2, label: '🦶 SPARK!' },
   dashpunch: { dur: 0.3,  fires: [0.06], dmg: 1.6, reach: 20, knock: 620, cd: 5, label: '💨 DASHSLAG!' },
-  stomp:     { dur: 3,    fires: [],     dmg: 2.2, reach: 0,  knock: 360, cd: 6, label: '💥 STAMP!' },
   shot:      { dur: 0.22, fires: [0.05], dmg: 0,   reach: 0,  knock: 0, ranged: true },
 };
 // Skottet (G eller H): alla robotar kan skjuta på långt håll. Skottet har robotens typfärg och
@@ -176,6 +174,7 @@ function hurt(target, dmg, dirX, knock, source) {
   if (target.passive === 'rooted' && target.stillT >= 1) { dmg *= 0.6; knock = 0; } // Rotad
   if (source.passive === 'execute' && target.hp < target.maxHp * 0.3) dmg *= 1.5; // Själsfångst
   const punching = source.act && source.act.kind === 'punch';
+  if (punching && target.passive === 'frostskin' && source !== target) source.slowT = Math.max(source.slowT || 0, 0.8); // Snöängelns Frostpansar
   // Kombinationer: tre slag i rad som träffar (inom COMBO_WINDOW) → det tredje gör dubbel skada
   // och knuffar långt. Två slag och sedan specialen → specialen gör 50 % mer (comboBoostT, se
   // startAct). Den som blir träffad tappar sin egen kedja.
@@ -316,22 +315,12 @@ function drawDamageNumbers(project) {
   }
 }
 
-// Spark, dashslag och stamp som träffar: en liten skylt, gnistor, och sparken lyfter motståndaren.
+// Dashslag som träffar: en liten skylt och gnistor.
 function moveHit(f, o, m) {
   sparks(o.x, o.y - o.h * 0.6, '#ffd93d', 14, o.z);
   game.shake = Math.max(game.shake, 0.25);
   if (m.launch && !o.blocking && !o.def.noKnock && !o.dead && o !== game.ballF) { o.vy = m.launch; o.onGround = false; }
   if (f === game.player || o === game.player) game.superBanner = { name: m.label, t: 0.8, mine: f === game.player };
-}
-
-// Stampattacken landar: en stöt runt roboten som träffar den som står nära.
-function stompLand(f, opp) {
-  const m = MOVES.stomp;
-  game.shake = Math.max(game.shake, 0.4);
-  sparks(f.x, FLOOR - 6, '#ffd93d', 24, f.z);
-  if (!opp || opp.dead) return;
-  const near = Math.abs(opp.x - f.x) < (f.w + opp.w) / 2 + 70 * f.def.scale && inLane(opp, f.z, f.d / 2 + 40) && opp.y > FLOOR - 90;
-  if (near && hurt(opp, f.def.punch * m.dmg * (f.buffT > 0 ? 1.4 : 1), Math.sign(opp.x - f.x) || 1, m.knock, f)) moveHit(f, opp, m);
 }
 
 function meleeHit(f, o, dmg, reach, knock) {
@@ -473,6 +462,23 @@ const SPECIALS = {
     fire: (f, o, sp) => {
       [0, -90, 90].forEach((off, i) => {
         game.strikes.push({ owner: f, x: clamp(o.x + off, 30, AW() - 30), z: o.z, t: 0, delay: 0.55 + i * 0.2, dmg: sp.dmg, done: false });
+      });
+    },
+  },
+  snowballs: {
+    // Snöängelns Snöbollskrig: fem snöbollar i olika höga bågar som landar i och runt
+    // motståndaren (även i djupled). Varje träff fryser en kort stund.
+    dur: 0.8, fires: [0.2],
+    fire: (f, o, sp) => {
+      [[0, 0], [-80, 0], [80, 0], [0, -70], [0, 70]].forEach(([dx, dz], i) => {
+        const x0 = f.x + f.facing * (f.w / 2 + 8);
+        const y0 = f.y - f.h * 0.7;
+        const vy = -520 - i * 90;
+        const grav = 1300;
+        const t = (-vy + Math.sqrt(vy * vy - 2 * grav * (y0 - FLOOR))) / grav;
+        const tx = clamp(o.x + dx, 20, W - 20);
+        const tz = clamp(o.z + dz, -DEPTH, DEPTH);
+        game.projectiles.push({ owner: f, x: x0, y: y0, z: f.z, vx: clamp((tx - x0) / t, -700, 700), vy, vz: (tz - f.z) / t, grav, dmg: sp.dmg, r: 10, blast: 45, freeze: 0.55, color: '#eaf6ff' });
       });
     },
   },
@@ -1201,7 +1207,6 @@ class Fighter {
       const m = MOVES[move];
       this.act = { kind, move, dur: m.dur, fires: m.fires, t: 0, i: 0, hit: false };
       if (m.cd) { this.moveCd = this.moveCd || {}; this.moveCd[move] = m.cd; }
-      if (move === 'stomp') { this.vy = 1100; sparks(this.x, this.y - this.h / 2, '#ffd93d', 10, this.z); }
       if (move === 'dashpunch') sparks(this.x + this.facing * 30, this.y - this.h * 0.6, '#7fd8ff', 12, this.z);
       if (this === game.player && move !== 'shot') {
         if (move === 'jab') Sound.swing(); else Sound.kick();
@@ -1340,12 +1345,9 @@ class Fighter {
           const ready = (move) => !this.moveCd || !(this.moveCd[move] > 0);
           const dashing = (this.dodgeT > 0 || this.time - (this.dodgeEndT ?? -9) < 0.15) && ready('dashpunch');
           if (input.dash && this.dodgeCd <= 0 && !rooted) this.dodge(input);
-          // Spark på marken, stampattack i luften (bara när man är en bit upp).
-          const kickMove = !this.onGround && this.y < FLOOR - 50 ? 'stomp' : dashing ? 'dashpunch' : 'kick';
+          // Robotarna slåss med armarna och skjuter — inga sparkar eller stampar.
           if (input.attack && this.atkCd <= 0) {
             this.startAct('punch', dashing ? 'dashpunch' : 'jab');
-          } else if (input.kick && this.atkCd <= 0 && ready(kickMove)) {
-            this.startAct('punch', kickMove);
           } else if (input.shoot && this.shootCd <= 0 && this.atkCd <= 0 && (!game.mini || miniTeams())) {
             // Håll in för att ladda skottet, släpp för att skjuta.
             this.chargeT = Math.min(CHARGE_MAX, (this.chargeT || 0) + dt);
@@ -1408,7 +1410,6 @@ class Fighter {
       this.vy = 0;
       this.onGround = true;
       this.doubleUsed = false;
-      if (this.act && this.act.move === 'stomp') { this.act = null; this.atkCd = 0.15; stompLand(this, opp); }
       if (this.slam) {
         const { dmg, owner } = this.slam;
         this.slam = null;
@@ -1587,11 +1588,7 @@ function updateProjectiles(dt) {
         if (p.noEnergy) p.owner.energy = energy; // byggets raketer ger ingen energi tillbaka
         if (p.root) target.rootT = Math.max(target.rootT || 0, p.root); // elnätet
         if (p.scare) target.vulnT = Math.max(target.vulnT || 0, 2.5); // skräckklistret gör en rädd och sårbar
-        if (p.freeze) {
-          target.hurt = p.freeze;
-          target.invuln = p.freeze + 0.1;
-          target.frozenT = p.freeze;
-        }
+        if (p.freeze) freezeHit(target, p.freeze);
       }
     }
     if (!p.dead && p.grav && p.y >= FLOOR - 6) {
@@ -1602,12 +1599,19 @@ function updateProjectiles(dt) {
         game.clouds.push({ owner: p.owner, x: p.x, z: p.z, r: p.cloud.r, life: p.cloud.life, tickT: 0.15, dmg: p.cloud.dmg, color: p.color });
       } else if (Math.abs(p.x - target.x) < p.blast + target.w / 2 && inLane(target, p.z, p.blast * 0.6) && target.y >= FLOOR - 50) {
         const energy = p.owner.energy;
-        hurt(target, p.dmg, Math.sign(target.x - p.x) || 1, p.knock !== undefined ? p.knock * 2 : 420, p.owner);
+        const hit = hurt(target, p.dmg, Math.sign(target.x - p.x) || 1, p.knock !== undefined ? p.knock * 2 : p.freeze ? 120 : 420, p.owner);
+        if (hit && p.freeze) freezeHit(target, p.freeze); // Snöängelns snöbollar
         if (p.noEnergy) p.owner.energy = energy;
       }
     }
   }
   game.projectiles = list.filter((p) => !p.dead);
+}
+
+function freezeHit(target, t) {
+  target.hurt = t;
+  target.invuln = t + 0.1;
+  target.frozenT = t;
 }
 
 function updateWaves(dt) {
@@ -2161,6 +2165,7 @@ function wantsSpecial(f, o, dist) {
     case 'tether': return dist > 250;
     case 'meteor': return true;
     case 'tide': return true;
+    case 'snowballs': return dist > 160 && dist < 700;
     case 'tankshell': return dist > 160 && dist < 700;
     case 'barrage': return dist > 180;
     case 'treadcharge': return dist > 140 && dist < 460;
@@ -2194,13 +2199,12 @@ function aiInput(f, o, brain, dt) {
   const input = {
     dir: blocking ? 0 : brain.dir * k.speed, depth: blocking ? 0 : brain.depth * k.speed,
     jump: brain.jump, attack: !blocking && brain.attack, special: !blocking && brain.special, block: blocking,
-    dash: !blocking && brain.dash, kick: !blocking && brain.kick, shoot: !blocking && (brain.shoot || brain.holdShoot > 0),
+    dash: !blocking && brain.dash, shoot: !blocking && (brain.shoot || brain.holdShoot > 0),
     ult: f.ult >= 100 && Math.random() < dt * 0.8, // AI:n väntar lite innan den använder sin ultimata
   };
   brain.jump = false;
   brain.special = false;
   brain.dash = false;
-  brain.kick = false;
   brain.shoot = false;
 
   if (brain.timer <= 0) {
@@ -2246,9 +2250,8 @@ function aiInput(f, o, brain, dt) {
       // Långt bort: dasha fram, ibland rakt in i ett dashslag.
       if (dist > reach * 2.2 && Math.random() < 0.25 * k.attack) { brain.dash = true; if (Math.random() < 0.5) brain.attack = true; }
     } else if (Math.random() < k.attack) {
-      if (Math.random() < 0.3) brain.kick = true; else brain.attack = true;
+      brain.attack = true;
     } else brain.retreat = rand(0.35, 0.8);
-    if (!f.onGround && f.vy > -100 && dist < reach && Math.random() < 0.3 * k.attack) brain.kick = true; // stampa
     const mev = game.mapEvent;
     if (mev && mev.kind === 'lava' && Math.sign(f.x - W / 2) === mev.side) { brain.dir = -mev.side; brain.attack = false; } // bort från lavan
     const pu = (game.powerups || [])[0];
@@ -2280,7 +2283,6 @@ function playerInput() {
     attack: !!(keys.Space || keys.KeyJ),
     block: !!keys.KeyF,
     dash: !!(keys.KeyC || keys.KeyO),
-    kick: !!(keys.KeyR || keys.KeyU),
     shoot: !!(keys.KeyG || keys.KeyH),
     ult: !!(keys.KeyX || keys.KeyN),
     special: specialBuffer > 0,
@@ -2408,7 +2410,6 @@ bindTouchButton('touch-special', () => { triggerSpecial(); });
 bindTouchButton('touch-super', () => { triggerSuper(); });
 bindTouchButton('touch-block', () => { keys.KeyF = true; }, () => { keys.KeyF = false; });
 bindTouchButton('touch-dash', () => { keys.KeyC = true; }, () => { keys.KeyC = false; });
-bindTouchButton('touch-kick', () => { keys.KeyR = true; }, () => { keys.KeyR = false; });
 bindTouchButton('touch-shoot', () => { keys.KeyG = true; }, () => { keys.KeyG = false; });
 bindTouchButton('touch-ult', () => { keys.KeyX = true; }, () => { keys.KeyX = false; });
 
@@ -2467,6 +2468,7 @@ const screens = {
   world: document.getElementById('screen-world'),
   teleport: document.getElementById('screen-teleport'),
   clan: document.getElementById('screen-clan'),
+  xmas: document.getElementById('screen-xmas'),
   questboard: document.getElementById('screen-questboard'),
   tower: document.getElementById('screen-tower'),
   team: document.getElementById('screen-team'),
@@ -2639,19 +2641,20 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.stake = started.match.stake;
   game.boss = !!started.match.boss;
   game.monster = !!started.match.monster;
+  game.xmas = !!started.match.xmas;
   game.bossTime = 0;
   game.mode = game.stake ? 'stake' : 'normal';
   // Banan slumpas lokalt för matcher mot AI — den påverkar inte ekonomin eller vem som vinner,
   // bara känslan i just den matchen, så den behöver inte vara server-synkad som i vänmatcher.
   // Monstervärlden har sin egen, fasta bana i stället för en slumpad — "en annan värld".
-  game.arena = game.monster ? arenaById.direworld : Shared.pickArena(Math.random);
+  game.arena = game.monster ? arenaById.direworld : game.xmas ? arenaById.xmas : Shared.pickArena(Math.random);
   if (game.nextArena) { game.arena = game.nextArena; game.nextArena = null; }
   game.mini = started.match.mini || null;
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
   if (game.mini === 'soccer') game.arena = SOCCER_ARENA;
   if (game.mini === 'flag') game.arena = FLAG_ARENA;
   game.flags = null;
-  game.weather = game.mini ? null : pickWeather();
+  game.weather = game.mini ? null : game.xmas ? 'snow' : pickWeather();
   if (game.weather === 'snow') game.arena = { ...game.arena, speedMul: game.arena.speedMul * 1.2 };
   game.lightning = [];
   game.thunderT = 3;
@@ -2676,12 +2679,12 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.xmas ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen är jättestor
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = !!game.master || game.boss || game.event || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || game.xmas || game.event || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2713,6 +2716,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
     : game.team ? `👥 LAGSTRID ${game.team} MOT ${game.team} · ${aDef.name} leder`
     : game.weekly ? `📅 VECKANS TORN ${game.weekly}/${Shared.WEEKLY_TOP} · ${aDef.name}`
     : game.tower ? `🗼 VÅNING ${game.tower}/${Shared.TOWER_TOP} · ${aDef.name}`
+    : game.xmas ? `🎅 JULBOSS · ${aDef.name}`
     : game.boss ? '??? · MYSTISK ROBOT' : game.champion ? `👑 ${aDef.name} · STADENS MÄSTARE`
     : `${game.elite ? '⭐ ' : ''}${aDef.name} · ${game.monster ? 'MONSTER' : game.elite ? 'ELIT' : 'AI'}`;
   setHudType(hud.typePlayer, game.player.def); // Mimik kan ha bytt typ (mimicSpecials)
@@ -3859,7 +3863,9 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.bossrush) {
+  if (game.xmas) {
+    startMatch('xmas');
+  } else if (game.bossrush) {
     startMatch('bossrush');
   } else if (game.survival) {
     startMatch('survival');
@@ -3910,6 +3916,8 @@ function onEnter() {
 
 // ---------- Skärmar ----------
 const byId = (id) => document.getElementById(id);
+// Julevent: hela december (kontot vet vilken dag det är, se view() i shared.js).
+const xmasNow = () => !!(game.acct && game.acct.xmas);
 
 // Jokerroboten heter "???" tills man döper den själv — och då bara för EN:s egen samling, inte
 // för en motståndares likadana robot (vars namn man inte känner till).
@@ -4082,6 +4090,7 @@ function renderAccountBar() {
     btn.hidden = !accountsAvailable; // t.ex. GitHub Pages har ingen egen server att logga in mot
     btn.textContent = 'Logga in / skapa konto';
   }
+  if (game.acct && game.acct.league) bar.textContent += ` · ${leagueText(game.acct.league)}`;
 }
 
 function showSelect() {
@@ -4554,7 +4563,7 @@ const GUIDE = [
   { icon: '🤖', title: 'Välkommen till Robotstaden!', text: 'Staden har fyra kvarter: 🏠 Hemma (garaget, lådor, utrustning, uppdrag), ⚔ Matcher, 🛒 Handel och 👾 Äventyr. Gå fram till en portal och tryck MELLANSLAG eller J för att gå in. T teleporterar dig snabbt.' },
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
-  { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. R sparkar: hårt, och motståndaren flyger upp i luften. Hoppa och tryck R så STAMPAR du ner i marken. Dash, dashslag och stamp måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
+  { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. G skjuter — håll in för ett laddat skott. Dash och dashslag måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
   { icon: '🔫', title: 'Skjut på långt håll', text: 'G (eller H) skjuter ett skott i din robots typfärg — alla robotar kan det! HÅLL in G för att ladda ett jätteskott. Varje typ gör något eget (har roboten två typer får den båda): eld bränner, is fryser, el tömmer energi, gräs lagar dig, vatten knuffar och psykiska skott svänger efter motståndaren. Vissa motståndare är skyttar som håller avstånd — kliv åt sidan eller dasha!' },
   { icon: '🌟', title: 'Ultimata attacker och husdjur', text: 'Den gula 🌟-mätaren laddas när du slåss. När den är full trycker du X för din ULTIMATA attack — den hör till din robots typ: meteorstorm, åskstorm, jättelaser, istid, jordbävning, tornado eller skuggstorm. En gång per match! Banan kan också ändras mitt i matchen: lava, väggar, storm eller tyngdlöshet. Och i Butiken finns husdjursrobotar som hjälper dig.' },
   { icon: '💀', title: 'Bossrush och Fånga flaggan', text: 'I Bossrush möter du alla mystiska bossar i rad utan att få tillbaka livet. I Minispel finns Fånga flaggan: ta den röda flaggan och spring hem — blir du träffad tappar du den! Och på Plattformsstaden kan du klättra upp högt och skjuta ner.' },
@@ -5076,10 +5085,95 @@ function renderAlbum() {
 }
 const el_ = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
 
+// ---------- Ligan ----------
+// Vanliga matcher ger ligapoäng (förluster tar några). Ny liga första gången = mynt och lådor.
+function leagueText(lg) {
+  return `${lg.emoji} ${lg.name} · ${lg.lp} 🎖`;
+}
+
+function renderLeagueCard(box) {
+  const lg = game.acct.league;
+  box.replaceChildren();
+  const card = el('div', 'league-card');
+  card.style.borderColor = lg.color;
+  card.append(el('p', 'league-big', `${lg.emoji} ${lg.name}`), el('p', 'league-trophies', `${lg.lp} ligapoäng 🎖`));
+  if (lg.next) {
+    const prevMin = Shared.LEAGUES.find((l) => l.id === lg.id).min;
+    const bar = el('div', 'league-bar');
+    const fill = el('div', 'league-fill');
+    fill.style.width = `${Math.round(100 * (lg.lp - prevMin) / (lg.next.min - prevMin))}%`;
+    fill.style.background = lg.color;
+    bar.append(fill);
+    card.append(bar, el('p', 'hint', `${lg.next.min - lg.lp} poäng kvar till ${lg.next.emoji} ${lg.next.name}`));
+  } else {
+    card.append(el('p', 'hint', 'Du är i den högsta ligan!'));
+  }
+  const p = Shared.LEAGUE_POINTS;
+  card.append(el('p', 'hint', `Vinst +${p.win} (insats +${p.stakeWin}, mystisk robot +${p.bossWin}) · förlust ${p.loss}`));
+  const ladder = el('div', 'league-ladder');
+  for (const l of Shared.LEAGUES) {
+    const step = el('span', `league-step${l.id === lg.id ? ' here' : ''}`, `${l.emoji} ${l.name} ${l.min}+${l.reward ? ` · 🎁 ${l.reward.boxes} lådor + ${l.reward.coins} 🪙` : ''}`);
+    step.style.borderColor = l.color;
+    ladder.append(step);
+  }
+  card.append(ladder);
+  box.append(card);
+}
+
+// ---------- Julgranen (julevent i december) ----------
+// En julklapp om dagen, Robottomten att slåss mot (varje vinst = en julklapp) och julklappar
+// med julrobotar som bara finns nu. Se GIFTS, claimAdvent och openGift i shared.js.
+function showXmas(message) {
+  if (!game.acct) return;
+  game.phase = 'xmas';
+  showScreen('xmas');
+  byId('xmas-status').textContent = message || '';
+  const box = byId('xmas-body');
+  box.replaceChildren();
+  if (!game.acct.xmas) { box.append(el('p', 'hint', 'Julen är inte här än — kom tillbaka i december!')); return; }
+  const day = Number(new Date().getDate());
+  box.append(el('p', 'xmas-count', `🎁 Du har ${game.acct.gifts} ${game.acct.gifts === 1 ? 'julklapp' : 'julklappar'}${day <= 24 ? ` · ${24 - day === 0 ? 'Det är julafton!' : `${24 - day} dagar kvar till julafton`}` : ''}`));
+  const buttons = el('div', 'buttons');
+  buttons.append(worldButton(game.acct.adventAvailable ? '🎄 Hämta dagens julklapp' : '✓ Dagens julklapp hämtad', async () => {
+    try { const r = await net.claimAdvent(); applyAcct(r.acct); } catch (e) { showXmas(e.message); return; }
+    showXmas('Du fick dagens julklapp! Öppna den!');
+  }, { disabled: !game.acct.adventAvailable }));
+  buttons.append(worldButton(`🎁 Öppna julklapp (${game.acct.gifts})`, openGift, { disabled: !game.acct.gifts }));
+  box.append(buttons);
+  const prize = el('div', 'xmas-prize');
+  prize.id = 'xmas-prize';
+  box.append(prize);
+  box.append(el('p', 'quests-title', '🎅 Robottomten'));
+  box.append(el('p', 'hint', `Slåss mot Robottomten i Julbyn! Varje vinst ger en julklapp och ${Shared.XMAS_COINS} mynt — och ibland följer Robottomten med dig hem.`));
+  box.append(worldButton('⚔ Slåss mot Robottomten', () => startMatch('xmas')));
+  box.append(el('p', 'quests-title', '✨ Julrobotar i julklapparna'));
+  const row = el('div', 'xmas-robots');
+  for (const def of ROBOTS.filter((r) => r.xmas)) {
+    const owned = invCount(def.id) > 0;
+    row.append(createCard(myDef(def), { locked: !owned, compact: true, n: owned ? invCount(def.id) : null }));
+  }
+  box.append(row, el('p', 'hint', 'Julrobotarna finns bara i julklappar — aldrig i vanliga lådor. Snöängeln är gudomlig!'));
+}
+
+async function openGift() {
+  let r;
+  try { r = await net.openGift(); applyAcct(r.acct); } catch (e) { showXmas(e.message); return; }
+  const g = r.gift;
+  showXmas(g.robot ? `Julklappen innehöll ${robotById[g.robot].name}!` : `Julklappen innehöll ${g.coins} mynt!`);
+  const box = byId('xmas-prize');
+  if (g.robot) box.append(createCard(myDef(robotById[g.robot]), { isNew: g.n === 1, reveal: true, n: g.n }));
+  else box.append(el('p', 'xmas-coins', `🪙 +${g.coins} mynt`));
+}
+
+byId('btn-xmas-back').addEventListener('click', showHub);
+
 function showTops() {
   game.phase = 'tops';
   showScreen('tops');
-  renderTops('tops-all', ['season', 'wins', 'trophies', 'tower', 'weekly']);
+  let lgBox = byId('tops-league');
+  if (!lgBox) { lgBox = el('div', 'clan-body'); lgBox.id = 'tops-league'; byId('tops-all').before(lgBox); }
+  renderLeagueCard(lgBox);
+  renderTops('tops-all', ['league', 'season', 'wins', 'trophies', 'tower', 'weekly']);
 }
 
 // Vilka topplistor som finns (se api/world tops): titel och vad siffran betyder.
@@ -5089,6 +5183,7 @@ const TOP_BOARDS = {
   trophies: (r) => ['🏆 Flest turneringsvinster', r.trophies, 'Pokaler'],
   wins: (r) => [`⚔ Flest vinster den här veckan (${r.week})`, r.wins, 'Vinster'],
   season: (r) => [`🌟 Högst säsongsnivå (${r.seasonName})`, r.season, 'Nivå'],
+  league: (r) => ['🎖 Högst i ligan', r.league, 'Poäng'],
 };
 
 // boxId: var listorna ritas; boards: vilka av TOP_BOARDS (tornskärmen visar bara tornens).
@@ -5294,6 +5389,8 @@ const STATIONS = [
 
   { id: 'shop', name: 'Butiken', emoji: '🛒', color: '#9be15d', x: 1400, z: -120 },
   { id: 'trade', name: 'Handlaren', emoji: '🔁', color: '#ff9a2a', x: 1400, z: 120 },
+  // Julgranen finns bara i december (se hubStations).
+  { id: 'xmas', name: 'Julgranen', emoji: '🎄', color: '#3ddc84', x: 1510, z: 0, xmas: true },
   { id: 'clan', name: 'Klanhuset', emoji: '🛡', color: '#a07bff', x: 1620, z: -120 },
   { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 1620, z: 120 },
   { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1810, z: 120 },
@@ -5308,7 +5405,9 @@ const STATIONS = [
   { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2220, z: -120 },
   { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2220, z: 120 },
 ];
+const hubStations = () => STATIONS.filter((st) => !st.xmas || xmasNow());
 const STATION_HINT = {
+  xmas: 'julklappar och Robottomten',
   arena: 'vanlig match, insatsmatch, lagstrid eller träning',
   garage: 'välj vilken robot du spelar med',
   boxes: 'öppna lådor och hämta den dagliga',
@@ -5452,7 +5551,7 @@ function updateHub(dt) {
   // Det närmaste av en portal och en vandrande robot.
   let near = null;
   let best = HUB_RANGE;
-  for (const st of STATIONS) {
+  for (const st of hubStations()) {
     const d = Math.hypot(st.x - p.x, st.z - p.z);
     if (d < best) { best = d; near = st; }
   }
@@ -5530,6 +5629,7 @@ function enterStation(id) {
       else showBox();
       break;
     case 'quests': showQuestBoard(); break;
+    case 'xmas': showXmas(); break;
     case 'royals': showRoyals(); break;
     case 'equipment':
       byId('explore-bar').hidden = false;
@@ -5554,7 +5654,7 @@ function showTravel() {
     const lo = i === 0 ? -Infinity : (DISTRICTS[i - 1].x + d.x) / 2;
     const hi = i === DISTRICTS.length - 1 ? Infinity : (DISTRICTS[i + 1].x + d.x) / 2;
     const buttons = el('div', 'buttons');
-    for (const st of STATIONS.filter((x) => x.x >= lo && x.x < hi)) {
+    for (const st of hubStations().filter((x) => x.x >= lo && x.x < hi)) {
       const b = worldButton(`${st.emoji} ${st.name}`, () => travelTo(st), { secondary: true });
       b.style.borderColor = st.color;
       buttons.append(b);
@@ -5600,12 +5700,12 @@ function showRoyals() {
 function drawHub() {
   const hub = game.hub;
   if (!hub) return;
-  const stations = STATIONS.map((st) => ({ ...st, near: hub.near === st }));
+  const stations = hubStations().map((st) => ({ ...st, near: hub.near === st }));
   if (r3d) {
     const fighters = hub.walkers.map((w) => ({ f: w.f, pose: { ...fighterPose(w.f), ready: w.elite } }));
     if (hub.giant) fighters.push({ f: hub.giant.f, pose: { ...fighterPose(hub.giant.f, hub.player), ready: true } });
     fighters.push({ f: hub.player, pose: walkerPose(hub.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, lookAt: following() ? headingTarget(hub.player) : null });
+    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, snow: xmasNow(), lookAt: following() ? headingTarget(hub.player) : null });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     // Kvarterens namn högt upp, och bara namnen på portalerna som är nära.
@@ -5793,7 +5893,7 @@ function drawExplore() {
   if (r3d) {
     const fighters = ex.monsters.map((m) => ({ f: m, pose: fighterPose(m) }));
     fighters.push({ f: ex.player, pose: walkerPose(ex.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, lookAt: following() ? headingTarget(ex.player) : ex.near });
+    r3d.render({ arena: game.arena, shake: 0, fighters, snow: xmasNow(), lookAt: following() ? headingTarget(ex.player) : ex.near });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     for (const m of ex.monsters) {
@@ -6063,6 +6163,17 @@ function showResult() {
     text = r.won ? `Du besegrade ${r.oppName}!` : `${r.oppName} vann den här gången.`;
   } else if (r.error) {
     text = `Kunde inte spara resultatet: ${r.error}`;
+  } else if (game.xmas) {
+    if (r.won) {
+      byId('result-title').textContent = 'GOD JUL!';
+      text = 'Du besegrade Robottomten och fick en julklapp! Öppna den vid Julgranen.';
+      if (r.bossWon) {
+        text += ' Och Robottomten följer med dig hem!';
+        rewardItem('ROBOTTOMTEN ÄR DIN!', robotById[r.bossWon], { isNew: true, n: invCount(r.bossWon) });
+      }
+    } else {
+      text = 'Robottomten var för stark. Ho ho ho! Försök igen.';
+    }
   } else if (game.boss) {
     if (r.bossWon) {
       byId('result-title').textContent = 'BOSSEN BESEGRAD!';
@@ -6203,6 +6314,8 @@ function showResult() {
       : 'Vinn en match för att få en låda.';
   }
   if (r.coins) text += ` +${r.coins} 🪙 mynt.`;
+  if (r.lp) text += ` ${r.lp > 0 ? '+' : ''}${r.lp} 🎖 (${leagueText(game.acct.league)}).`;
+  if (r.leagueUp) text += ` 🎉 NY LIGA: ${r.leagueUp.emoji} ${r.leagueUp.name}! Du fick ${r.leagueUp.boxes} lådor och ${r.leagueUp.coins} mynt!`;
   if (r.hero) text += ' ⭐ Dagens hjälte: dubbel XP!';
   if (r.xp) text += ` +${r.xp} XP (nivå ${game.acct.level}: ${game.acct.xp}/${game.acct.xpNeeded} XP).`;
   for (const up of r.levelUps || []) celebrate(`⬆️ NIVÅ ${up.level}!`, `Du fick ${robotById[up.prize].name} som pris!`, up.level % 5 === 0);
@@ -6393,7 +6506,7 @@ byId('btn-rename-wildcard').addEventListener('click', () => openWildcardPrompt(t
 // valideras/begränsas innan det någonsin kan påverka striden.
 let wildcardAttackBusy = false;
 
-const HEAD_LABELS = { box: 'Fyrkantigt', round: 'Runt', dome: 'Kupol', cyclops: 'Cyklop', hood: 'Huva', horn: 'Horn', crown: 'Krona' };
+const HEAD_LABELS = { box: 'Fyrkantigt', round: 'Runt', dome: 'Kupol', cyclops: 'Cyklop', hood: 'Huva', horn: 'Horn', crown: 'Krona', santa: 'Tomteluva' };
 const EXTRA_LABELS = {
   none: 'Inget', antenna: 'Antenn', shoulders: 'Axelskydd', fins: 'Fenor', cannon: 'Kanon',
   shield: 'Sköld', jet: 'Jetpack', cape: 'Cape', spikes: 'Taggar', question: 'Frågetecken (originalet)',
@@ -6776,7 +6889,6 @@ function normalizeFriendInput(data) {
     super: !!data.super,
     block: !!data.block,
     dash: !!data.dash,
-    kick: !!data.kick,
     shoot: !!data.shoot,
     ult: !!data.ult,
   };
@@ -7541,7 +7653,7 @@ byId('mode-normal').addEventListener('click', () => { game.mode = 'normal'; show
 byId('mode-stake').addEventListener('click', () => { game.mode = 'stake'; showTeleport(); });
 
 // ---------- Uppdatering ----------
-const IDLE = { dir: 0, depth: 0, jump: false, attack: false, special: false, super: false, block: false, dash: false, kick: false, shoot: false, ult: false };
+const IDLE = { dir: 0, depth: 0, jump: false, attack: false, special: false, super: false, block: false, dash: false, shoot: false, ult: false };
 
 function update(dt) {
   game.shake = Math.max(0, game.shake - dt);
@@ -7562,7 +7674,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -8211,6 +8323,7 @@ function draw() {
     r3d.render({
       arena: game.arena, shake: game.shake, fighters, lookAt: fighting ? player.target || ai : null, eyes: !game.online && !dancing, trapTime: game.trapT,
       focus: dancing ? [{ f: player }] : undefined, powerups: fighting ? game.powerups || none : none,
+      snow: xmasNow() || game.weather === 'snow',
       flags: fighting && game.flags ? game.flags : none,
       megabeams: fighting ? game.megabeams : none, bolts: fighting ? game.bolts : none,
       projectiles: fighting ? game.projectiles : none, beams: fighting ? game.beams : none,
@@ -8297,7 +8410,7 @@ function draw() {
     const cdText = (icon, t) => (t > 0 ? `${icon} ${Math.ceil(t)} s` : `${icon} klar`);
     const mcd = player.moveCd || {};
     const ultText = player.ultUsed ? '🌟 använd' : player.ult >= 100 ? '🌟 ULTIMAT KLAR (X)!' : `🌟 ${Math.floor(player.ult || 0)}%`;
-    const moveText = [ultText, player.chargeT > 0 ? `🔫 ${'▮'.repeat(Math.ceil(player.chargeT / CHARGE_MAX * 5))}${'▯'.repeat(5 - Math.ceil(player.chargeT / CHARGE_MAX * 5))}` : cdText('🔫', player.shootCd || 0), cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0), cdText('💥', mcd.stomp || 0)].join(' ');
+    const moveText = [ultText, player.chargeT > 0 ? `🔫 ${'▮'.repeat(Math.ceil(player.chargeT / CHARGE_MAX * 5))}${'▯'.repeat(5 - Math.ceil(player.chargeT / CHARGE_MAX * 5))}` : cdText('🔫', player.shootCd || 0), cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0)].join(' ');
     hud.superPlayer.textContent = [moveText, pasText, supText].filter(Boolean).join(' · ');
     hud.superPlayer.classList.toggle('used', !!sp && !player.superReady);
     hud.enAi.classList.toggle('ready', ai.energy >= specialCost(ai));
