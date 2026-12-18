@@ -211,7 +211,7 @@
     }
 
     async openGift() {
-      const gift = S.openGift(this.acct, Math.random);
+      const gift = S.openGift(this.acct, Math.random, todayKey());
       if (gift.error) throw new Error(gift.error);
       await this.save();
       return { acct: this.view(), gift };
@@ -561,7 +561,7 @@
     }
 
     async openGift() {
-      const gift = S.openGift(this.acct, Math.random);
+      const gift = S.openGift(this.acct, Math.random, todayKey());
       if (gift.error) throw new Error(gift.error);
       await this.save();
       return { acct: this.view(), gift };

@@ -2641,20 +2641,20 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.stake = started.match.stake;
   game.boss = !!started.match.boss;
   game.monster = !!started.match.monster;
-  game.xmas = !!started.match.xmas;
+  game.holiday = started.match.holiday ? Shared.holidayById[started.match.holiday] : null;
   game.bossTime = 0;
   game.mode = game.stake ? 'stake' : 'normal';
   // Banan slumpas lokalt för matcher mot AI — den påverkar inte ekonomin eller vem som vinner,
   // bara känslan i just den matchen, så den behöver inte vara server-synkad som i vänmatcher.
   // Monstervärlden har sin egen, fasta bana i stället för en slumpad — "en annan värld".
-  game.arena = game.monster ? arenaById.direworld : game.xmas ? arenaById.xmas : Shared.pickArena(Math.random);
+  game.arena = game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : Shared.pickArena(Math.random);
   if (game.nextArena) { game.arena = game.nextArena; game.nextArena = null; }
   game.mini = started.match.mini || null;
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
   if (game.mini === 'soccer') game.arena = SOCCER_ARENA;
   if (game.mini === 'flag') game.arena = FLAG_ARENA;
   game.flags = null;
-  game.weather = game.mini ? null : game.xmas ? 'snow' : pickWeather();
+  game.weather = game.mini ? null : game.holiday ? game.holiday.weather || null : pickWeather();
   if (game.weather === 'snow') game.arena = { ...game.arena, speedMul: game.arena.speedMul * 1.2 };
   game.lightning = [];
   game.thunderT = 3;
@@ -2679,12 +2679,12 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.xmas ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen är jättestor
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = !!game.master || game.boss || game.xmas || game.event || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2716,7 +2716,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
     : game.team ? `👥 LAGSTRID ${game.team} MOT ${game.team} · ${aDef.name} leder`
     : game.weekly ? `📅 VECKANS TORN ${game.weekly}/${Shared.WEEKLY_TOP} · ${aDef.name}`
     : game.tower ? `🗼 VÅNING ${game.tower}/${Shared.TOWER_TOP} · ${aDef.name}`
-    : game.xmas ? `🎅 JULBOSS · ${aDef.name}`
+    : game.holiday ? `${game.holiday.bossTitle} · ${aDef.name}`
     : game.boss ? '??? · MYSTISK ROBOT' : game.champion ? `👑 ${aDef.name} · STADENS MÄSTARE`
     : `${game.elite ? '⭐ ' : ''}${aDef.name} · ${game.monster ? 'MONSTER' : game.elite ? 'ELIT' : 'AI'}`;
   setHudType(hud.typePlayer, game.player.def); // Mimik kan ha bytt typ (mimicSpecials)
@@ -3863,8 +3863,8 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.xmas) {
-    startMatch('xmas');
+  if (game.holiday) {
+    startMatch('holiday');
   } else if (game.bossrush) {
     startMatch('bossrush');
   } else if (game.survival) {
@@ -3916,8 +3916,10 @@ function onEnter() {
 
 // ---------- Skärmar ----------
 const byId = (id) => document.getElementById(id);
-// Julevent: hela december (kontot vet vilken dag det är, se view() i shared.js).
-const xmasNow = () => !!(game.acct && game.acct.xmas);
+// Eventet som pågår just nu, eller null (kontot vet vilken dag det är, se view() i shared.js).
+const holidayNow = () => (game.acct && game.acct.holiday) || null;
+// Vad som faller från himlen (snö, blomblad, löv...) under eventet, eller i en snöstorm.
+const fallNow = () => (game.weather === 'snow' ? { color: '#ffffff', size: 6, speed: 50 } : (holidayNow() && holidayNow().fall) || null);
 
 // Jokerroboten heter "???" tills man döper den själv — och då bara för EN:s egen samling, inte
 // för en motståndares likadana robot (vars namn man inte känner till).
@@ -5120,46 +5122,69 @@ function renderLeagueCard(box) {
   box.append(card);
 }
 
-// ---------- Julgranen (julevent i december) ----------
-// En julklapp om dagen, Robottomten att slåss mot (varje vinst = en julklapp) och julklappar
-// med julrobotar som bara finns nu. Se GIFTS, claimAdvent och openGift i shared.js.
-function showXmas(message) {
+// ---------- Eventen: olika saker olika tider på året ----------
+// Drakfest, påsk, midsommar, sommarlov, halloween och jul (se HOLIDAYS i shared.js). Varje
+// event har en egen plats i staden: en gåva om dagen, eventets boss att slåss mot (varje vinst =
+// en gåva) och robotar som bara finns i eventets gåvor.
+const plural = (n, h) => (n === 1 ? h.gift : h.gifts);
+function showHoliday(message) {
   if (!game.acct) return;
   game.phase = 'xmas';
   showScreen('xmas');
+  const h = holidayNow();
   byId('xmas-status').textContent = message || '';
   const box = byId('xmas-body');
   box.replaceChildren();
-  if (!game.acct.xmas) { box.append(el('p', 'hint', 'Julen är inte här än — kom tillbaka i december!')); return; }
-  const day = Number(new Date().getDate());
-  box.append(el('p', 'xmas-count', `🎁 Du har ${game.acct.gifts} ${game.acct.gifts === 1 ? 'julklapp' : 'julklappar'}${day <= 24 ? ` · ${24 - day === 0 ? 'Det är julafton!' : `${24 - day} dagar kvar till julafton`}` : ''}`));
+  if (!h) { byId('xmas-title').textContent = '🎉 Event'; byId('xmas-intro').textContent = ''; box.append(el('p', 'hint', 'Inget event just nu.')); return; }
+  byId('xmas-title').textContent = `${h.emoji} ${h.place}`;
+  byId('xmas-intro').textContent = h.intro;
+  const boss = robotById[h.boss];
+  let countdown = '';
+  if (h.id === 'jul') { const day = new Date().getDate(); if (day <= 24) countdown = day === 24 ? ' · Det är julafton!' : ` · ${24 - day} dagar kvar till julafton`; }
+  box.append(el('p', 'xmas-count', `${h.giftEmoji} Du har ${h.giftsHave} ${plural(h.giftsHave, h)}${countdown}`));
   const buttons = el('div', 'buttons');
-  buttons.append(worldButton(game.acct.adventAvailable ? '🎄 Hämta dagens julklapp' : '✓ Dagens julklapp hämtad', async () => {
-    try { const r = await net.claimAdvent(); applyAcct(r.acct); } catch (e) { showXmas(e.message); return; }
-    showXmas('Du fick dagens julklapp! Öppna den!');
-  }, { disabled: !game.acct.adventAvailable }));
-  buttons.append(worldButton(`🎁 Öppna julklapp (${game.acct.gifts})`, openGift, { disabled: !game.acct.gifts }));
+  buttons.append(worldButton(h.dailyAvailable ? `${h.emoji} Hämta dagens ${h.gift}` : `✓ Dagens ${h.gift} hämtad`, async () => {
+    try { const r = await net.claimAdvent(); applyAcct(r.acct); } catch (e) { showHoliday(e.message); return; }
+    showHoliday(`Du fick dagens ${h.gift}! Öppna ${h.art === 'ett' ? 'det' : 'den'}!`);
+  }, { disabled: !h.dailyAvailable }));
+  buttons.append(worldButton(`${h.giftEmoji} Öppna ${h.gift} (${h.giftsHave})`, openGift, { disabled: !h.giftsHave }));
   box.append(buttons);
   const prize = el('div', 'xmas-prize');
   prize.id = 'xmas-prize';
   box.append(prize);
-  box.append(el('p', 'quests-title', '🎅 Robottomten'));
-  box.append(el('p', 'hint', `Slåss mot Robottomten i Julbyn! Varje vinst ger en julklapp och ${Shared.XMAS_COINS} mynt — och ibland följer Robottomten med dig hem.`));
-  box.append(worldButton('⚔ Slåss mot Robottomten', () => startMatch('xmas')));
-  box.append(el('p', 'quests-title', '✨ Julrobotar i julklapparna'));
+  box.append(el('p', 'quests-title', `${h.bossTitle.split(' ')[0]} ${boss.name}`));
+  box.append(el('p', 'hint', `Varje vinst mot ${boss.name} ger ${h.art} ${h.gift} och ${h.coins} mynt — och ibland följer ${boss.name} med dig hem.`));
+  box.append(worldButton(`⚔ Slåss mot ${boss.name}`, () => startMatch('holiday')));
+  box.append(el('p', 'quests-title', `✨ ${h.name}-robotar`));
   const row = el('div', 'xmas-robots');
-  for (const def of ROBOTS.filter((r) => r.xmas)) {
+  for (const r of [...h.robots, { id: h.boss }]) {
+    const def = robotById[r.id];
     const owned = invCount(def.id) > 0;
-    row.append(createCard(myDef(def), { locked: !owned, compact: true, n: owned ? invCount(def.id) : null }));
+    const wrap = el('div', 'holiday-robot');
+    wrap.append(createCard(myDef(def), { locked: !owned, compact: true, n: owned ? invCount(def.id) : null }),
+      el('span', 'hint', r.chance ? `${r.chance} %` : 'vinn mot bossen'));
+    row.append(wrap);
   }
-  box.append(row, el('p', 'hint', 'Julrobotarna finns bara i julklappar — aldrig i vanliga lådor. Snöängeln är gudomlig — 15 % chans i varje julklapp!'));
+  const divine = h.robots.find((r) => robotById[r.id].rarity === 'divine');
+  box.append(row, el('p', 'hint', `Robotarna finns bara under ${h.name} — aldrig i vanliga lådor.${divine ? ` ${robotById[divine.id].name} är gudomlig!` : ''}`));
+  box.append(el('p', 'quests-title', '📅 Eventen under året'));
+  const cal = el('div', 'league-ladder');
+  const MON = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  for (const e of Shared.HOLIDAYS) {
+    const step = el('span', `league-step${e.id === h.id ? ' here' : ''}`, `${e.emoji} ${e.name} · ${MON[e.months[0] - 1]}${e.months.length > 1 ? `–${MON[e.months[e.months.length - 1] - 1]}` : ''}`);
+    step.style.borderColor = e.color;
+    cal.append(step);
+  }
+  box.append(cal);
 }
 
 async function openGift() {
+  const h = holidayNow();
   let r;
-  try { r = await net.openGift(); applyAcct(r.acct); } catch (e) { showXmas(e.message); return; }
+  try { r = await net.openGift(); applyAcct(r.acct); } catch (e) { showHoliday(e.message); return; }
   const g = r.gift;
-  showXmas(g.robot ? `Julklappen innehöll ${robotById[g.robot].name}!` : `Julklappen innehöll ${g.coins} mynt!`);
+  const what = h ? h.gift[0].toUpperCase() + h.gift.slice(1) : 'Gåvan';
+  showHoliday(g.robot ? `${what} innehöll ${robotById[g.robot].name}!` : `${what} innehöll ${g.coins} mynt!`);
   const box = byId('xmas-prize');
   if (g.robot) box.append(createCard(myDef(robotById[g.robot]), { isNew: g.n === 1, reveal: true, n: g.n }));
   else box.append(el('p', 'xmas-coins', `🪙 +${g.coins} mynt`));
@@ -5389,8 +5414,8 @@ const STATIONS = [
 
   { id: 'shop', name: 'Butiken', emoji: '🛒', color: '#9be15d', x: 1400, z: -120 },
   { id: 'trade', name: 'Handlaren', emoji: '🔁', color: '#ff9a2a', x: 1400, z: 120 },
-  // Julgranen finns bara i december (se hubStations).
-  { id: 'xmas', name: 'Julgranen', emoji: '🎄', color: '#3ddc84', x: 1510, z: 0, xmas: true },
+  // Eventets plats (Julgranen, Spökhuset...) finns bara när ett event pågår (se hubStations).
+  { id: 'holiday', name: 'Event', emoji: '🎉', color: '#3ddc84', x: 1510, z: 0, holiday: true },
   { id: 'clan', name: 'Klanhuset', emoji: '🛡', color: '#a07bff', x: 1620, z: -120 },
   { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 1620, z: 120 },
   { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1810, z: 120 },
@@ -5405,9 +5430,16 @@ const STATIONS = [
   { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2220, z: -120 },
   { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2220, z: 120 },
 ];
-const hubStations = () => STATIONS.filter((st) => !st.xmas || xmasNow());
+function hubStations() {
+  const h = holidayNow();
+  const st = STATIONS.find((x) => x.holiday);
+  if (h) {
+    Object.assign(st, { name: h.place, emoji: h.emoji, color: h.color });
+    STATION_HINT.holiday = `${h.gifts} och ${robotById[h.boss].name}`;
+  }
+  return STATIONS.filter((x) => !x.holiday || h);
+}
 const STATION_HINT = {
-  xmas: 'julklappar och Robottomten',
   arena: 'vanlig match, insatsmatch, lagstrid eller träning',
   garage: 'välj vilken robot du spelar med',
   boxes: 'öppna lådor och hämta den dagliga',
@@ -5629,7 +5661,7 @@ function enterStation(id) {
       else showBox();
       break;
     case 'quests': showQuestBoard(); break;
-    case 'xmas': showXmas(); break;
+    case 'holiday': showHoliday(); break;
     case 'royals': showRoyals(); break;
     case 'equipment':
       byId('explore-bar').hidden = false;
@@ -5705,7 +5737,7 @@ function drawHub() {
     const fighters = hub.walkers.map((w) => ({ f: w.f, pose: { ...fighterPose(w.f), ready: w.elite } }));
     if (hub.giant) fighters.push({ f: hub.giant.f, pose: { ...fighterPose(hub.giant.f, hub.player), ready: true } });
     fighters.push({ f: hub.player, pose: walkerPose(hub.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, snow: xmasNow(), lookAt: following() ? headingTarget(hub.player) : null });
+    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, fall: holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(hub.player) : null });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     // Kvarterens namn högt upp, och bara namnen på portalerna som är nära.
@@ -5893,7 +5925,7 @@ function drawExplore() {
   if (r3d) {
     const fighters = ex.monsters.map((m) => ({ f: m, pose: fighterPose(m) }));
     fighters.push({ f: ex.player, pose: walkerPose(ex.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, snow: xmasNow(), lookAt: following() ? headingTarget(ex.player) : ex.near });
+    r3d.render({ arena: game.arena, shake: 0, fighters, fall: holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(ex.player) : ex.near });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     for (const m of ex.monsters) {
@@ -6163,16 +6195,18 @@ function showResult() {
     text = r.won ? `Du besegrade ${r.oppName}!` : `${r.oppName} vann den här gången.`;
   } else if (r.error) {
     text = `Kunde inte spara resultatet: ${r.error}`;
-  } else if (game.xmas) {
+  } else if (game.holiday) {
+    const h = game.holiday;
+    const boss = robotById[h.boss];
     if (r.won) {
-      byId('result-title').textContent = 'GOD JUL!';
-      text = 'Du besegrade Robottomten och fick en julklapp! Öppna den vid Julgranen.';
+      byId('result-title').textContent = h.win;
+      text = `Du besegrade ${boss.name} och fick ${h.art} ${h.gift}! Öppna ${h.art === 'ett' ? 'det' : 'den'} vid ${h.place}.`;
       if (r.bossWon) {
-        text += ' Och Robottomten följer med dig hem!';
-        rewardItem('ROBOTTOMTEN ÄR DIN!', robotById[r.bossWon], { isNew: true, n: invCount(r.bossWon) });
+        text += ` Och ${boss.name} följer med dig hem!`;
+        rewardItem(`${boss.name.toUpperCase()} ÄR DIN!`, robotById[r.bossWon], { isNew: true, n: invCount(r.bossWon) });
       }
     } else {
-      text = 'Robottomten var för stark. Ho ho ho! Försök igen.';
+      text = `${boss.name} var för stark. Försök igen!`;
     }
   } else if (game.boss) {
     if (r.bossWon) {
@@ -6506,7 +6540,7 @@ byId('btn-rename-wildcard').addEventListener('click', () => openWildcardPrompt(t
 // valideras/begränsas innan det någonsin kan påverka striden.
 let wildcardAttackBusy = false;
 
-const HEAD_LABELS = { box: 'Fyrkantigt', round: 'Runt', dome: 'Kupol', cyclops: 'Cyklop', hood: 'Huva', horn: 'Horn', crown: 'Krona', santa: 'Tomteluva' };
+const HEAD_LABELS = { box: 'Fyrkantigt', round: 'Runt', dome: 'Kupol', cyclops: 'Cyklop', hood: 'Huva', horn: 'Horn', crown: 'Krona', santa: 'Tomteluva', bunny: 'Haröron', pumpkin: 'Pumpa' };
 const EXTRA_LABELS = {
   none: 'Inget', antenna: 'Antenn', shoulders: 'Axelskydd', fins: 'Fenor', cannon: 'Kanon',
   shield: 'Sköld', jet: 'Jetpack', cape: 'Cape', spikes: 'Taggar', question: 'Frågetecken (originalet)',
@@ -8323,7 +8357,7 @@ function draw() {
     r3d.render({
       arena: game.arena, shake: game.shake, fighters, lookAt: fighting ? player.target || ai : null, eyes: !game.online && !dancing, trapTime: game.trapT,
       focus: dancing ? [{ f: player }] : undefined, powerups: fighting ? game.powerups || none : none,
-      snow: xmasNow() || game.weather === 'snow',
+      fall: fallNow(),
       flags: fighting && game.flags ? game.flags : none,
       megabeams: fighting ? game.megabeams : none, bolts: fighting ? game.bolts : none,
       projectiles: fighting ? game.projectiles : none, beams: fighting ? game.beams : none,

@@ -697,36 +697,198 @@
       scale: 1.05, hp: 115, speed: 210, punch: 10,
       special: { type: 'meteorslam', name: 'Taggregn', dmg: 24, desc: 'Slår ner en jättesmäll där motståndaren står.' },
     },
-    // ---- Julrobotarna ----
-    // xmas: true → finns aldrig i vanliga lådor, hos Handlaren eller som slumpad motståndare.
-    // De går bara att få ur julklappar (se openGift) — och Robottomten genom att besegra honom.
+    // ---- Eventrobotarna ----
+    // holiday: '<event>' → finns aldrig i vanliga lådor, hos Handlaren eller som slumpad
+    // motståndare. De går bara att få ur eventets gåvor (se HOLIDAYS och openGift) — och
+    // eventets boss (holidayBoss) genom att besegra den.
+    // -- Drakfesten (januari–februari) --
     {
-      id: 'snogubbe', name: 'Snögubbot', rarity: 'rare', xmas: true, types: ['is'],
+      id: 'lyktbot', name: 'Lyktbot', rarity: 'rare', holiday: 'drake', types: ['eld'],
+      color: '#e0262e', accent: '#ffd93d', eye: '#ffe066', head: 'round', extra: 'antenna',
+      scale: 1, hp: 110, speed: 225, punch: 8,
+      special: { type: 'projectile', name: 'Lykteld', dmg: 19, desc: 'En brinnande pappersklykta flyger rakt fram.' },
+    },
+    {
+      id: 'smallbot', name: 'Smällbot', rarity: 'epic', holiday: 'drake', types: ['eld', 'elektrisk'],
+      color: '#ff4d4d', accent: '#ffd93d', eye: '#ffffff', head: 'box', extra: 'cannon',
+      scale: 1, hp: 112, speed: 235, punch: 9,
+      special: { type: 'burst', name: 'Smällare', dmg: 8, desc: 'Tre smällare i rad som spricker i gnistor.' },
+    },
+    {
+      id: 'pappersdrake', name: 'Pappersdrake', rarity: 'legendary', holiday: 'drake', types: ['drake', 'flygande'],
+      color: '#ff3b3b', accent: '#ffd93d', eye: '#3ee8ff', head: 'horn', extra: 'jet',
+      scale: 1.1, hp: 124, speed: 268, punch: 10,
+      special: { type: 'dash', name: 'Drakdyk', dmg: 28, desc: 'Dyker fram som en drake i vinden och slår till.' },
+    },
+    {
+      id: 'guldraken', name: 'Guldraken', rarity: 'divine', holiday: 'drake', types: ['drake', 'eld'],
+      color: '#ffcf3a', accent: '#e0262e', eye: '#ffffff', head: 'crown', extra: 'spikes',
+      scale: 1.2, hp: 138, speed: 250, punch: 11,
+      passive: { type: 'dragonscale', name: 'Guldfjäll', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' },
+      special: { type: 'meteor', name: 'Lyckoregn', dmg: 9, desc: 'Sju gyllene eldklot faller där motståndaren står. En röd ring visar var — fortsätt röra på dig!' },
+    },
+    {
+      id: 'drakdansaren', name: 'Drakdansaren', rarity: 'legendary', holiday: 'drake', holidayBoss: true, difficulty: 'medium', types: ['drake', 'strid'],
+      color: '#e0262e', accent: '#ffd93d', eye: '#ffffff', head: 'horn', extra: 'cape',
+      scale: 1.3, hp: 170, speed: 240, punch: 12,
+      special: { type: 'firebreath', name: 'Drakeld', dmg: 7, desc: 'Sprutar eld framåt en lång stund. Kliv åt sidan!' },
+    },
+    // -- Påsk (mars–april) --
+    {
+      id: 'kycklingbot', name: 'Kycklingbot', rarity: 'rare', holiday: 'pask', types: ['flygande', 'normal'],
+      color: '#ffe066', accent: '#ff9a2a', eye: '#1a1a2e', head: 'round', extra: 'none',
+      scale: 0.9, hp: 100, speed: 255, punch: 8,
+      special: { type: 'spread', name: 'Fjäderregn', dmg: 8, desc: 'Tre fjädrar i solfjäder.' },
+    },
+    {
+      id: 'aggbot', name: 'Äggbot', rarity: 'epic', holiday: 'pask', types: ['normal', 'fe'],
+      color: '#bfe8ff', accent: '#ff8ac0', eye: '#7a3aff', head: 'dome', extra: 'none',
+      scale: 1, hp: 118, speed: 220, punch: 9,
+      special: { type: 'lob', name: 'Äggbomb', dmg: 27, desc: 'Kastar ett målat ägg i en båge som exploderar.' },
+    },
+    {
+      id: 'paskkarring', name: 'Påskkärring', rarity: 'legendary', holiday: 'pask', types: ['psykisk', 'flygande'],
+      color: '#7a3aff', accent: '#ff5fd2', eye: '#ffe066', head: 'hood', extra: 'cape',
+      scale: 1.05, hp: 122, speed: 262, punch: 10,
+      special: { type: 'orbital', name: 'Kvastnedslag', dmg: 25, desc: 'Tre kvastar slår ner från himlen. Flytta dig i tid!' },
+    },
+    {
+      id: 'guldhonan', name: 'Guldhönan', rarity: 'divine', holiday: 'pask', types: ['fe', 'flygande'],
+      color: '#ffd93d', accent: '#ffffff', eye: '#ff5fd2', head: 'crown', extra: 'jet',
+      scale: 1.15, hp: 132, speed: 262, punch: 10,
+      passive: { type: 'doublejump', name: 'Gyllene vingar', desc: 'Kan hoppa en gång till mitt i luften.' },
+      special: { type: 'rockets', name: 'Guldäggsregn', dmg: 9, desc: 'Fem guldägg flyger i bågar och slår ner runt motståndaren.' },
+    },
+    {
+      id: 'paskharen', name: 'Påskharen', rarity: 'legendary', holiday: 'pask', holidayBoss: true, difficulty: 'medium', types: ['normal', 'fe'],
+      color: '#f4f0ff', accent: '#ff8ac0', eye: '#ff3b6b', head: 'bunny', extra: 'none',
+      scale: 1.3, hp: 165, speed: 270, punch: 11,
+      special: { type: 'burst', name: 'Morotskulor', dmg: 9, desc: 'Tre morötter skjuts i rad.' },
+    },
+    // -- Midsommar (maj–juni) --
+    {
+      id: 'jordgubbsbot', name: 'Jordgubbsbot', rarity: 'rare', holiday: 'midsommar', types: ['gräs'],
+      color: '#e8283c', accent: '#3fae4a', eye: '#ffe066', head: 'round', extra: 'none',
+      scale: 0.95, hp: 108, speed: 235, punch: 8,
+      special: { type: 'spread', name: 'Jordgubbsskur', dmg: 8, desc: 'Tre jordgubbar i solfjäder.' },
+    },
+    {
+      id: 'grodbot', name: 'Grodbot', rarity: 'epic', holiday: 'midsommar', types: ['vatten', 'gräs'],
+      color: '#3fae4a', accent: '#1f5a2a', eye: '#ffe066', head: 'dome', extra: 'none',
+      scale: 0.95, hp: 112, speed: 260, punch: 9, jumpMul: 1.25,
+      special: { type: 'dash', name: 'Grodhopp', dmg: 25, desc: 'Hoppar fram som en liten groda och slår till.' },
+    },
+    {
+      id: 'blomsterbot', name: 'Blomsterbot', rarity: 'legendary', holiday: 'midsommar', types: ['gräs', 'fe'],
+      color: '#ffb3d9', accent: '#7fd94a', eye: '#ffffff', head: 'crown', extra: 'cape',
+      scale: 1.05, hp: 126, speed: 240, punch: 10,
+      special: { type: 'poison', name: 'Pollenmoln', dmg: 14, desc: 'Släpper ett moln av pollen som skadar över tid.' },
+    },
+    {
+      id: 'midnattssol', name: 'Midnattssolen', rarity: 'divine', holiday: 'midsommar', types: ['eld', 'fe'],
+      color: '#ffb347', accent: '#ffe066', eye: '#ffffff', head: 'crown', extra: 'jet',
+      scale: 1.15, hp: 134, speed: 255, punch: 10,
+      passive: { type: 'solar', name: 'Sol som aldrig går ner', desc: 'Energin laddas dubbelt så snabbt.' },
+      special: { type: 'beam', name: 'Solstråle', dmg: 26, desc: 'En glödande solstråle långt fram. Hoppa högt!' },
+    },
+    {
+      id: 'majstangen', name: 'Majstångsjätten', rarity: 'legendary', holiday: 'midsommar', holidayBoss: true, difficulty: 'medium', types: ['gräs', 'sten'],
+      color: '#5a8a3a', accent: '#ffffff', eye: '#ffd93d', head: 'crown', extra: 'shoulders',
+      scale: 1.4, hp: 180, speed: 215, punch: 13,
+      special: { type: 'smash', name: 'Stångslag', dmg: 26, desc: 'Ett jättetungt slag med midsommarstången.' },
+    },
+    // -- Sommarlov (juli–augusti) --
+    {
+      id: 'krabbot', name: 'Krabbot', rarity: 'rare', holiday: 'sommar', types: ['vatten', 'sten'],
+      color: '#ff5a3a', accent: '#8a2a1a', eye: '#ffffff', head: 'box', extra: 'spikes',
+      scale: 0.95, hp: 118, speed: 210, punch: 9,
+      special: { type: 'grapple', name: 'Klonyp', dmg: 17, desc: 'En klo som drar in motståndaren och nyper.' },
+    },
+    {
+      id: 'glassbot', name: 'Glassbot', rarity: 'epic', holiday: 'sommar', types: ['is', 'fe'],
+      color: '#ffb3d9', accent: '#c8915a', eye: '#3ee8ff', head: 'round', extra: 'antenna',
+      scale: 0.95, hp: 110, speed: 245, punch: 9,
+      special: { type: 'freeze', name: 'Glasskall', dmg: 13, desc: 'En kall glasskula som fryser motståndaren.' },
+    },
+    {
+      id: 'surfbot', name: 'Surfbot', rarity: 'legendary', holiday: 'sommar', types: ['vatten', 'flygande'],
+      color: '#35d0ff', accent: '#ffd93d', eye: '#ffffff', head: 'dome', extra: 'fins',
+      scale: 1.05, hp: 122, speed: 275, punch: 10,
+      special: { type: 'dash', name: 'Vågsurf', dmg: 28, desc: 'Surfar fram på en våg och slår till.' },
+    },
+    {
+      id: 'havsgudinnan', name: 'Havsgudinnan', rarity: 'divine', holiday: 'sommar', types: ['vatten', 'psykisk'],
+      color: '#1f6fb2', accent: '#7fd8ff', eye: '#ffffff', head: 'crown', extra: 'cape',
+      scale: 1.15, hp: 136, speed: 252, punch: 10,
+      passive: { type: 'tidal', name: 'Havets kraft', desc: 'Lagar sig själv lite hela tiden.' },
+      special: { type: 'tide', name: 'Jättevåg', dmg: 17, desc: 'Två vattenväggar sköljer över hela banan med bara en lucka var. Gå in i luckan!' },
+    },
+    {
+      id: 'robothajen', name: 'Robothajen', rarity: 'legendary', holiday: 'sommar', holidayBoss: true, difficulty: 'medium', types: ['vatten', 'mörk'],
+      color: '#5a6a80', accent: '#ffffff', eye: '#ff3b3b', head: 'horn', extra: 'fins',
+      scale: 1.35, hp: 170, speed: 250, punch: 13,
+      special: { type: 'annihilate', name: 'Hajbett', dmg: 30, desc: 'Ett förödande bett med enorm knockback.' },
+    },
+    // -- Halloween (september–november) --
+    {
+      id: 'spokbot', name: 'Spökbot', rarity: 'rare', holiday: 'halloween', types: ['spöke'],
+      color: '#f4f8ff', accent: '#9aa7c7', eye: '#1a1a2e', head: 'hood', extra: 'none',
+      scale: 1, hp: 104, speed: 245, punch: 8,
+      special: { type: 'teleport', name: 'BU!', dmg: 28, desc: 'Försvinner och dyker upp bakom motståndaren.' },
+    },
+    {
+      id: 'fladdermusbot', name: 'Fladdermusbot', rarity: 'epic', holiday: 'halloween', types: ['flygande', 'mörk'],
+      color: '#2a1a3a', accent: '#7a3aff', eye: '#ff3b3b', head: 'horn', extra: 'jet',
+      scale: 0.95, hp: 108, speed: 265, punch: 9,
+      special: { type: 'drain', name: 'Vampyrbett', dmg: 15, heal: 11, desc: 'Ett bett som lagar dig med 11 HP.' },
+    },
+    {
+      id: 'haxbot', name: 'Häxbot', rarity: 'legendary', holiday: 'halloween', types: ['psykisk', 'gift'],
+      color: '#5a2a8a', accent: '#3ddc84', eye: '#c8ff6b', head: 'hood', extra: 'cape',
+      scale: 1.05, hp: 124, speed: 245, punch: 10,
+      special: { type: 'poison', name: 'Häxbrygd', dmg: 15, desc: 'Släpper ett grönt giftmoln som skadar över tid.' },
+    },
+    {
+      id: 'manvargen', name: 'Månvargen', rarity: 'divine', holiday: 'halloween', types: ['mörk', 'strid'],
+      color: '#4a4a5a', accent: '#bfe8ff', eye: '#ffe066', head: 'horn', extra: 'spikes',
+      scale: 1.2, hp: 140, speed: 262, punch: 12,
+      passive: { type: 'bloodrage', name: 'Fullmåne', desc: 'Under halva HP springer den fortare och slår 50 % hårdare.' },
+      special: { type: 'phantoms', name: 'Spökflocken', dmg: 16, desc: 'Tre spöken dyker upp runt motståndaren och skjuter från olika håll.' },
+    },
+    {
+      id: 'pumpakungen', name: 'Pumpakungen', rarity: 'legendary', holiday: 'halloween', holidayBoss: true, difficulty: 'medium', types: ['eld', 'spöke'],
+      color: '#ff7a1a', accent: '#2a1a3a', eye: '#ffe066', head: 'pumpkin', extra: 'cape',
+      scale: 1.35, hp: 175, speed: 235, punch: 12,
+      special: { type: 'lob', name: 'Pumpabomb', dmg: 30, desc: 'Kastar en lysande pumpa i en båge som exploderar.' },
+    },
+    // -- Jul (december) --
+    {
+      id: 'snogubbe', name: 'Snögubbot', rarity: 'rare', holiday: 'jul', types: ['is'],
       color: '#f4f8ff', accent: '#2a3a5a', eye: '#ff7a1a', head: 'round', extra: 'none',
       scale: 1.05, hp: 115, speed: 200, punch: 8,
       special: { type: 'freeze', name: 'Snöboll', dmg: 12, desc: 'En snöboll som fryser motståndaren i 1,1 sekunder.' },
     },
     {
-      id: 'pepparkaka', name: 'Pepparkaksbot', rarity: 'epic', xmas: true, types: ['normal', 'eld'],
+      id: 'pepparkaka', name: 'Pepparkaksbot', rarity: 'epic', holiday: 'jul', types: ['normal', 'eld'],
       color: '#b8692e', accent: '#ffffff', eye: '#ff3b3b', head: 'round', extra: 'none',
       scale: 0.95, hp: 105, speed: 250, punch: 9,
       special: { type: 'burst', name: 'Kryddskott', dmg: 8, desc: 'Tre heta pepparkaksskott i rad.' },
     },
     {
-      id: 'renbot', name: 'Renbot', rarity: 'legendary', xmas: true, types: ['is', 'flygande'],
+      id: 'renbot', name: 'Renbot', rarity: 'legendary', holiday: 'jul', types: ['is', 'flygande'],
       color: '#8a5a32', accent: '#3a2414', eye: '#ff2020', head: 'horn', extra: 'jet',
       scale: 1.1, hp: 125, speed: 270, punch: 10,
       special: { type: 'dash', name: 'Slädrusning', dmg: 28, desc: 'Rusar fram som en släde och slår till.' },
     },
     {
-      id: 'snoangel', name: 'Snöängel', rarity: 'divine', xmas: true, types: ['is', 'fe'],
+      id: 'snoangel', name: 'Snöängel', rarity: 'divine', holiday: 'jul', types: ['is', 'fe'],
       color: '#eaf6ff', accent: '#3ee8ff', eye: '#bfe8ff', head: 'crown', extra: 'jet',
       scale: 1.15, hp: 135, speed: 260, punch: 10,
       passive: { type: 'frostskin', name: 'Frostpansar', desc: 'Den som slår Snöängeln fryser till och blir långsam en kort stund.' },
       special: { type: 'snowballs', name: 'Snöbollskrig', dmg: 9, desc: 'Kastar fem snöbollar i bågar runt motståndaren. Varje träff fryser en kort stund — spring!' },
     },
     {
-      id: 'tomte', name: 'Robottomten', rarity: 'legendary', xmas: true, xmasBoss: true, difficulty: 'medium', types: ['is', 'normal'],
+      id: 'tomte', name: 'Robottomten', rarity: 'legendary', holiday: 'jul', holidayBoss: true, difficulty: 'medium', types: ['is', 'normal'],
       color: '#d4202a', accent: '#ffffff', eye: '#ffd93d', head: 'santa', extra: 'cape',
       scale: 1.3, hp: 170, speed: 235, punch: 12,
       special: { type: 'lob', name: 'Julklappsbomb', dmg: 30, desc: 'Kastar en julklapp i en båge som exploderar.' },
@@ -1255,33 +1417,83 @@
     return out;
   }
 
-  // ---------- Julevent (hela december) ----------
-  // Snö på banorna, Julgranen i Robotstaden med en julklapp om dagen, Robottomten att slåss
-  // mot och julklappar med julrobotar som bara finns nu.
-  const isXmas = (today) => typeof today === 'string' && today.slice(5, 7) === '12';
-  const XMAS_COINS = 40;
-  const TOMTE_ROBOT_CHANCE = 0.15;
-  // Vad som kan ligga i en julklapp. weight: hur ofta.
-  const GIFTS = [
-    { coins: 40, weight: 20 }, { coins: 80, weight: 10 },
-    { robot: 'snogubbe', weight: 25 }, { robot: 'pepparkaka', weight: 18 },
-    { robot: 'renbot', weight: 12 }, { robot: 'snoangel', weight: 15 },
+  // ---------- Event: olika saker händer olika tider på året ----------
+  // Varje event har en egen plats i Robotstaden med en gåva om dagen, en boss att slåss mot
+  // (varje vinst = en gåva, och ibland följer bossen med hem) och egna robotar som bara finns i
+  // eventets gåvor. months: vilka månader (1–12). fall: vad som faller från himlen.
+  const HOLIDAYS = [
+    {
+      id: 'drake', months: [1, 2], name: 'Drakfesten', emoji: '🐉', place: 'Drakporten', color: '#ff3b3b',
+      gift: 'rött kuvert', art: 'ett', gifts: 'röda kuvert', giftEmoji: '🧧', boss: 'drakdansaren', arena: 'drakfest',
+      bossTitle: '🐉 FESTBOSS', win: 'GOTT NYTT DRAKÅR!', fall: { color: '#ffd93d', size: 5, speed: 30 },
+      intro: 'Lyktor, fyrverkerier och drakar! Hämta ett rött kuvert varje dag och dansa mot Drakdansaren.',
+      prizes: [{ coins: 40, weight: 20 }, { coins: 80, weight: 10 }, { robot: 'lyktbot', weight: 25 }, { robot: 'smallbot', weight: 18 }, { robot: 'pappersdrake', weight: 12 }, { robot: 'guldraken', weight: 15 }],
+    },
+    {
+      id: 'pask', months: [3, 4], name: 'Påsk', emoji: '🐣', place: 'Påskängen', color: '#ffe066',
+      gift: 'påskägg', art: 'ett', gifts: 'påskägg', giftEmoji: '🥚', boss: 'paskharen', arena: 'pask',
+      bossTitle: '🐰 PÅSKBOSS', win: 'GLAD PÅSK!', fall: { color: '#ffb3d9', size: 6, speed: 35 },
+      intro: 'Glad påsk! Hämta ett påskägg varje dag och jaga Påskharen på ängen.',
+      prizes: [{ coins: 40, weight: 20 }, { coins: 80, weight: 10 }, { robot: 'kycklingbot', weight: 25 }, { robot: 'aggbot', weight: 18 }, { robot: 'paskkarring', weight: 12 }, { robot: 'guldhonan', weight: 15 }],
+    },
+    {
+      id: 'midsommar', months: [5, 6], name: 'Midsommar', emoji: '🌸', place: 'Midsommarstången', color: '#7fd94a',
+      gift: 'jordgubbskorg', art: 'en', gifts: 'jordgubbskorgar', giftEmoji: '🍓', boss: 'majstangen', arena: 'midsommar',
+      bossTitle: '🌸 MIDSOMMARBOSS', win: 'GLAD MIDSOMMAR!', fall: { color: '#ffffff', size: 6, speed: 25 },
+      intro: 'Blommor, jordgubbar och små grodorna! Hämta en jordgubbskorg varje dag och utmana Majstångsjätten.',
+      prizes: [{ coins: 40, weight: 20 }, { coins: 80, weight: 10 }, { robot: 'jordgubbsbot', weight: 25 }, { robot: 'grodbot', weight: 18 }, { robot: 'blomsterbot', weight: 12 }, { robot: 'midnattssol', weight: 15 }],
+    },
+    {
+      id: 'sommar', months: [7, 8], name: 'Sommarlov', emoji: '🏖', place: 'Stranden', color: '#35d0ff',
+      gift: 'skattkista', art: 'en', gifts: 'skattkistor', giftEmoji: '🧰', boss: 'robothajen', arena: 'strand',
+      bossTitle: '🦈 SOMMARBOSS', win: 'SOMMARLOV!', fall: null,
+      intro: 'Sol, bad och glass! Gräv upp en skattkista varje dag och se upp för Robothajen.',
+      prizes: [{ coins: 40, weight: 20 }, { coins: 80, weight: 10 }, { robot: 'krabbot', weight: 25 }, { robot: 'glassbot', weight: 18 }, { robot: 'surfbot', weight: 12 }, { robot: 'havsgudinnan', weight: 15 }],
+    },
+    {
+      id: 'halloween', months: [9, 10, 11], name: 'Halloween', emoji: '🎃', place: 'Spökhuset', color: '#ff7a1a',
+      gift: 'godispåse', art: 'en', gifts: 'godispåsar', giftEmoji: '🍬', boss: 'pumpakungen', arena: 'spokhus',
+      bossTitle: '🎃 SPÖKBOSS', win: 'BUS ELLER GODIS!', fall: { color: '#ff7a1a', size: 7, speed: 40 },
+      intro: 'Bus eller godis! Hämta en godispåse varje dag och våga möta Pumpakungen i Spökhuset.',
+      prizes: [{ coins: 40, weight: 20 }, { coins: 80, weight: 10 }, { robot: 'spokbot', weight: 25 }, { robot: 'fladdermusbot', weight: 18 }, { robot: 'haxbot', weight: 12 }, { robot: 'manvargen', weight: 15 }],
+    },
+    {
+      id: 'jul', months: [12], name: 'Jul', emoji: '🎄', place: 'Julgranen', color: '#3ddc84',
+      gift: 'julklapp', art: 'en', gifts: 'julklappar', giftEmoji: '🎁', boss: 'tomte', arena: 'xmas',
+      bossTitle: '🎅 JULBOSS', win: 'GOD JUL!', fall: { color: '#ffffff', size: 6, speed: 50 }, weather: 'snow',
+      intro: 'God jul! Hämta en julklapp varje dag i december och slåss mot Robottomten i Julbyn.',
+      prizes: [{ coins: 40, weight: 20 }, { coins: 80, weight: 10 }, { robot: 'snogubbe', weight: 25 }, { robot: 'pepparkaka', weight: 18 }, { robot: 'renbot', weight: 12 }, { robot: 'snoangel', weight: 15 }],
+    },
   ];
-
-  function claimAdvent(acct, today) {
-    if (!isXmas(today)) return { error: 'Julen är inte här än — kom tillbaka i december!' };
-    if (acct.advent === today) return { error: 'Du har redan hämtat dagens julklapp. Kom tillbaka i morgon!' };
-    acct.advent = today;
-    acct.gifts = (acct.gifts || 0) + 1;
-    return { gifts: acct.gifts };
+  const holidayById = Object.fromEntries(HOLIDAYS.map((h) => [h.id, h]));
+  const holidayFor = (today) => (typeof today === 'string' ? HOLIDAYS.find((h) => h.months.includes(Number(today.slice(5, 7)))) || null : null);
+  const HOLIDAY_COINS = 40;
+  const HOLIDAY_BOSS_CHANCE = 0.15;
+  const holidayGifts = (acct, id) => (acct.hgifts && acct.hgifts[id]) || 0;
+  function addHolidayGift(acct, id) {
+    acct.hgifts = acct.hgifts || {};
+    acct.hgifts[id] = holidayGifts(acct, id) + 1;
   }
 
-  function openGift(acct, rng) {
-    if (!(acct.gifts > 0)) return { error: 'Du har inga julklappar att öppna.' };
-    acct.gifts -= 1;
-    let pick = rng() * GIFTS.reduce((s, g) => s + g.weight, 0);
-    let gift = GIFTS[GIFTS.length - 1];
-    for (const g of GIFTS) {
+  // Dagens gåva (en om dagen så länge eventet pågår).
+  function claimAdvent(acct, today) {
+    const h = holidayFor(today);
+    if (!h) return { error: 'Inget event just nu.' };
+    if (acct.advent === today) return { error: `Du har redan hämtat dagens ${h.gift}. Kom tillbaka i morgon!` };
+    acct.advent = today;
+    addHolidayGift(acct, h.id);
+    return { gifts: holidayGifts(acct, h.id) };
+  }
+
+  // Öppnar en gåva från eventet som pågår just nu.
+  function openGift(acct, rng, today) {
+    const h = holidayFor(today);
+    if (!h) return { error: 'Inget event just nu.' };
+    if (!(holidayGifts(acct, h.id) > 0)) return { error: `Du har inga ${h.gifts} att öppna.` };
+    acct.hgifts[h.id] -= 1;
+    let pick = rng() * h.prizes.reduce((s, g) => s + g.weight, 0);
+    let gift = h.prizes[h.prizes.length - 1];
+    for (const g of h.prizes) {
       pick -= g.weight;
       if (pick <= 0) { gift = g; break; }
     }
@@ -1290,6 +1502,21 @@
       return { robot: gift.robot, n: count(acct, gift.robot) };
     }
     return { coins: addCoins(acct, gift.coins) };
+  }
+
+  // Det klienten behöver veta om eventet just nu (utan prislistans vikter).
+  function holidayView(acct, today) {
+    const h = holidayFor(today);
+    if (!h) return null;
+    const { prizes, months, ...rest } = h;
+    const total = prizes.reduce((s, g) => s + g.weight, 0);
+    return {
+      ...rest, months,
+      robots: prizes.filter((g) => g.robot).map((g) => ({ id: g.robot, chance: Math.round((100 * g.weight) / total) })),
+      giftsHave: holidayGifts(acct, h.id),
+      dailyAvailable: acct.advent !== today,
+      coins: HOLIDAY_COINS,
+    };
   }
 
   // ---------- Monsterjakt ----------
@@ -1612,8 +1839,33 @@
       gravityMul: 1, speedMul: 1, dmgMul: 1,
       sky: '#1a0f08', ground: '#0a0503', line: '#5a3a1a',
     },
-    // Julbyn: bara för striden mot Robottomten i december. Också monster: true, så den aldrig
-    // slumpas fram som vanlig bana.
+    // Eventbanorna: bara för striden mot eventets boss (se HOLIDAYS). Också monster: true, så
+    // de aldrig slumpas fram som vanliga banor.
+    {
+      id: 'drakfest', name: 'Drakporten', hint: 'Drakfest med lyktor — vinn ett rött kuvert!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1,
+      sky: '#2a0a12', ground: '#1a0608', line: '#ffd93d',
+    },
+    {
+      id: 'pask', name: 'Påskängen', hint: 'Fånga Påskharen — vinn ett påskägg!', monster: true,
+      gravityMul: 0.8, speedMul: 1, dmgMul: 1,
+      sky: '#3a5a8a', ground: '#1f4a24', line: '#ffb3d9',
+    },
+    {
+      id: 'midsommar', name: 'Midsommarängen', hint: 'Dansa runt stången — vinn en jordgubbskorg!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1,
+      sky: '#4a7ab0', ground: '#2a5a1f', line: '#ffe066',
+    },
+    {
+      id: 'strand', name: 'Stranden', hint: 'Se upp för Robothajen — vinn en skattkista!', monster: true,
+      gravityMul: 1, speedMul: 0.85, dmgMul: 1,
+      sky: '#3aa8e0', ground: '#c8a868', line: '#35d0ff',
+    },
+    {
+      id: 'spokhus', name: 'Spökhuset', hint: 'Bus eller godis — vinn en godispåse!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1,
+      sky: '#1a0a2a', ground: '#0e0614', line: '#ff7a1a',
+    },
     {
       id: 'xmas', name: 'Julbyn', hint: 'Robottomten är här — vinn en julklapp!', monster: true,
       gravityMul: 1, speedMul: 1, dmgMul: 1,
@@ -1645,7 +1897,7 @@
   const DAILY_COINS = 120;
   const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
   function dailyChallenge(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[hashName(`dag-${day}`) % pool.length].id;
   }
 
@@ -1722,7 +1974,7 @@
   const ALBUM_COINS = 250;
   const ALBUM_BOXES = 1;
   function albumPages() {
-    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && r.id !== 'wildcard');
+    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && r.id !== 'wildcard');
     return Object.keys(TYPES)
       .map((type) => ({ type, ids: robots.filter((r) => r.types.includes(type)).map((r) => r.id) }))
       .filter((page) => page.ids.length > 0);
@@ -1825,7 +2077,9 @@
       const clampInt = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
       if (raw.lp) acct.lp = clampInt(raw.lp, 1e6);
       if (raw.bestLeague) acct.bestLeague = clampInt(raw.bestLeague, LEAGUES.length - 1);
-      if (raw.gifts) acct.gifts = clampInt(raw.gifts, 1e4);
+      // Gamla konton hade bara julklappar (gifts).
+      const hg = { jul: raw.gifts, ...(raw.hgifts && typeof raw.hgifts === 'object' ? raw.hgifts : {}) };
+      for (const h of HOLIDAYS) { const n = clampInt(hg[h.id], 1e4); if (n) { acct.hgifts = acct.hgifts || {}; acct.hgifts[h.id] = n; } }
       if (typeof raw.advent === 'string' && raw.advent.length <= 10) acct.advent = raw.advent;
       acct.tower = Math.max(1, Math.min(TOWER_TOP + 1, Math.floor(Number(raw.tower)) || 1));
       if (Array.isArray(raw.pets)) acct.pets = [...new Set(raw.pets.filter((id) => petById[id]))];
@@ -1987,7 +2241,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.xmas && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2025,7 +2279,7 @@
   const TRADE_VALUE = { common: 1, rare: 3, epic: 10, legendary: 100, divine: 500, boss: 150, mythic: 300 };
   // Robotbygget går inte att byta (varken ge eller få) — det är ens eget.
   const tradeValue = (id) => (robotById[id] && id !== 'bygge' ? TRADE_VALUE[robotById[id].rarity] || 0 : 0);
-  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !robotById[id].xmas && tradeValue(id) > 0;
+  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !robotById[id].holiday && tradeValue(id) > 0;
 
   // give: { robotId: antal }. Returnerar { got } eller { error }.
   function trade(acct, give, want) {
@@ -2062,7 +2316,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.xmas && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2071,7 +2325,7 @@
   function pickOpponent(robotId, stake, rng) {
     const def = robotById[robotId];
     const maxRank = rankOf(def) + (stake ? 0 : 1);
-    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.xmas && !r.monster);
+    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.holiday && !r.monster);
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2218,7 +2472,7 @@
   const GRANDMASTER_COINS = 2000;
   const GRANDMASTER_BOXES = 5;
   function masterFor(type) {
-    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && !r.royal
+    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.holiday && !r.mimic && !r.royal
       && r.id !== 'wildcard' && r.rarity !== 'super' && r.rarity !== 'divine';
     const pool = ROBOTS.filter(ok);
     pool.sort((a, b) => (b.types[0] === type) - (a.types[0] === type) || RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.hp - a.hp);
@@ -2255,7 +2509,7 @@
   // Varje dag är en robot dagens hjälte (samma för alla). Spelar man med den blir den starkare
   // i matchen (game.js) och man får dubbel XP.
   function dailyHero(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && !r.royal && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.mimic && !r.royal && r.id !== 'wildcard');
     return pool[hashName(`hjälte-${day}`) % pool.length].id;
   }
 
@@ -2345,7 +2599,7 @@
   const challengeRule = (week) => CHALLENGE_RULES[(hashName(`regel-${week}`) >>> 0) % CHALLENGE_RULES.length];
   function challengeOpponent(week) {
     const rule = challengeRule(week);
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.xmas && !r.mimic && r.id !== 'wildcard'
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.mimic && r.id !== 'wildcard'
       && (rule.id === 'common' ? r.rarity === 'common' : r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[(hashName(`utmaning-${week}`) >>> 0) % pool.length].id;
   }
@@ -2473,7 +2727,7 @@
 
   // Vilken gudomlig robot som är jättebossen den här gången.
   function eventBoss(id) {
-    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.xmas);
+    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday);
     return pool[hashName(`jatte-${id}`) % pool.length].id;
   }
 
@@ -2590,10 +2844,12 @@
   function startMatch(acct, robotId, mode, rng, target, now = Date.now()) {
     unlockSecrets(acct, {}); // t.ex. Kärnväktaren för den som redan klarat berättelsen
     if (!robotById[robotId] || count(acct, robotId) < 1) return { error: 'Du äger inte den roboten.' };
-    if (mode === 'xmas') {
-      if (new Date(now).getMonth() !== 11) return { error: 'Robottomten kommer bara i december.' };
+    if (mode === 'holiday' || mode === 'xmas') {
+      const d = new Date(now);
+      const h = holidayFor(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`);
+      if (!h) return { error: 'Inget event just nu.' };
       acct.selected = robotId;
-      return { robot: robotId, stake: false, opp: 'tomte', xmas: true };
+      return { robot: robotId, stake: false, opp: h.boss, holiday: h.id };
     }
     if (mode === 'street') {
       for (const slot of [now, now - 60 * 1000].map(streetSlot)) {
@@ -2742,7 +2998,7 @@
     const quest = questEvent(acct, events, robotDef);
     const result = finishMatchInner(acct, match, won, rng, today, extra);
     // Ligan: vanliga matcher (mot AI, bossar, insats, torn, stadsrobotar och riktiga spelare).
-    if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.xmas && !match.tourney) {
+    if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.holiday && !match.tourney) {
       const lg = addLeaguePoints(acct, !won ? LEAGUE_POINTS.loss : match.boss ? LEAGUE_POINTS.bossWin : match.stake ? LEAGUE_POINTS.stakeWin : LEAGUE_POINTS.win);
       result.lp = lg.lp;
       result.leagueUp = lg.leagueUp;
@@ -2785,16 +3041,17 @@
   }
 
   function finishMatchInner(acct, match, won, rng, today, extra = {}) {
-    if (match.xmas) {
-      // Robottomten: en julklapp och mynt vid vinst, och ibland följer han med hem.
+    if (match.holiday) {
+      // Eventbossen: en gåva och mynt vid vinst, och ibland följer bossen med hem.
+      const h = holidayById[match.holiday];
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, gifts: 0 };
-      if (won) {
-        result.coins = addCoins(acct, XMAS_COINS);
-        acct.gifts = (acct.gifts || 0) + 1;
+      if (won && h) {
+        result.coins = addCoins(acct, HOLIDAY_COINS);
+        addHolidayGift(acct, h.id);
         result.gifts = 1;
-        if (rng() < TOMTE_ROBOT_CHANCE) {
-          addRobot(acct, 'tomte');
-          result.bossWon = 'tomte';
+        if (rng() < HOLIDAY_BOSS_CHANCE) {
+          addRobot(acct, h.boss);
+          result.bossWon = h.boss;
         }
       }
       return result;
@@ -3106,9 +3363,7 @@
       sets: setsStatus(acct),
       hunt: { id: huntFor(today), done: acct.huntDay === today, coins: HUNT_COINS },
       league: leagueView(acct.lp || 0),
-      xmas: isXmas(today),
-      gifts: acct.gifts || 0,
-      adventAvailable: isXmas(today) && acct.advent !== today,
+      holiday: holidayView(acct, today),
     };
   }
 
@@ -3495,6 +3750,6 @@
     SKINS, skinById, buySkin, setSkin,
     ITEM_LOOK, SETS, setsStatus, huntFor, HUNT_COINS, STREAK_MILESTONES,
     LEAGUES, LEAGUE_POINTS, leagueView, addLeaguePoints,
-    isXmas, GIFTS, claimAdvent, openGift, XMAS_COINS,
+    HOLIDAYS, holidayById, holidayFor, holidayView, claimAdvent, openGift, HOLIDAY_COINS,
   };
 });

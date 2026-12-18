@@ -214,6 +214,29 @@
         head.add(mesh(sphere(5), M.dark, -15, 146, 0));
         break;
       }
+      case 'bunny': { // haröron
+        head.add(mesh(sphere(15), M.body, 0, 109, 0));
+        head.add(mesh(sphere(4.5), M.eye, 12, 111, -5));
+        head.add(mesh(sphere(4.5), M.eye, 12, 111, 5));
+        for (const z of [-6, 6]) {
+          const ear = mesh(cyl(4, 5, 28, 10), M.body, -2, 136, z);
+          ear.rotation.x = z * 0.04;
+          head.add(ear);
+          head.add(mesh(box(1.5, 20, 4), M.dark, 2.5, 136, z));
+        }
+        break;
+      }
+      case 'pumpkin': { // pumpahuvud med lysande ögon och stjälk
+        const p = mesh(sphere(17), M.body, 0, 110, 0);
+        p.scale.set(1, 0.85, 1.1);
+        head.add(p);
+        visor(15, 114, 3, 6, 5);
+        head.add(mesh(box(3, 6, 5), M.eye, 15, 114, 9));
+        head.add(mesh(box(3, 6, 5), M.eye, 15, 114, -9));
+        head.add(mesh(box(3, 4, 18), M.eye, 15.5, 103, 0));
+        head.add(mesh(cyl(2.5, 3, 9, 6), M.dark, 0, 128, 0));
+        break;
+      }
       default: { // huva
         const g = mesh(cone(19, 40, 16), M.dark, -2, 114, 0);
         g.rotation.z = 0.25;
@@ -1813,12 +1836,13 @@
     }
     const snowGeo = new THREE.BufferGeometry();
     snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+    // Samma flingor används för alla event: färg, storlek och fart kommer från s.fall.
     const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ size: 6, map: softTex(), transparent: true, depthWrite: false, color: '#ffffff', opacity: 0.9 }));
     snowPts.visible = false;
     scene.add(snowPts);
-    function fallSnow(dt) {
+    function fallSnow(dt, speed = 40) {
       for (let i = 0; i < SNOW; i++) {
-        snowPos[i * 3 + 1] -= (40 + (i % 7) * 8) * dt;
+        snowPos[i * 3 + 1] -= (speed + (i % 7) * 8) * dt;
         snowPos[i * 3] += Math.sin(snowPos[i * 3 + 1] * 0.015 + i) * 14 * dt;
         if (snowPos[i * 3 + 1] < 0) snowPos[i * 3 + 1] = 600;
       }
@@ -2762,8 +2786,12 @@
         camera.position.y += (Math.random() * 2 - 1) * s.shake * 24;
       }
       driftMotes(frameDt);
-      snowPts.visible = !!s.snow;
-      if (s.snow) fallSnow(frameDt);
+      snowPts.visible = !!s.fall;
+      if (s.fall) {
+        snowPts.material.color.set(s.fall.color);
+        snowPts.material.size = s.fall.size || 6;
+        fallSnow(frameDt, s.fall.speed);
+      }
       if (composer) composer.render(); else renderer.render(scene, camera);
     }
 

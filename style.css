@@ -1151,3 +1151,4 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .xmas-prize { display: flex; justify-content: center; }
 .xmas-coins { font-size: 24px; font-weight: bold; color: var(--legendary); }
 .xmas-robots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.holiday-robot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
