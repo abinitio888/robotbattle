@@ -20,6 +20,9 @@
 //   tops:league          sorterad mängd: spelarnamn -> ligapoäng (se LEAGUES i shared.js)
 //   tops:wins:<vecka>    sorterad mängd: spelarnamn -> antal vunna matcher den veckan
 //   tops:season:<id>     sorterad mängd: spelarnamn -> säsongsnivå den säsongen
+//   wb:<vecka>:dmg       all skada som gjorts på veckans världsboss (se WORLDBOSS_HP i shared.js)
+//   wb:<vecka>:hit       sorterad mängd: spelarnamn -> skada på veckans världsboss
+//   wb:<vecka>:killer    vem som gav världsbossen det sista slaget
 const crypto = require('crypto');
 const { dispatch, requireSession, sessionOf, redis, HttpError, S, tooMany, saveUser, acctView } = require('../_lib.js');
 
@@ -107,6 +110,29 @@ async function topClans() {
   return out;
 }
 
+// ---------- Världsbossen ----------
+// Veckans och förra veckans boss: hur mycket liv som är kvar, de som slagit hårdast, och om man
+// får hämta priset (bossen har fallit, man har hjälpt till och inte redan hämtat).
+async function worldBossState(session, now = Date.now()) {
+  const me = session ? session.user.name : null;
+  const claimed = (session && session.user.acct.wbClaimed) || [];
+  const one = async (week) => {
+    const [dmg, mine, killer, raw] = await Promise.all([
+      redis.get(`wb:${week}:dmg`), me ? redis.zscore(`wb:${week}:hit`, me) : null, redis.get(`wb:${week}:killer`),
+      redis.zrange(`wb:${week}:hit`, 0, 9, { rev: true, withScores: true }),
+    ]);
+    const top = [];
+    for (let i = 0; i < raw.length; i += 2) top.push({ name: raw[i], dmg: Number(raw[i + 1]) || 0 });
+    const total = Math.min(S.WORLDBOSS_HP, Number(dmg) || 0);
+    const myDmg = Number(mine) || 0;
+    const dead = total >= S.WORLDBOSS_HP;
+    return { week, boss: S.worldBossOf(week), hp: S.WORLDBOSS_HP - total, maxHp: S.WORLDBOSS_HP, top, myDmg, killer: killer || null, dead, canClaim: dead && myDmg > 0 && !claimed.includes(week) };
+  };
+  const [cur, last] = await Promise.all([one(S.weekOf(now)), one(S.weekOf(now - 7 * DAY_MS))]);
+  const daysLeft = Math.max(1, Math.ceil((weekStartMs(now) + 7 * DAY_MS - now) / DAY_MS));
+  return { loggedIn: !!session, daysLeft, cur, last };
+}
+
 const validCid = (cid) => (typeof cid === 'string' && /^[a-z0-9]{8,32}$/.test(cid) ? cid : null);
 
 const parse = (raw) => (raw == null ? null : typeof raw === 'string' ? JSON.parse(raw) : raw);
@@ -180,6 +206,27 @@ module.exports = dispatch({
         topList(`tops:season:${season.id}`, me), topList('tops:league', me),
       ]);
       return { loggedIn: !!session, week, tower, weekly, trophies, wins, season: seasonTop, seasonName: season.name, league };
+    },
+  },
+
+  // ---------- Världsbossen ----------
+  worldboss: {
+    method: 'GET',
+    async handler(req) {
+      return worldBossState(await sessionOf(req));
+    },
+  },
+  'worldboss-claim': {
+    method: 'POST',
+    async handler(req) {
+      const session = await requireSession(req);
+      const st = await worldBossState(session);
+      const w = [st.cur, st.last].find((x) => x.canClaim);
+      if (!w) throw new HttpError(400, 'Inget pris att hämta: världsbossen måste ha fallit, och du måste ha hjälpt till.');
+      const r = S.claimWorldBoss(session.user.acct, w.week);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), medals: r.medals };
     },
   },
 

@@ -1466,6 +1466,8 @@
     },
   ];
   const holidayById = Object.fromEntries(HOLIDAYS.map((h) => [h.id, h]));
+  // Eventets fem robotar: de fyra i gåvorna och bossen.
+  const holidaySet = (h) => [...h.prizes.filter((p) => p.robot).map((p) => p.robot), h.boss];
   const holidayFor = (today) => (typeof today === 'string' ? HOLIDAYS.find((h) => h.months.includes(Number(today.slice(5, 7)))) || null : null);
   const HOLIDAY_COINS = 40;
   const HOLIDAY_BOSS_CHANCE = 0.15;
@@ -1516,6 +1518,7 @@
       giftsHave: holidayGifts(acct, h.id),
       dailyAvailable: acct.advent !== today,
       coins: HOLIDAY_COINS,
+      pass: hpassView(acct, today, h),
     };
   }
 
@@ -2081,6 +2084,10 @@
       const hg = { jul: raw.gifts, ...(raw.hgifts && typeof raw.hgifts === 'object' ? raw.hgifts : {}) };
       for (const h of HOLIDAYS) { const n = clampInt(hg[h.id], 1e4); if (n) { acct.hgifts = acct.hgifts || {}; acct.hgifts[h.id] = n; } }
       if (typeof raw.advent === 'string' && raw.advent.length <= 10) acct.advent = raw.advent;
+      if (raw.hpass && typeof raw.hpass === 'object' && typeof raw.hpass.id === 'string' && raw.hpass.id.length <= 20) {
+        acct.hpass = { id: raw.hpass.id, pts: clampInt(raw.hpass.pts, HPASS_NEED), level: clampInt(raw.hpass.level, HPASS_LEVELS) };
+      }
+      if (Array.isArray(raw.wbClaimed)) acct.wbClaimed = raw.wbClaimed.filter((w) => typeof w === 'string' && w.length <= 12).slice(-4);
       acct.tower = Math.max(1, Math.min(TOWER_TOP + 1, Math.floor(Number(raw.tower)) || 1));
       if (Array.isArray(raw.pets)) acct.pets = [...new Set(raw.pets.filter((id) => petById[id]))];
       if (typeof raw.pet === 'string' && (acct.pets || []).includes(raw.pet)) acct.pet = raw.pet;
@@ -2731,6 +2738,86 @@
     return pool[hashName(`jatte-${id}`) % pool.length].id;
   }
 
+  // ---------- Eventpasset ----------
+  // Under varje event (se HOLIDAYS) klättrar man på en egen belöningsstege genom att spela:
+  // HPASS_LEVELS steg med ett pris var, och sista steget ger eventets gudomliga robot. Passet
+  // börjar om när nästa event börjar (id = år + event).
+  const HPASS_LEVELS = 12;
+  const HPASS_NEED = 10; // poäng per steg
+  const HPASS_POINTS = { loss: 1, win: 2, boss: 4 };
+  const hpassId = (today, h) => `${today.slice(0, 4)}-${h.id}`;
+
+  function hpassReward(level, h) {
+    if (level === HPASS_LEVELS) return { robot: h.prizes.find((p) => p.robot && robotById[p.robot].rarity === 'divine').robot };
+    if (level === 6) return { gold: 1 };
+    if (level % 3 === 0) return { boxes: 1 };
+    if (level % 2 === 1) return { gifts: 1 };
+    return { coins: 40 + level * 10 };
+  }
+
+  // Ger poäng i passet för eventet som pågår (om något gör det). Ger [{ level, reward }].
+  function addHpassPoints(acct, today, points) {
+    const h = holidayFor(today);
+    if (!h || !isDay(today)) return [];
+    const id = hpassId(today, h);
+    if (!acct.hpass || acct.hpass.id !== id) acct.hpass = { id, pts: 0, level: 0 };
+    const st = acct.hpass;
+    const ups = [];
+    st.pts += points;
+    while (st.level < HPASS_LEVELS && st.pts >= HPASS_NEED) {
+      st.pts -= HPASS_NEED;
+      st.level += 1;
+      const reward = hpassReward(st.level, h);
+      if (reward.coins) addCoins(acct, reward.coins);
+      if (reward.boxes) acct.boxes += reward.boxes;
+      if (reward.gold) { acct.boxes += 1; acct.goldBoxes = (acct.goldBoxes || 0) + 1; }
+      if (reward.gifts) addHolidayGift(acct, h.id);
+      if (reward.robot) addRobot(acct, reward.robot);
+      if (st.level === HPASS_LEVELS) { ensureStats(acct); acct.stats.passes += 1; }
+      ups.push({ level: st.level, reward });
+    }
+    if (st.level >= HPASS_LEVELS) st.pts = 0;
+    return ups;
+  }
+
+  function hpassView(acct, today, h) {
+    const id = hpassId(today, h);
+    const st = acct.hpass && acct.hpass.id === id ? acct.hpass : { pts: 0, level: 0 };
+    return {
+      level: st.level, pts: st.pts, need: HPASS_NEED, max: HPASS_LEVELS,
+      steps: Array.from({ length: HPASS_LEVELS }, (_, i) => hpassReward(i + 1, h)),
+    };
+  }
+
+  // ---------- Världsbossen ----------
+  // Varje vecka (måndag–söndag, UTC) kommer en världsboss som ALLA spelare slåss mot
+  // tillsammans. Den har WORLDBOSS_HP liv totalt; varje match man spelar mot den drar av den
+  // skada man gjorde (servern räknar, se api/match och api/world). När den fallit får alla som
+  // hjälpt till hämta ett pris. Bara för inloggade — som gäst finns ingen gemensam boss.
+  const WORLDBOSS_HP = 20000;
+  const WORLDBOSS_FIGHT_MAX = 1500; // högst så mycket skada per match
+  const WORLDBOSS_DPS_MAX = 40;     // ... och högst så mycket per sekund matchen pågick
+  const WORLDBOSS_FIGHT_COINS = 15;
+  const WORLDBOSS_COINS = 300;
+  const WORLDBOSS_BOXES = 2;
+
+  function worldBossOf(week) {
+    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday);
+    return pool[hashName(`varldsboss-${week}`) % pool.length].id;
+  }
+
+  // Priset när bossen fallit (anropas av servern när den kontrollerat att man hjälpt till).
+  function claimWorldBoss(acct, week) {
+    acct.wbClaimed = Array.isArray(acct.wbClaimed) ? acct.wbClaimed : [];
+    if (acct.wbClaimed.includes(week)) return { error: 'Du har redan hämtat priset för den världsbossen.' };
+    acct.wbClaimed = [...acct.wbClaimed, week].slice(-4);
+    addCoins(acct, WORLDBOSS_COINS);
+    acct.boxes += WORLDBOSS_BOXES;
+    ensureStats(acct);
+    acct.stats.worldBosses += 1;
+    return { medals: awardMedals(acct) };
+  }
+
   // ---------- Turneringen ----------
   // Åtta robotar: du och sju andra (field). Kvartsfinal, semifinal och final, allt svårare (se
   // tourneyTier i game.js) — man möter field[0], field[1] och field[2] i tur och ordning, resten
@@ -2806,9 +2893,15 @@
     { id: 'underdog', icon: '💪', name: 'Underdog', desc: 'Besegra en elitrobot, mästaren eller en tornboss med en vanlig robot.', check: (a, ev) => ev.won && ev.underdog },
     { id: 'collector', icon: '📦', name: 'Samlare', desc: 'Äg 25 olika robotar.', check: (a) => Object.keys(a.inv).filter((id) => a.inv[id] > 0).length >= 25 },
     { id: 'level30', icon: '🔥', name: 'Nivå 30', desc: 'Nå nivå 30.', check: (a) => (a.level || 1) >= 30 },
+    { id: 'story', icon: '📚', name: 'Robotstads räddare', desc: 'Klara hela Berättelsen.', check: (a) => (a.story || 1) > STORY_TOP || !!a.storyBeaten },
+    { id: 'goldleague', icon: '🥇', name: 'Guldliga', desc: 'Nå Guld i ligan.', check: (a) => (a.bestLeague || 0) >= 2 },
+    { id: 'holidayboss', icon: '🎉', name: 'Eventjägare', desc: 'Besegra en eventboss (Robottomten, Påskharen, Pumpakungen...).', check: (a) => a.stats.holidayBoss >= 1 },
+    { id: 'holidayset', icon: '🎁', name: 'Eventsamlare', desc: 'Äg alla fem robotar från ett event.', check: (a) => HOLIDAYS.some((h) => holidaySet(h).every((id) => (a.inv[id] || 0) > 0)) },
+    { id: 'pass', icon: '🎟', name: 'Hela passet', desc: `Klara alla ${HPASS_LEVELS} steg i ett eventpass.`, check: (a) => a.stats.passes >= 1 },
+    { id: 'worldboss', icon: '🌋', name: 'Världsräddare', desc: 'Var med och fäll en världsboss.', check: (a) => a.stats.worldBosses >= 1 },
   ];
   const MEDAL_IDS = new Set(MEDALS.map((m) => m.id));
-  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants'];
+  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes'];
 
   function ensureStats(acct) {
     acct.medals = acct.medals || [];
@@ -2844,6 +2937,11 @@
   function startMatch(acct, robotId, mode, rng, target, now = Date.now()) {
     unlockSecrets(acct, {}); // t.ex. Kärnväktaren för den som redan klarat berättelsen
     if (!robotById[robotId] || count(acct, robotId) < 1) return { error: 'Du äger inte den roboten.' };
+    if (mode === 'worldboss') {
+      const week = weekOf(now);
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: worldBossOf(week), worldboss: week };
+    }
     if (mode === 'holiday' || mode === 'xmas') {
       const d = new Date(now);
       const h = holidayFor(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`);
@@ -2998,7 +3096,7 @@
     const quest = questEvent(acct, events, robotDef);
     const result = finishMatchInner(acct, match, won, rng, today, extra);
     // Ligan: vanliga matcher (mot AI, bossar, insats, torn, stadsrobotar och riktiga spelare).
-    if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.holiday && !match.tourney) {
+    if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.holiday && !match.tourney && !match.worldboss) {
       const lg = addLeaguePoints(acct, !won ? LEAGUE_POINTS.loss : match.boss ? LEAGUE_POINTS.bossWin : match.stake ? LEAGUE_POINTS.stakeWin : LEAGUE_POINTS.win);
       result.lp = lg.lp;
       result.leagueUp = lg.leagueUp;
@@ -3030,6 +3128,7 @@
     if (isDay(today) && match.robot === dailyHero(today)) { result.xp *= 2; result.hero = true; } // dagens hjälte
     result.levelUps = addXp(acct, result.xp, rng);
     result.seasonUps = addSeasonXp(acct, result.xp, Date.now());
+    result.passUps = addHpassPoints(acct, today, !won ? HPASS_POINTS.loss : match.holiday ? HPASS_POINTS.boss : HPASS_POINTS.win);
     const weeklyDone = result.weekly === WEEKLY_TOP;
     // Hemliga robotar: hopp räknas (högst 80 per match), och förluster i rad.
     acct.secretJumps = Math.min(1e6, (acct.secretJumps || 0) + Math.max(0, Math.min(80, Math.floor(Number(extra.jumps)) || 0)));
@@ -3041,6 +3140,13 @@
   }
 
   function finishMatchInner(acct, match, won, rng, today, extra = {}) {
+    if (match.worldboss) {
+      // Världsbossen: lite mynt för att man var med; skadan räknas av servern (api/match).
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0 };
+      result.coins = addCoins(acct, WORLDBOSS_FIGHT_COINS * (won ? 3 : 1));
+      result.wbDmg = Math.max(0, Math.min(WORLDBOSS_FIGHT_MAX, Math.floor(Number(extra.wbDmg)) || 0));
+      return result;
+    }
     if (match.holiday) {
       // Eventbossen: en gåva och mynt vid vinst, och ibland följer bossen med hem.
       const h = holidayById[match.holiday];
@@ -3049,6 +3155,8 @@
         result.coins = addCoins(acct, HOLIDAY_COINS);
         addHolidayGift(acct, h.id);
         result.gifts = 1;
+        ensureStats(acct);
+        acct.stats.holidayBoss += 1;
         if (rng() < HOLIDAY_BOSS_CHANCE) {
           addRobot(acct, h.boss);
           result.bossWon = h.boss;
@@ -3750,6 +3858,8 @@
     SKINS, skinById, buySkin, setSkin,
     ITEM_LOOK, SETS, setsStatus, huntFor, HUNT_COINS, STREAK_MILESTONES,
     LEAGUES, LEAGUE_POINTS, leagueView, addLeaguePoints,
-    HOLIDAYS, holidayById, holidayFor, holidayView, claimAdvent, openGift, HOLIDAY_COINS,
+    HOLIDAYS, holidayById, holidayFor, holidayView, holidaySet, claimAdvent, openGift, HOLIDAY_COINS,
+    HPASS_LEVELS, HPASS_POINTS, addHpassPoints,
+    WORLDBOSS_HP, WORLDBOSS_FIGHT_MAX, WORLDBOSS_DPS_MAX, WORLDBOSS_COINS, WORLDBOSS_BOXES, worldBossOf, claimWorldBoss,
   };
 });

@@ -2469,6 +2469,7 @@ const screens = {
   teleport: document.getElementById('screen-teleport'),
   clan: document.getElementById('screen-clan'),
   xmas: document.getElementById('screen-xmas'),
+  wboss: document.getElementById('screen-wboss'),
   questboard: document.getElementById('screen-questboard'),
   tower: document.getElementById('screen-tower'),
   team: document.getElementById('screen-team'),
@@ -2673,18 +2674,19 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.weekly = started.match.weekly ? started.match.weekly.floor : 0;
   game.tourney = started.match.tourney || 0;
   game.event = started.match.event !== undefined;
+  game.worldboss = started.match.worldboss || null;
   game.daily = !!started.match.daily;
   game.story = started.match.story || 0;
   game.master = started.match.master || null;
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
-  const aDef = applyRule(game.wchallenge, game.event ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen är jättestor
+  const aDef = applyRule(game.wchallenge, game.event || game.worldboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2708,6 +2710,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   announceMimic(game.player, game.ai);
   hud.namePlayer.textContent = `${game.hero ? '⭐ ' : ''}DU (nivå ${game.acct.level}) · ${displayName(pDef, true)}${game.stake ? ' (insats)' : ''}`;
   hud.nameAi.textContent = game.event ? `👹 JÄTTEBOSSEN · ${aDef.name}`
+    : game.worldboss ? `🌋 VÄRLDSBOSSEN · ${aDef.name}`
     : game.master ? `🥋 ${Shared.TYPES[game.master].label.toUpperCase()}MÄSTAREN · ${aDef.name}`
     : game.story ? `📚 KAPITEL ${game.story} · ${game.story === Shared.STORY_TOP ? 'ROSTKUNGEN' : aDef.name}`
     : game.wchallenge ? `🎯 ${game.wchallenge.icon} ${game.wchallenge.name.toUpperCase()} · ${aDef.name}`
@@ -3855,6 +3858,7 @@ function endMatch() {
     jumps: game.jumps || 0, noPunch: (game.punches || 0) <= 5, lowHp: game.player.hp > 0 && game.player.hp < game.player.maxHp * 0.25,
     waves: game.survival ? game.survival.wave - 1 : 0,
     rush: game.bossrush ? game.bossrush.i + (game.ai.hp <= 0 ? 1 : 0) : 0,
+    wbDmg: game.worldboss ? Math.round(game.ai.maxHp - Math.max(0, game.ai.hp)) : 0,
   };
   net.finishMatch(token, won, won && !game.hitTaken, extra)
     .then((r) => { applyAcct(r.acct); game.result = r.result; })
@@ -3863,7 +3867,9 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.holiday) {
+  if (game.worldboss) {
+    startMatch('worldboss');
+  } else if (game.holiday) {
     startMatch('holiday');
   } else if (game.bossrush) {
     startMatch('bossrush');
@@ -4875,6 +4881,8 @@ function renderHome() {
     ['🗼', Math.max(0, (acct.tower || 1) - 1), 'tornvåningar'],
     ['📖', `${albumHave}/${albumAll.size}`, 'i albumet'],
     ['🎖', `${(acct.medals || []).length}/${Shared.MEDALS.length}`, 'medaljer'],
+    ['🌋', stats.worldBosses || 0, 'världsbossar'],
+    ['🎉', stats.holidayBoss || 0, 'eventbossar'],
   ];
   const shelf = byId('home-shelf');
   shelf.replaceChildren();
@@ -4883,6 +4891,18 @@ function renderHome() {
     t.className = 'home-tile';
     t.append(el_('b', `${icon} ${value}`), el_('span', label));
     shelf.append(t);
+  }
+  // Eventhyllan: hur många av varje events fem robotar man har.
+  let evShelf = byId('home-events');
+  if (!evShelf) { evShelf = el('div', 'home-shelf'); evShelf.id = 'home-events'; shelf.after(evShelf); }
+  evShelf.replaceChildren();
+  for (const h of Shared.HOLIDAYS) {
+    const ids = Shared.holidaySet(h);
+    const have = ids.filter((id) => (acct.inv[id] || 0) > 0).length;
+    const t = el('div', `home-tile${have === ids.length ? ' full' : ''}`);
+    t.title = ids.map((id) => `${(acct.inv[id] || 0) > 0 ? '✓' : '·'} ${robotById[id].name}`).join('\n');
+    t.append(el_('b', `${h.emoji} ${have}/${ids.length}`), el_('span', h.name));
+    evShelf.append(t);
   }
   const medals = byId('home-medals');
   medals.replaceChildren();
@@ -5122,6 +5142,86 @@ function renderLeagueCard(box) {
   box.append(card);
 }
 
+// ---------- Världsbossen ----------
+// Alla spelare slåss mot samma boss hela veckan; varje match drar av den skada man gjorde från
+// bossens gemensamma liv (se WORLDBOSS_HP i shared.js och api/world worldboss). När den fallit
+// hämtar alla som hjälpt till sitt pris.
+const WORLD_TIER = { skill: ROYAL_TIERS.queen.skill, enrageMax: 2.5, enrageSeconds: 60, hpMul: 8 };
+async function showWorldBoss(message) {
+  if (!game.acct) return;
+  game.phase = 'wboss';
+  showScreen('wboss');
+  byId('wboss-status').textContent = message || '';
+  const box = byId('wboss-body');
+  const api = worldApi();
+  if (!api) { box.replaceChildren(el('p', 'hint', 'Logga in för att slåss mot världsbossen tillsammans med alla andra!')); return; }
+  box.replaceChildren(el('p', 'hint', 'Laddar...'));
+  let st;
+  try { st = await api.worldBoss(); } catch (e) { box.replaceChildren(el('p', 'hint', 'Världsbossen går inte att hämta just nu.')); return; }
+  if (game.phase !== 'wboss') return;
+  box.replaceChildren();
+  const w = st.cur;
+  const def = robotById[w.boss];
+  box.append(createCard(myDef(def), { compact: true }));
+  box.append(el('p', 'xmas-count', w.dead ? `💀 ${def.name} har fallit!${w.killer ? ` Sista slaget: ${w.killer}` : ''}` : `❤ ${w.hp.toLocaleString('sv-SE')} / ${w.maxHp.toLocaleString('sv-SE')} liv kvar · ${st.daysLeft} ${st.daysLeft === 1 ? 'dag' : 'dagar'} kvar`));
+  const bar = el('div', 'league-bar');
+  const fill = el('div', 'league-fill');
+  fill.style.width = `${(100 * w.hp) / w.maxHp}%`;
+  fill.style.background = '#ff5a1f';
+  bar.append(fill);
+  box.append(bar);
+  box.append(el('p', 'hint', w.myDmg ? `Du har gjort ${w.myDmg} skada den här veckan.` : 'Du har inte slagit världsbossen än den här veckan.'));
+  const buttons = el('div', 'buttons');
+  if (!w.dead) buttons.append(worldButton(`⚔ Slåss mot ${def.name}`, () => startMatch('worldboss')));
+  const claim = [w, st.last].find((x) => x.canClaim);
+  if (claim) {
+    buttons.append(worldButton(`🎁 Hämta priset (${Shared.WORLDBOSS_COINS} mynt + ${Shared.WORLDBOSS_BOXES} lådor)`, async () => {
+      try { const r = await api.worldBossClaim(); applyAcct(r.acct); } catch (e) { showWorldBoss(e.message); return; }
+      celebrate('🌋 VÄRLDSBOSSEN BESEGRAD!', `Du fick ${Shared.WORLDBOSS_COINS} mynt och ${Shared.WORLDBOSS_BOXES} lådor för att du hjälpte till!`, true);
+      showWorldBoss('Priset är ditt!');
+    }));
+  }
+  box.append(buttons);
+  box.append(el('p', 'hint', `Alla spelare slåss mot samma boss hela veckan. Varje match drar av skadan du gör (högst ${Shared.WORLDBOSS_FIGHT_MAX} per match). När bossen fallit får alla som hjälpt till ${Shared.WORLDBOSS_COINS} mynt och ${Shared.WORLDBOSS_BOXES} lådor. En ny boss kommer varje måndag.`));
+  if (w.top.length) {
+    box.append(el('p', 'quests-title', '🔥 Hårdast slag den här veckan'));
+    const list = el('ol', 'tops-list');
+    for (const t of w.top) list.append(el('li', t.name === net.username ? 'me' : '', `${t.name} — ${t.dmg} skada`));
+    box.append(list);
+  }
+  if (st.last.top.length) {
+    box.append(el('p', 'hint', `Förra veckan: ${robotById[st.last.boss].name} ${st.last.dead ? 'föll' : `klarade sig med ${st.last.hp} liv kvar`}.`));
+  }
+}
+byId('btn-wboss-back').addEventListener('click', showHub);
+
+// Eventpassets pris som text.
+function passRewardText(r, h) {
+  if (r.robot) return `${robotById[r.robot].name} (gudomlig!)`;
+  if (r.gifts) return `${h.art} ${h.gift}`;
+  return seasonRewardText(r);
+}
+
+// Eventpasset: tolv steg, mätare till nästa och vad alla steg ger.
+function renderPass(box, h) {
+  const p = h.pass;
+  box.append(el('p', 'quests-title', `🎟 ${h.name}-passet: steg ${p.level} av ${p.max}`));
+  const row = el('div', 'quest');
+  const bar = el('span', 'qbar');
+  bar.append(el('i'));
+  bar.firstChild.style.width = `${p.level >= p.max ? 100 : (100 * p.pts) / p.need}%`;
+  row.append(el('span', 'qname', p.level >= p.max ? '🏆 Du har klarat hela passet!' : `Nästa steg ger ${passRewardText(p.steps[p.level], h)}`),
+    el('span', 'qprog', p.level >= p.max ? 'MAX' : `${p.pts}/${p.need}`), bar);
+  box.append(row);
+  const ladder = el('div', 'league-ladder');
+  p.steps.forEach((r, i) => {
+    const step = el('span', `league-step${i < p.level ? ' here' : ''}`, `${i < p.level ? '✓' : i + 1}. ${passRewardText(r, h)}`);
+    if (r.robot) step.style.borderColor = '#ffd93d';
+    ladder.append(step);
+  });
+  box.append(ladder, el('p', 'hint', `Varje match under ${h.name} ger poäng: ${Shared.HPASS_POINTS.loss} för förlust, ${Shared.HPASS_POINTS.win} för vinst och ${Shared.HPASS_POINTS.boss} för vinst mot ${robotById[h.boss].name}.`));
+}
+
 // ---------- Eventen: olika saker olika tider på året ----------
 // Drakfest, påsk, midsommar, sommarlov, halloween och jul (se HOLIDAYS i shared.js). Varje
 // event har en egen plats i staden: en gåva om dagen, eventets boss att slåss mot (varje vinst =
@@ -5167,6 +5267,7 @@ function showHoliday(message) {
   }
   const divine = h.robots.find((r) => robotById[r.id].rarity === 'divine');
   box.append(row, el('p', 'hint', `Robotarna finns bara under ${h.name} — aldrig i vanliga lådor.${divine ? ` ${robotById[divine.id].name} är gudomlig!` : ''}`));
+  renderPass(box, h);
   box.append(el('p', 'quests-title', '📅 Eventen under året'));
   const cal = el('div', 'league-ladder');
   const MON = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
@@ -5429,6 +5530,7 @@ const STATIONS = [
   { id: 'boss', name: 'Mystiska robotar', emoji: '❓', color: '#ff1744', x: 2000, z: 120 },
   { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2220, z: -120 },
   { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2220, z: 120 },
+  { id: 'worldboss', name: 'Världsbossen', emoji: '🌋', color: '#ff5a1f', x: 2110, z: 0 },
 ];
 function hubStations() {
   const h = holidayNow();
@@ -5466,6 +5568,7 @@ const STATION_HINT = {
   wchallenge: 'en ny knasig regel varje vecka — vinn och få ett fint pris',
   masters: 'en mästare för varje typ — samla alla märken!',
   bossrush: 'alla bossar i rad, utan att få tillbaka livet',
+  worldboss: 'alla spelare mot samma jätteboss hela veckan',
 };
 const HUB_HINT = 'Gå med WASD eller piltangenterna. Gå fram till en portal och tryck MELLANSLAG/J.';
 
@@ -5649,6 +5752,7 @@ function enterStation(id) {
     case 'survival': showSurvival(); break;
     case 'minigames': showMinigames(); break;
     case 'editor': showEditor(); break;
+    case 'worldboss': showWorldBoss(); break;
     case 'wchallenge': showWChallenge(); break;
     case 'masters': showMasters(); break;
     case 'bossrush': showBossrush(); break;
@@ -6195,6 +6299,11 @@ function showResult() {
     text = r.won ? `Du besegrade ${r.oppName}!` : `${r.oppName} vann den här gången.`;
   } else if (r.error) {
     text = `Kunde inte spara resultatet: ${r.error}`;
+  } else if (game.worldboss) {
+    const name = robotById[Shared.worldBossOf(game.worldboss)].name;
+    byId('result-title').textContent = r.wbKilled ? 'VÄRLDSBOSSEN FÖLL!' : r.won ? 'WOW, DU VANN!' : 'BRA KÄMPAT!';
+    text = r.wbDmg ? `Du gjorde ${r.wbDmg} skada på ${name}.` : `${name} har redan fallit den här veckan.`;
+    if (r.wbKilled) text += ' Du gav världsbossen det sista slaget! Hämta priset vid Världsbossen i staden.';
   } else if (game.holiday) {
     const h = game.holiday;
     const boss = robotById[h.boss];
@@ -6356,6 +6465,12 @@ function showResult() {
   for (const up of r.seasonUps || []) {
     text += ` 🌟 Säsongsnivå ${up.level}: ${seasonRewardText(up.reward)}!`;
     celebrate(`🌟 SÄSONGSNIVÅ ${up.level}!`, `Du fick ${seasonRewardText(up.reward)}!`, up.level === Shared.SEASON_LEVELS || up.level === 10);
+  }
+  for (const up of r.passUps || []) {
+    const h = holidayNow();
+    if (!h) break;
+    text += ` 🎟 Passet steg ${up.level}: ${passRewardText(up.reward, h)}!`;
+    celebrate(`🎟 ${h.name.toUpperCase()}-PASSET STEG ${up.level}!`, `Du fick ${passRewardText(up.reward, h)}!`, !!up.reward.robot);
   }
   if (r.clanPoints) text += ` Klanen fick ${r.clanPoints} poäng.`;
   for (const q of r.quests || []) text += ` 📜 Uppdrag klart: ${q.name}! +${q.coins} mynt.`;
@@ -7708,7 +7823,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);

@@ -14,12 +14,15 @@ module.exports = dispatch({
       const session = await requireSession(req);
       const { robot, mode } = body;
       const acct = session.user.acct;
-      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday'].includes(mode) ? mode : 'normal';
+      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss'].includes(mode) ? mode : 'normal';
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
         : typeof body.target === 'string' ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
       const match = S.startMatch(acct, robot, wantMode, randomFloat, target);
       if (match.error) throw new HttpError(400, match.error);
+      if (match.worldboss && (Number(await redis.get(`wb:${match.worldboss}:dmg`)) || 0) >= S.WORLDBOSS_HP) {
+        throw new HttpError(400, 'Veckans världsboss har redan fallit! En ny kommer på måndag.');
+      }
       const token = crypto.randomBytes(16).toString('hex');
       await redis.set(`match:${token}`, JSON.stringify({ key: session.key, match, startedAt: Date.now() }), { ex: MATCH_TTL_SECONDS });
       await saveUser(session.key, session.user);
@@ -47,6 +50,8 @@ module.exports = dispatch({
         jumps: Math.floor(Number(rawExtra.jumps)) || 0,
         noPunch: rawExtra.noPunch === true,
         lowHp: rawExtra.lowHp === true,
+        // Världsbossen: man hinner inte göra mer skada än tiden räcker till.
+        wbDmg: Math.min(Math.floor(((Date.now() - entry.startedAt) / 1000) * S.WORLDBOSS_DPS_MAX), Math.floor(Number(rawExtra.wbDmg)) || 0),
       };
       const result = S.finishMatch(session.user.acct, entry.match, won === true, randomFloat, clock().today, perfect === true, extra);
       // Klan: varje vinst ger klanpoäng (mer för svårare motståndare) och lite extra mynt.
@@ -62,8 +67,19 @@ module.exports = dispatch({
         result.coins = (result.coins || 0) + CLAN_BONUS_COINS;
         result.clanPoints = points;
       }
-      // Topplistorna: högsta klarade våningen i tornet, och i veckans torn (en lista per vecka).
       const name = session.user.name;
+      // Världsbossen: skadan dras från det gemensamma livet (bara så länge den lever).
+      if (entry.match.worldboss && result.wbDmg > 0) {
+        const wk = entry.match.worldboss;
+        const total = await redis.incrby(`wb:${wk}:dmg`, result.wbDmg);
+        if (total - result.wbDmg < S.WORLDBOSS_HP) {
+          await redis.zincrby(`wb:${wk}:hit`, result.wbDmg, name);
+          if (total >= S.WORLDBOSS_HP) { result.wbKilled = true; await redis.set(`wb:${wk}:killer`, name, { ex: 21 * 24 * 3600 }); }
+        } else result.wbDmg = 0;
+        await redis.expire(`wb:${wk}:dmg`, 21 * 24 * 3600);
+        await redis.expire(`wb:${wk}:hit`, 21 * 24 * 3600);
+      }
+      // Topplistorna: högsta klarade våningen i tornet, och i veckans torn (en lista per vecka).
       if (result.tower) await redis.zadd('tops:tower', { gt: true }, { score: result.tower, member: name }).catch(() => {});
       if (result.tourneyWon) await redis.zincrby('tops:trophies', 1, name).catch(() => {});
       if (result.lp) await redis.zadd('tops:league', { score: session.user.acct.lp || 0, member: name }).catch(() => {});
