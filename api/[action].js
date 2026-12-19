@@ -308,6 +308,107 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  // Drakägg, cirkusen, trolldrycker, helikoptern, Skattön och Nattmarknaden (se shared.js).
+  'egg-find': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.findEgg(session.user.acct, clock().today, Math.floor(Number(body.i)));
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'hatch-start': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.startHatch(session.user.acct, Date.now());
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'hatch-claim': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.claimHatch(session.user.acct, Date.now(), randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'score-game': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.finishScoreGame(session.user.acct, clock().today, typeof body.id === 'string' ? body.id : '', body.score);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'potion-brew': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.brewPotion(session.user.acct, typeof body.id === 'string' ? body.id : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'potion-set': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.setPotion(session.user.acct, typeof body.id === 'string' ? body.id : null);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'heli-chest': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.heliChest(session.user.acct, clock().today, Math.floor(Number(body.i)));
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'dig': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.digIsland(session.user.acct, clock().today, body.x, body.y);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'night-buy': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.nightBuy(session.user.acct, Date.now(), typeof body.id === 'string' ? body.id : '', randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'night-dice': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.nightDice(session.user.acct, Date.now(), body.bet, randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   // Evolution, smedjan och labyrinten (se shared.js).
   'evolve': {
     method: 'POST',

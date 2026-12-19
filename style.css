@@ -1271,3 +1271,32 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .saga-line { line-height: 1.6; text-align: center; }
 .saga-opts { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .saga-bubble .saga-text { text-align: left; }
+#portal-body, #island-body, #hatchery-body, #circus-body, #lab-body, #heli-body, #nightmarket-body { width: min(920px, 100%); }
+.portal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; width: 100%; }
+.portal-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.18); color: #fff; cursor: pointer; text-shadow: 0 2px 6px rgba(0,0,0,0.6); transition: transform 0.15s, box-shadow 0.15s; font: inherit; }
+.portal-card:hover, .portal-card:focus-visible { transform: translateY(-4px) scale(1.03); box-shadow: 0 0 24px rgba(179,136,255,0.6); }
+.portal-icon { font-size: 54px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5)); }
+.portal-name { font-weight: 800; font-size: 18px; }
+.portal-desc { font-size: 13px; opacity: 0.9; text-align: center; }
+.portal-have { font-size: 12px; margin-top: 4px; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,0.35); }
+.island-canvas, .circus-canvas, .heli-canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 58vh; width: auto; height: auto; border-radius: 12px; border: 2px solid #2a3a5a; }
+.island-canvas { cursor: crosshair; border: 6px solid #8a6a3a; }
+.map-clue { font-size: 17px; padding: 10px 14px; border-radius: 10px; background: #e8d6a8; color: #4a2a08; font-family: Georgia, serif; text-align: center; }
+.incubator { position: relative; width: 170px; height: 170px; margin: 10px auto; border-radius: 50%; background: radial-gradient(circle, #3a2a10 0%, #1a1208 70%); border: 6px solid #8a8f98; display: flex; align-items: center; justify-content: center; }
+.incubator.on { background: radial-gradient(circle, #ffb347 0%, #8a3a08 60%, #2a1004 100%); box-shadow: 0 0 40px rgba(255,150,40,0.6); }
+.incubator-glass { position: absolute; inset: 8px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.35), transparent 40%); pointer-events: none; }
+.incubator-egg { font-size: 70px; }
+.incubator-egg.wobble { animation: egg-wobble 0.5s ease-in-out infinite; }
+@keyframes egg-wobble { 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+.incubator-egg.crack { animation: egg-crack 0.9s ease-out forwards; }
+@keyframes egg-crack { 0% { transform: scale(1); } 50% { transform: scale(1.8); } 100% { transform: scale(2.4); opacity: 0; } }
+.cauldron { font-size: 70px; text-align: center; filter: drop-shadow(0 0 16px #7dff8a); }
+.cauldron.brew { animation: brew 0.9s ease-in-out; }
+@keyframes brew { 20% { transform: rotate(-15deg) scale(1.1); } 40% { transform: rotate(15deg) scale(1.2); filter: drop-shadow(0 0 40px #ff3ee8); } 70% { transform: rotate(-8deg); } }
+.lanterns { font-size: 34px; text-align: center; letter-spacing: 8px; animation: lantern 2s ease-in-out infinite alternate; }
+@keyframes lantern { to { filter: drop-shadow(0 0 14px #ff9a3a); } }
+.dice-table { display: grid; grid-template-columns: auto auto; gap: 6px 14px; align-items: center; justify-content: center; }
+.dice-row { font-size: 54px; line-height: 1; }
+#haunt-overlay { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(circle at 50% 55%, rgba(20,0,40,0.55) 0%, rgba(0,0,0,0.95) 45%); }
+#haunt-overlay::after { content: '👻'; position: absolute; top: 30%; left: 50%; font-size: 90px; animation: ghost-fly 1.6s ease-in-out; opacity: 0.8; }
+@keyframes ghost-fly { from { transform: translateX(-60vw); } to { transform: translateX(40vw); } }

@@ -2139,6 +2139,30 @@
         billboards.push(sign);
         fades.push(sign);
       }
+      // Drakäggen: ett prickigt, glödande ägg i ett rede.
+      const eggs = [];
+      for (const st of info.stations.filter((x) => x.id === 'egg')) {
+        const e = new THREE.Group();
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(16, 20, 14), new THREE.MeshStandardMaterial({ color: '#fff3c4', roughness: 0.4, emissive: '#ffb347', emissiveIntensity: 0.35 }));
+        shell.scale.set(1, 1.35, 1);
+        shell.position.y = 22;
+        e.add(shell);
+        for (let k = 0; k < 7; k++) {
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(3.2, 6, 4), new THREE.MeshBasicMaterial({ color: ['#2fbf6a', '#2a6aff', '#d81b3a'][k % 3] }));
+          const a = k * 2.4;
+          dot.position.set(Math.cos(a) * 14, 22 + Math.sin(k * 1.7) * 14, Math.sin(a) * 14);
+          e.add(dot);
+        }
+        const nest = new THREE.Mesh(new THREE.TorusGeometry(16, 6, 8, 16), new THREE.MeshStandardMaterial({ color: '#8a6a3a', roughness: 0.9 }));
+        nest.rotation.x = Math.PI / 2;
+        nest.position.y = 5;
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(34, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false }));
+        glow.position.y = 22;
+        e.add(nest, glow);
+        e.position.set(wx(st.x), 0, st.z);
+        g.add(e);
+        eggs.push(shell);
+      }
       // Rymdinvasionen: ett flygande tefat ovanför varje UFO-portal.
       const ufos = [];
       for (const st of info.stations.filter((x) => x.id === 'ufo')) {
@@ -2174,7 +2198,7 @@
         billboards.push(plate);
       }
       parent.add(g);
-      hubDeco = { key, group: g, billboards, fades, ufos };
+      hubDeco = { key, group: g, billboards, fades, ufos, eggs };
     }
 
     // Robotar per kämpe (ett Fighter-objekt), plus spökkopior för dash.
@@ -2873,6 +2897,7 @@
         r.material.opacity = 1 - k;
       }
       for (const st of s.stations || []) {
+        if (st.noPortal) continue; // drakägg och UFO:n har egna modeller (ensureHubDeco)
         const m = pools.station.get();
         const u = m.userData;
         m.position.set(wx(st.x), 0, st.z);
@@ -3059,6 +3084,7 @@
         for (const b of hubDeco.billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
         const tt = performance.now() / 1000;
         for (const [k, u] of (hubDeco.ufos || []).entries()) { u.rotation.y = tt * 1.5 + k; u.position.y = 175 + Math.sin(tt * 2 + k) * 10; }
+        for (const [k, e] of (hubDeco.eggs || []).entries()) e.rotation.z = Math.sin(tt * 6 + k) * 0.12; // äggen gungar lite
         for (const f of hubDeco.fades) {
           const d = camera.position.distanceTo(f.position);
           f.material.opacity = Math.max(0, Math.min(1, (d - 140) / 160));

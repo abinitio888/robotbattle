@@ -220,6 +220,16 @@
     spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
     evolve(robot) { return this.harbor((a) => S.evolveRobot(a, robot)); }
     petPlay() { return this.harbor((a) => S.playPet(a, Date.now())); }
+    eggFind(i) { return this.harbor((a) => S.findEgg(a, todayKey(), i)); }
+    hatchStart() { return this.harbor((a) => S.startHatch(a, Date.now())); }
+    hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
+    scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
+    potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    potionSet(id) { return this.harbor((a) => S.setPotion(a, id)); }
+    heliChest(i) { return this.harbor((a) => S.heliChest(a, todayKey(), i)); }
+    dig(x, y) { return this.harbor((a) => S.digIsland(a, todayKey(), x, y)); }
+    nightBuy(id) { return this.harbor((a) => S.nightBuy(a, Date.now(), id, Math.random)); }
+    nightDice(bet) { return this.harbor((a) => S.nightDice(a, Date.now(), bet, Math.random)); }
     carFinish(place, secs) { return this.harbor((a) => S.finishCarRace(a, todayKey(), place, secs)); }
     waterFinish(score) { return this.harbor((a) => S.finishWaterSlide(a, todayKey(), score)); }
     sagaRestart() { return this.harbor((a) => S.sagaRestart(a)); }
@@ -454,6 +464,16 @@
     spinWheel() { return this.api('/api/wheel-spin', {}); }
     evolve(robot) { return this.api('/api/evolve', { robot }); }
     petPlay() { return this.api('/api/pet-play', {}); }
+    eggFind(i) { return this.api('/api/egg-find', { i }); }
+    hatchStart() { return this.api('/api/hatch-start', {}); }
+    hatchClaim() { return this.api('/api/hatch-claim', {}); }
+    scoreGame(id, score) { return this.api('/api/score-game', { id, score }); }
+    potionBrew(id) { return this.api('/api/potion-brew', { id }); }
+    potionSet(id) { return this.api('/api/potion-set', { id }); }
+    heliChest(i) { return this.api('/api/heli-chest', { i }); }
+    dig(x, y) { return this.api('/api/dig', { x, y }); }
+    nightBuy(id) { return this.api('/api/night-buy', { id }); }
+    nightDice(bet) { return this.api('/api/night-dice', { bet }); }
     carFinish(place, secs) { return this.api('/api/car-finish', { place, secs }); }
     waterFinish(score) { return this.api('/api/water-finish', { score }); }
     sagaRestart() { return this.api('/api/saga-restart', {}); }
@@ -672,6 +692,16 @@
     spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
     evolve(robot) { return this.harbor((a) => S.evolveRobot(a, robot)); }
     petPlay() { return this.harbor((a) => S.playPet(a, Date.now())); }
+    eggFind(i) { return this.harbor((a) => S.findEgg(a, todayKey(), i)); }
+    hatchStart() { return this.harbor((a) => S.startHatch(a, Date.now())); }
+    hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
+    scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
+    potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    potionSet(id) { return this.harbor((a) => S.setPotion(a, id)); }
+    heliChest(i) { return this.harbor((a) => S.heliChest(a, todayKey(), i)); }
+    dig(x, y) { return this.harbor((a) => S.digIsland(a, todayKey(), x, y)); }
+    nightBuy(id) { return this.harbor((a) => S.nightBuy(a, Date.now(), id, Math.random)); }
+    nightDice(bet) { return this.harbor((a) => S.nightDice(a, Date.now(), bet, Math.random)); }
     carFinish(place, secs) { return this.harbor((a) => S.finishCarRace(a, todayKey(), place, secs)); }
     waterFinish(score) { return this.harbor((a) => S.finishWaterSlide(a, todayKey(), score)); }
     sagaRestart() { return this.harbor((a) => S.sagaRestart(a)); }
