@@ -216,6 +216,13 @@
     treasureDig(i) { return this.harbor((a) => S.digTreasure(a, todayKey(), i)); }
     cardsStart() { return this.harbor((a) => S.startCards(a, Math.random)); }
     cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
+    rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
+    redeemCode(code) { return this.harbor((a) => S.redeemCode(a, code, Math.random)); }
+    bankMove(n) { return this.harbor((a) => S.bankMove(a, n, todayKey())); }
+    zooSet(ids) { return this.harbor((a) => S.setZoo(a, ids)); }
+    olympicsQuit() { return this.harbor((a) => { a.olympics = null; return {}; }); }
+    async zooVisit() { throw new Error('Logga in för att besöka andras zoo.'); }
+    async zooStar() { throw new Error('Logga in för att ge stjärnor.'); }
     async caveStart() { return this.acctDo(S.startCave(this.acct, Math.random)); }
     async caveLeave() { return this.acctDo(S.leaveCave(this.acct)); }
     async caveChest() {
@@ -427,6 +434,13 @@
     treasureDig(i) { return this.api('/api/treasure-dig', { i }); }
     cardsStart() { return this.api('/api/cards-start', {}); }
     cardsPlay(i) { return this.api('/api/cards-play', { i }); }
+    rocketBuild() { return this.api('/api/rocket-build', {}); }
+    redeemCode(code) { return this.api('/api/code-redeem', { code }); }
+    bankMove(n) { return this.api('/api/bank-move', { n }); }
+    zooSet(ids) { return this.api('/api/zoo-set', { ids }); }
+    olympicsQuit() { return this.api('/api/olympics-quit', {}); }
+    zooVisit(name) { return this.api(`/api/world/zoo?name=${encodeURIComponent(name)}`); }
+    zooStar(name) { return this.api('/api/world/zoo-star', { name }); }
     caveLeave() { return this.api('/api/cave-leave', {}); }
     caveChest() { return this.api('/api/cave-chest', {}); }
     quizNew() { return this.api('/api/quiz-new', {}); }
@@ -623,6 +637,13 @@
     treasureDig(i) { return this.harbor((a) => S.digTreasure(a, todayKey(), i)); }
     cardsStart() { return this.harbor((a) => S.startCards(a, Math.random)); }
     cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
+    rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
+    redeemCode(code) { return this.harbor((a) => S.redeemCode(a, code, Math.random)); }
+    bankMove(n) { return this.harbor((a) => S.bankMove(a, n, todayKey())); }
+    zooSet(ids) { return this.harbor((a) => S.setZoo(a, ids)); }
+    olympicsQuit() { return this.harbor((a) => { a.olympics = null; return {}; }); }
+    async zooVisit() { throw new Error('Logga in för att besöka andras zoo.'); }
+    async zooStar() { throw new Error('Logga in för att ge stjärnor.'); }
     async caveStart() { return this.acctDo(S.startCave(this.acct, Math.random)); }
     async caveLeave() { return this.acctDo(S.leaveCave(this.acct)); }
     async caveChest() {

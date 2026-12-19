@@ -239,6 +239,32 @@ module.exports = dispatch({
       return { friends: await friendList(session) };
     },
   },
+  // Robotzoot: titta på någons zoo (?name=) och ge en stjärna — en per besökare och dag.
+  zoo: {
+    method: 'GET',
+    async handler(req) {
+      const key = friendKey((req.query || {}).name);
+      const user = key && (await getUser(key));
+      if (!user) throw new HttpError(404, 'Det finns ingen spelare som heter så.');
+      const stars = Number(await redis.get(`zoostars:${key}`)) || 0;
+      return { name: user.name, zoo: (user.acct && user.acct.zoo) || [], stars };
+    },
+  },
+  'zoo-star': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const key = friendKey(body.name);
+      if (!key || !(await getUser(key))) throw new HttpError(404, 'Det finns ingen spelare som heter så.');
+      if (key === session.key) throw new HttpError(400, 'Du kan inte ge stjärnor till ditt eget zoo!');
+      const day = new Date().toISOString().slice(0, 10);
+      const added = await redis.sadd(`zoostar:${key}:${day}`, session.key);
+      if (!added) throw new HttpError(409, 'Du har redan gett en stjärna i dag. Kom tillbaka i morgon!');
+      await redis.expire(`zoostar:${key}:${day}`, 2 * 24 * 3600);
+      const stars = await redis.incr(`zoostars:${key}`);
+      return { stars };
+    },
+  },
   'friend-add': {
     method: 'POST',
     async handler(req, res, body) {

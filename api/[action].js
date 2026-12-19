@@ -211,6 +211,21 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  // Rymdhamnen: raketen, hemliga koder, banken, zoot och olympiaden (se shared.js).
+  'rocket-build': { method: 'POST', handler: acctAction((acct) => S.buildRocket(acct)) },
+  'code-redeem': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.redeemCode(session.user.acct, body.code, randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'bank-move': { method: 'POST', handler: acctAction((acct, body) => S.bankMove(acct, body.n, clock().today)) },
+  'zoo-set': { method: 'POST', handler: acctAction((acct, body) => S.setZoo(acct, body.ids)) },
+  'olympics-quit': { method: 'POST', handler: acctAction((acct) => { acct.olympics = null; return {}; }) },
   'cards-start': {
     method: 'POST',
     async handler(req, res, body) {
