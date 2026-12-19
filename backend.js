@@ -219,6 +219,14 @@
     rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
     spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
     evolve(robot) { return this.harbor((a) => S.evolveRobot(a, robot)); }
+    petPlay() { return this.harbor((a) => S.playPet(a, Date.now())); }
+    carFinish(place, secs) { return this.harbor((a) => S.finishCarRace(a, todayKey(), place, secs)); }
+    waterFinish(score) { return this.harbor((a) => S.finishWaterSlide(a, todayKey(), score)); }
+    sagaRestart() { return this.harbor((a) => S.sagaRestart(a)); }
+    // Utan inloggning är man ensam i staden: varje UFO räknas som fem (fem UFO:n räcker för lådan).
+    invasionClaim() { return this.harbor((a) => { const inv = S.invasionAt(Date.now()); return S.claimInvasion(a, inv.slot, S.ufoHits(a, inv.slot).length * Math.ceil(S.INVASION_GOAL / 6)); }); }
+    async invasion() { const inv = S.invasionAt(Date.now()); return { slot: inv.slot, count: S.ufoHits(this.acct, inv.slot).length * Math.ceil(S.INVASION_GOAL / 6), goal: S.INVASION_GOAL }; }
+    async champion() { const w = S.champWeekend(Date.now()); const st = S.champState(this.acct, w.key); return { active: w.active, key: w.key, top: st.played ? [{ name: 'Du', points: st.points }] : [], statue: null, local: true }; }
     forge(id) { return this.harbor((a) => S.forgeItem(a, id)); }
     melt(robot) { return this.harbor((a) => S.meltRobot(a, robot)); }
     mazeClaim() { return this.harbor((a) => S.claimMaze(a, todayKey())); }
@@ -445,6 +453,13 @@
     rocketBuild() { return this.api('/api/rocket-build', {}); }
     spinWheel() { return this.api('/api/wheel-spin', {}); }
     evolve(robot) { return this.api('/api/evolve', { robot }); }
+    petPlay() { return this.api('/api/pet-play', {}); }
+    carFinish(place, secs) { return this.api('/api/car-finish', { place, secs }); }
+    waterFinish(score) { return this.api('/api/water-finish', { score }); }
+    sagaRestart() { return this.api('/api/saga-restart', {}); }
+    invasionClaim() { return this.api('/api/invasion-claim', {}); }
+    invasion() { return this.api('/api/world/invasion'); }
+    champion() { return this.api('/api/world/champion'); }
     forge(id) { return this.api('/api/forge', { id }); }
     melt(robot) { return this.api('/api/melt', { robot }); }
     mazeClaim() { return this.api('/api/maze-claim', {}); }
@@ -656,6 +671,14 @@
     rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
     spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
     evolve(robot) { return this.harbor((a) => S.evolveRobot(a, robot)); }
+    petPlay() { return this.harbor((a) => S.playPet(a, Date.now())); }
+    carFinish(place, secs) { return this.harbor((a) => S.finishCarRace(a, todayKey(), place, secs)); }
+    waterFinish(score) { return this.harbor((a) => S.finishWaterSlide(a, todayKey(), score)); }
+    sagaRestart() { return this.harbor((a) => S.sagaRestart(a)); }
+    // Utan inloggning är man ensam i staden: varje UFO räknas som fem (fem UFO:n räcker för lådan).
+    invasionClaim() { return this.harbor((a) => { const inv = S.invasionAt(Date.now()); return S.claimInvasion(a, inv.slot, S.ufoHits(a, inv.slot).length * Math.ceil(S.INVASION_GOAL / 6)); }); }
+    async invasion() { const inv = S.invasionAt(Date.now()); return { slot: inv.slot, count: S.ufoHits(this.acct, inv.slot).length * Math.ceil(S.INVASION_GOAL / 6), goal: S.INVASION_GOAL }; }
+    async champion() { const w = S.champWeekend(Date.now()); const st = S.champState(this.acct, w.key); return { active: w.active, key: w.key, top: st.played ? [{ name: 'Du', points: st.points }] : [], statue: null, local: true }; }
     forge(id) { return this.harbor((a) => S.forgeItem(a, id)); }
     melt(robot) { return this.harbor((a) => S.meltRobot(a, robot)); }
     mazeClaim() { return this.harbor((a) => S.claimMaze(a, todayKey())); }

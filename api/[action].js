@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const {
   dispatch, acctAction, requireSession, getUser, saveUser, makePassword, checkPassword,
   validateCredentials, createSession, destroySession, cookieHeader, tooMany, acctView,
-  clock, randomFloat, S, HttpError,
+  clock, randomFloat, S, HttpError, redis,
 } = require('./_lib.js');
 
 function dummyScrypt() {
@@ -252,6 +252,57 @@ module.exports = dispatch({
     async handler(req, res, body) {
       const session = await requireSession(req);
       const r = S.enterSecretRoom(session.user.acct, typeof body.id === 'string' ? body.id : '', clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  // Husdjur, racerbanan, vattenlandet, berättelsen och rymdinvasionen (se shared.js).
+  'pet-play': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.playPet(session.user.acct, Date.now());
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'car-finish': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.finishCarRace(session.user.acct, clock().today, body.place, body.secs);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'water-finish': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.finishWaterSlide(session.user.acct, clock().today, body.score);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'saga-restart': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.sagaRestart(session.user.acct);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'invasion-claim': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.claimInvasion(session.user.acct, S.invasionAt(Date.now()).slot, Number(await redis.get(`invasion:${S.invasionAt(Date.now()).slot}`)) || 0);
       if (r.error) throw new HttpError(400, r.error);
       await saveUser(session.key, session.user);
       return { acct: acctView(session.user), r };

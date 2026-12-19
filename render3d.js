@@ -951,6 +951,39 @@
     }
   }
 
+  function buildCar(def, parent) {
+    const car = new THREE.Group();
+    const paint = new THREE.MeshStandardMaterial({ color: def.accent, metalness: 0.7, roughness: 0.25, envMap: ENV_TEX });
+    const black = new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.6 });
+    const glass = new THREE.MeshBasicMaterial({ color: def.eye, transparent: true, opacity: 0.35 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(120, 22, 62), paint);
+    body.position.y = 22;
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(34, 14, 58), paint);
+    nose.position.set(68, 18, 0);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(4, 22, 54), glass);
+    shield.position.set(34, 42, 0);
+    shield.rotation.z = -0.5;
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(14, 4, 66), black);
+    spoiler.position.set(-62, 48, 0);
+    const light = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 50), new THREE.MeshBasicMaterial({ color: '#fff6c0' }));
+    light.position.set(86, 20, 0);
+    const neon = new THREE.Mesh(new THREE.BoxGeometry(124, 2, 66), new THREE.MeshBasicMaterial({ color: def.eye, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+    neon.position.y = 8;
+    car.add(body, nose, shield, spoiler, light, neon);
+    const wheels = [];
+    for (const [x, z] of [[44, 32], [44, -32], [-44, 32], [-44, -32]]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 10, 14), black);
+      w.rotation.x = Math.PI / 2;
+      w.position.set(x, 13, z);
+      const hub = new THREE.Mesh(new THREE.BoxGeometry(14, 3, 11), paint);
+      w.add(hub);
+      car.add(w);
+      wheels.push(w);
+    }
+    car.userData.wheels = wheels;
+    parent.add(car);
+    return car;
+  }
   function buildRobot(def) {
     const M = makeMaterials(def);
     const root = new THREE.Group();
@@ -1260,6 +1293,12 @@
       yaw = face + (Math.cos(face) >= 0 ? -0.35 : 0.35);
     }
     rig.root.rotation.y = yaw;
+    // Robotbilen (i staden, tangenten B): en sportbil runt benen.
+    if (p.car && !rig.car) rig.car = buildCar(def, rig.root);
+    if (rig.car) {
+      rig.car.visible = !!p.car;
+      if (p.car) for (const w of rig.car.userData.wheels) w.rotation.z -= (p.moving ? 0.5 : 0);
+    }
     rig.inner.scale.setScalar(def.scale * (p.sizeMul || 1));
     rig.inner.rotation.z = p.dead ? 1.35 : p.hurt ? 0.16 : 0;
 
@@ -1973,7 +2012,7 @@
     }
     let hubDeco = null;
     function ensureHubDeco(info) {
-      const key = JSON.stringify([info.season, info.districts.map((d) => d.name + d.from), info.stations.map((s) => s.id + s.name + s.x + s.z)]);
+      const key = JSON.stringify([info.season, info.statue && info.statue.name + info.statue.robot, info.districts.map((d) => d.name + d.from), info.stations.map((s) => s.id + s.name + s.x + s.z)]);
       if (hubDeco && hubDeco.key === key) return;
       const parent = arenas.hub.group;
       if (hubDeco) parent.remove(hubDeco.group);
@@ -2100,8 +2139,42 @@
         billboards.push(sign);
         fades.push(sign);
       }
+      // Rymdinvasionen: ett flygande tefat ovanför varje UFO-portal.
+      const ufos = [];
+      for (const st of info.stations.filter((x) => x.id === 'ufo')) {
+        const u = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.SphereGeometry(48, 24, 10), new THREE.MeshStandardMaterial({ color: '#c0c8d8', metalness: 0.9, roughness: 0.25, envMap: ENV_TEX }));
+        hull.scale.set(1, 0.28, 1);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(20, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7dff8a', transparent: true, opacity: 0.7 }));
+        dome.position.y = 8;
+        const beam = new THREE.Mesh(new THREE.ConeGeometry(42, 150, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#7dff8a', transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        beam.position.y = -78;
+        u.add(hull, dome, beam);
+        for (let k = 0; k < 8; k++) {
+          const l = new THREE.Mesh(new THREE.SphereGeometry(3.5, 6, 4), new THREE.MeshBasicMaterial({ color: k % 2 ? '#ffd93d' : '#ff3ee8' }));
+          l.position.set(Math.cos(k * Math.PI / 4) * 44, 0, Math.sin(k * Math.PI / 4) * 44);
+          u.add(l);
+        }
+        u.position.set(wx(st.x), 175, st.z);
+        g.add(u);
+        ufos.push(u);
+      }
+      // Helgmästarens guldstaty på Torget.
+      if (info.statue && info.statue.def) {
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(55, 65, 40, 24), new THREE.MeshStandardMaterial({ color: '#e8e4dc', roughness: 0.5 }));
+        ped.position.set(wx(info.statue.x), 20, info.statue.z);
+        const gold = buildRobot({ ...info.statue.def, color: '#e6b422', accent: '#b8860b', eye: '#fff6c0', skin: { mat: { metalness: 0.95, roughness: 0.22, tint: 0.3 } } });
+        gold.root.position.set(wx(info.statue.x), 40, info.statue.z);
+        gold.inner.scale.setScalar((info.statue.def.scale || 1) * 1.6);
+        gold.root.rotation.y = -0.4;
+        const mat = new THREE.MeshBasicMaterial({ map: signTexture('🏆', `Helgmästare: ${info.statue.name}`, '#ffd93d', true), transparent: true, side: THREE.DoubleSide });
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(190, 46), mat);
+        plate.position.set(wx(info.statue.x), 300, info.statue.z);
+        g.add(ped, gold.root, plate);
+        billboards.push(plate);
+      }
       parent.add(g);
-      hubDeco = { key, group: g, billboards, fades };
+      hubDeco = { key, group: g, billboards, fades, ufos };
     }
 
     // Robotar per kämpe (ett Fighter-objekt), plus spökkopior för dash.
@@ -2187,6 +2260,7 @@
       g.visible = true;
       g.position.set(wx(pet.x), wy(pet.y), pet.z);
       g.rotation.y = pet.facing > 0 ? 0 : Math.PI;
+      g.scale.setScalar(pet.scale || 1); // husdjuret växer (se PET_STAGES)
       const { legs, wings, tail } = g.userData;
       const swing = pet.moving ? Math.sin(pet.t * 18) * 0.6 : 0;
       legs.forEach((l, i) => { l.rotation.z = i % 2 ? swing : -swing; });
@@ -2983,6 +3057,8 @@
         ensureHubDeco(s.hub);
         // Portalskyltarna vänder sig alltid mot kameran, så att de aldrig syns bakifrån.
         for (const b of hubDeco.billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
+        const tt = performance.now() / 1000;
+        for (const [k, u] of (hubDeco.ufos || []).entries()) { u.rotation.y = tt * 1.5 + k; u.position.y = 175 + Math.sin(tt * 2 + k) * 10; }
         for (const f of hubDeco.fades) {
           const d = camera.position.distanceTo(f.position);
           f.material.opacity = Math.max(0, Math.min(1, (d - 140) / 160));

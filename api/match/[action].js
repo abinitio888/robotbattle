@@ -34,10 +34,10 @@ module.exports = dispatch({
       const session = await requireSession(req);
       const { robot, mode } = body;
       const acct = session.user.acct;
-      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics'].includes(mode) ? mode : 'normal';
+      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics', 'saga', 'ufo', 'champ'].includes(mode) ? mode : 'normal';
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
-        : typeof body.target === 'string' ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
+        : typeof body.target === 'string' || Number.isInteger(body.target) ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
       const match = mode === 'raid' ? await raidMatch(session, robot, body.target) : S.startMatch(acct, robot, wantMode, randomFloat, target);
       if (match.error) throw new HttpError(400, match.error);
       if (match.worldboss && (Number(await redis.get(`wb:${match.worldboss}:dmg`)) || 0) >= S.WORLDBOSS_HP) {
@@ -88,6 +88,18 @@ module.exports = dispatch({
         result.clanPoints = points;
       }
       const name = session.user.name;
+      // Rymdinvasionen: varje besegrat UFO räknas för hela staden.
+      if (result.ufo) {
+        await redis.incr(`invasion:${result.ufo.slot}`);
+        await redis.expire(`invasion:${result.ufo.slot}`, 3 * 3600);
+      }
+      // Helgmästerskapet: poängen till helgens topplista, och vilken robot man spelade med (statyn).
+      if (result.champ && entry.match.champ) {
+        const ck = entry.match.champ.key;
+        await redis.zadd(`champ:${ck}`, { score: result.champ.points, member: name });
+        await redis.set(`champbot:${ck}:${name.toLowerCase()}`, entry.match.robot, { ex: 30 * 24 * 3600 });
+        await redis.expire(`champ:${ck}`, 30 * 24 * 3600);
+      }
       // Raid: vinst ger mynt; kompisen får se vem som raidade (raidlog), men förlorar ingenting.
       if (entry.match.raid) {
         const day = raidDay();

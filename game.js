@@ -2333,6 +2333,7 @@ const following = () => !!r3d && cameraMode !== 'side';
 function walkerPose(p) {
   const pose = fighterPose(p);
   if (following()) { pose.aimX = Math.cos(heading); pose.aimZ = Math.sin(heading); }
+  pose.car = !!p.car; // robotbilen i staden
   return pose;
 }
 
@@ -2370,6 +2371,7 @@ window.addEventListener('keydown', (e) => {
     const onButton = e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT');
     if (e.code === 'KeyM' && !(e.target && e.target.tagName === 'INPUT')) toggleSound();
     if (e.code === 'KeyV' && !(e.target && e.target.tagName === 'INPUT')) cycleCamera();
+    if (e.code === 'KeyB' && game.phase === 'hub') toggleHubCar();
     if (e.code === 'Enter' && !onButton) onEnter();
     const locked = (game.stake || game.online) && (game.phase === 'intro' || game.phase === 'fight');
     if (e.code === 'KeyT' && game.phase === 'hub') { e.preventDefault(); showTravel(); } // annars hamnar ett t i sökrutan
@@ -2488,6 +2490,12 @@ const screens = {
   school: document.getElementById('screen-school'),
   secret: document.getElementById('screen-secret'),
   evolab: document.getElementById('screen-evolab'),
+  boat: document.getElementById('screen-boat'),
+  pethome: document.getElementById('screen-pethome'),
+  carRace: document.getElementById('screen-carRace'),
+  water: document.getElementById('screen-water'),
+  saga: document.getElementById('screen-saga'),
+  champ: document.getElementById('screen-champ'),
   forge: document.getElementById('screen-forge'),
   metro: document.getElementById('screen-metro'),
   maze: document.getElementById('screen-maze'),
@@ -2666,13 +2674,18 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.oceanFight = game.monster && !!(robotById[started.match.opp] || {}).ocean;
   game.moonFight = game.monster && !!(robotById[started.match.opp] || {}).moonMonster;
   game.olympics = started.match.olympics !== undefined;
+  game.volcanoFight = game.monster && !!(robotById[started.match.opp] || {}).volcanoMonster;
+  game.saga = started.match.saga || null;
+  game.ufo = started.match.ufo || null;
+  game.champ = started.match.champ || null;
+  game.eruptT = 5;
   game.holiday = started.match.holiday ? Shared.holidayById[started.match.holiday] : null;
   game.bossTime = 0;
   game.mode = game.stake ? 'stake' : 'normal';
   // Banan slumpas lokalt för matcher mot AI — den påverkar inte ekonomin eller vem som vinner,
   // bara känslan i just den matchen, så den behöver inte vara server-synkad som i vänmatcher.
   // Monstervärlden har sin egen, fasta bana i stället för en slumpad — "en annan värld".
-  game.arena = game.moonFight ? arenaById.manen : game.oceanFight ? arenaById.havet : game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : Shared.pickArena(Math.random);
+  game.arena = game.volcanoFight ? arenaById.vulkanon : game.ufo ? arenaById.space : game.moonFight ? arenaById.manen : game.oceanFight ? arenaById.havet : game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : Shared.pickArena(Math.random);
   if (game.nextArena) { game.arena = game.nextArena; game.nextArena = null; }
   game.mini = started.match.mini || null;
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
@@ -2710,12 +2723,12 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.oceanBoss || oppDef.moonBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event || game.worldboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!oppDef.volcanoBoss || (game.saga && !!Shared.SAGA[game.saga.ch - 1].boss) || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2741,6 +2754,10 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   hud.nameAi.textContent = game.event ? `👹 JÄTTEBOSSEN · ${aDef.name}`
     : game.worldboss ? `🌋 VÄRLDSBOSSEN · ${aDef.name}`
     : game.raid ? `⚔ RAID · ${game.raid}s ${aDef.name}`
+    : game.saga ? `📖 KAPITEL ${game.saga.ch} · ${aDef.name}`
+    : game.ufo ? `🛸 UFO-INVASION · ${aDef.name}`
+    : game.champ ? `🏆 HELGMÄSTERSKAPET · match ${game.champ.n + 1}/${Shared.CHAMP_MATCHES}`
+    : game.volcanoFight ? (oppDef.volcanoBoss ? `🌋 VULKANÖNS BOSS · ${aDef.name}` : `🌋 LAVAMONSTER · ${aDef.name}`)
     : game.moonFight ? (oppDef.moonBoss ? `🌙 MÅNENS BOSS · ${aDef.name}` : `🌙 MÅNMONSTER · ${aDef.name}`)
     : game.oceanFight ? (oppDef.oceanBoss ? `🌊 HAVETS BOSS · ${aDef.name}` : `🌊 HAVSMONSTER · ${aDef.name}`)
     : game.cave ? (game.cave.room === 'boss' ? `💀 GROTTBOSSEN · ${aDef.name}` : `🕳 GROTTAN RUM ${game.cave.at + 1}/${Shared.CAVE_ROOMS} · ${aDef.name}`)
@@ -3171,7 +3188,8 @@ const PET_STATS = {
 function setupPet() {
   const id = game.acct.pet;
   const p = game.player;
-  game.pet = id && PET_STATS[id] && !game.mini ? { id, x: p.x - 50, y: FLOOR, z: p.z + 40, t: 0, cd: 2, facing: 1, moving: false } : null;
+  const ps = Shared.PET_STAGES[Shared.petStage((game.acct.petXp || {})[id])];
+  game.pet = id && PET_STATS[id] && !game.mini ? { id, x: p.x - 50, y: FLOOR, z: p.z + 40, t: 0, cd: 2, facing: 1, moving: false, mul: ps.mul, scale: ps.scale } : null;
 }
 function updatePet(dt) {
   const pet = game.pet;
@@ -3209,13 +3227,13 @@ function updatePet(dt) {
     pet.facing = dir;
     const dxe = Math.max(60, Math.abs(e.x - pet.x));
     game.projectiles.push({ owner: p, x: pet.x + dir * 20, y: pet.y, z: pet.z, vx: dir * 700, vz: clamp((e.z - pet.z) * 700 / dxe, -400, 400),
-      vy: clamp(((e.y - e.h * 0.5) - pet.y) * 700 / dxe, -400, 400), dmg: st.dmg, r: 10, color: '#ff6b3d', knock: 120 });
+      vy: clamp(((e.y - e.h * 0.5) - pet.y) * 700 / dxe, -400, 400), dmg: st.dmg * (pet.mul || 1), r: 10 * (pet.scale || 1), color: '#ff6b3d', knock: 120 });
     sparks(pet.x + dir * 20, pet.y, '#ff6b3d', 6, pet.z);
   } else if (Math.abs(e.x - pet.x) < e.w / 2 + st.reach && Math.abs(e.z - pet.z) < 50 && e.y > FLOOR - 80) {
     pet.cd = st.cd;
     pet.facing = Math.sign(e.x - pet.x) || 1;
     pet.bite = 0.2;
-    if (hurt(e, st.dmg, pet.facing, 120, p)) {
+    if (hurt(e, st.dmg * (pet.mul || 1), pet.facing, 120, p)) {
       sparks(e.x, e.y - 20, st.freeze ? '#bfe8ff' : '#ffffff', 8, e.z);
       if (st.freeze) e.frozenT = Math.max(e.frozenT || 0, 0.5); // pingvinen fryser lite
     }
@@ -3970,7 +3988,15 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.raid) {
+  if (game.saga) {
+    showSaga();
+  } else if (game.champ) {
+    showChamp();
+  } else if (game.ufo) {
+    showHub();
+  } else if (game.volcanoFight) {
+    showVolcano();
+  } else if (game.raid) {
     showFriends();
   } else if (game.moonFight) {
     showMoon();
@@ -4038,7 +4064,8 @@ const byId = (id) => document.getElementById(id);
 // Eventet som pågår just nu, eller null (kontot vet vilken dag det är, se view() i shared.js).
 const holidayNow = () => (game.acct && game.acct.holiday) || null;
 // Vad som faller från himlen (snö, blomblad, löv...) under eventet, eller i en snöstorm.
-const fallNow = () => (game.weather === 'snow' ? { color: '#ffffff', size: 6, speed: 50 } : (holidayNow() && holidayNow().fall) || null);
+const EMBERS = { color: '#ff7a1a', size: 5, speed: -45 }; // glöd som stiger på Vulkanön
+const fallNow = () => (game.arena && game.arena.id === 'vulkanon' ? EMBERS : game.weather === 'snow' ? { color: '#ffffff', size: 6, speed: 50 } : (holidayNow() && holidayNow().fall) || null);
 
 // Jokerroboten heter "???" tills man döper den själv — och då bara för EN:s egen samling, inte
 // för en motståndares likadana robot (vars namn man inte känner till).
@@ -6438,6 +6465,7 @@ function updateHubPet(dt) {
   if (!id || !PET_STATS[id]) { hub.pet = null; return; }
   const p = hub.player;
   if (!hub.pet || hub.pet.id !== id) hub.pet = { id, x: p.x - 50, y: FLOOR, z: p.z + 30, t: 0, cd: 0, facing: 1, moving: false };
+  hub.pet.scale = Shared.PET_STAGES[Shared.petStage((game.acct.petXp || {})[id])].scale;
   const pet = hub.pet;
   const st = PET_STATS[id];
   pet.t += dt;
@@ -6960,6 +6988,662 @@ const SEASON_TEXT = { winter: ' ❄ Det är vinter i Robotstaden.', spring: ' �
 async function raidFriend(name) {
   Sound.challenge && Sound.challenge();
   await startMatch('raid', name);
+}
+
+// ---------- Vulkanön ----------
+// Båten i Hamnen tar dig till Vulkanön: lavamonster, eldstormar och Vulkandraken. Vulkanöns
+// robotar (volcano: true) finns bara här.
+function showBoat() {
+  if (!game.acct) return;
+  game.phase = 'boat';
+  showScreen('boat');
+  byId('boat-status').textContent = '';
+  const box = byId('boat-body');
+  box.replaceChildren();
+  box.append(el('p', 'rocket-art', '⛵🌋'));
+  box.append(el('p', 'hint', `Kapten Rost seglar dig gratis till Vulkanön! Där bor lavamonster och den farliga Vulkandraken. Se upp: då och då kommer en eldstorm med glödande stenar. Varje vinst mot ett lavamonster ger ${Math.round(Shared.VOLCANO_ROBOT_CHANCE * 100)} % chans till en vulkanrobot, och Vulkandraken ${Math.round(Shared.VOLCANO_BOSS_CHANCE * 100)} % chans till Obsidianen eller den gudomliga Eldgudinnan!`));
+  const picks = el('div', 'zoo-picks');
+  for (const def of ROBOTS.filter((r) => r.volcano)) {
+    const have = invCount(def.id) > 0;
+    picks.append(el('span', `gf-chip${have ? ' on' : ''}`, `${have ? '✅' : '❔'} ${have ? def.name : '???'} (${Shared.RARITY[def.rarity].label})`));
+  }
+  box.append(picks);
+  box.append(worldButton('⛵ Segla till Vulkanön!', showVolcano));
+}
+byId('btn-boat-back').addEventListener('click', showHub);
+function showVolcano() {
+  if (!game.acct) return;
+  byId('btn-explore-back').hidden = false;
+  byId('btn-travel').hidden = true;
+  game.phase = 'monsters';
+  game.arena = arenaById.vulkanon;
+  showArenaLabel(game.arena);
+  const list = ROBOTS.filter((r) => r.volcanoMonster && !r.volcanoBoss);
+  const boss = ROBOTS.find((r) => r.volcanoBoss);
+  const player = new Fighter(applyEquipment(myDef(robotById[game.selectedId])), 60, 1);
+  player.z = DEPTH * 0.6;
+  heading = 0;
+  const monsters = list.map((def, i) => {
+    const m = new Fighter(def, 230 + (i * (W - 460)) / Math.max(1, list.length - 1), -1);
+    m.z = [0.3, -0.45, 0.4][i % 3] * DEPTH;
+    return m;
+  });
+  const drake = new Fighter(boss, W * 0.75, -1);
+  drake.z = -DEPTH * 0.85;
+  monsters.push(drake);
+  game.explore = { player, monsters, near: null, attackHeld: true, volcano: true };
+  byId('explore-bar').hidden = false;
+  byId('explore-hint').textContent = 'Välkommen till Vulkanön! Marken är het. Vulkandraken väntar längst in.';
+  showScreen(null);
+}
+// Eldstormen: under en strid på Vulkanön regnar det glödande stenar på båda kämparna ibland.
+function updateEruption(dt) {
+  if (!game.volcanoFight || !game.player || !game.ai) return;
+  game.eruptT = (game.eruptT === undefined ? 6 : game.eruptT) - dt;
+  if (game.eruptT > 0) return;
+  game.eruptT = 8;
+  game.shake = Math.max(game.shake || 0, 0.35);
+  for (let i = 0; i < 3; i++) {
+    game.meteors.push({ owner: game.ai, t: -i * 0.35, delay: 1, x: 0, z: 0, dmg: 6, locked: false, boom: -1 });
+    game.meteors.push({ owner: game.player, t: -i * 0.35 - 0.15, delay: 1, x: 0, z: 0, dmg: 6, locked: false, boom: -1 });
+  }
+}
+
+// ---------- Husdjurshagen ----------
+// Husdjuren växer: lek med dem (en gång var 20:e minut) och vinn matcher med dem.
+const petNameOf = (id, xp) => Shared.PET_NAMES[id][Shared.petStage(xp)];
+function petInfo(id) {
+  const xp = (game.acct.petXp || {})[id] || 0;
+  const stage = Shared.petStage(xp);
+  return { xp, stage, st: Shared.PET_STAGES[stage], next: Shared.PET_STAGES[stage + 1], name: Shared.PET_NAMES[id][stage] };
+}
+function showPetHome(message) {
+  if (!game.acct) return;
+  game.phase = 'pethome';
+  showScreen('pethome');
+  byId('pethome-status').textContent = message || '';
+  const box = byId('pethome-body');
+  box.replaceChildren();
+  const owned = game.acct.pets || [];
+  if (!owned.length) { box.append(el('p', 'hint', 'Du har inga husdjur än. Köp ett i Butiken på Torget — sedan kan du leka med det här så att det växer!')); return; }
+  box.append(el('p', 'hint', `Lek med ditt husdjur (+${Shared.PET_PLAY_XP} XP var 20:e minut) och vinn matcher med det (+1 XP). Vid ${Shared.PET_STAGES[1].xp} XP växer det, och vid ${Shared.PET_STAGES[2].xp} XP blir det sin största form — större, starkare och med nytt namn!`));
+  for (const id of owned) {
+    const d = Shared.petById[id];
+    const inf = petInfo(id);
+    const active = game.acct.pet === id;
+    const row = el('div', `pet-row${active ? ' active' : ''}`);
+    const pic = el('div', `pet-pic stage${inf.stage}`, d.icon);
+    const info = el('div', 'evo-info');
+    info.append(el('div', 'name', `${inf.name} ${'⭐'.repeat(inf.stage + 1)}`));
+    const bar = el('div', 'pet-bar');
+    const fill = el('div', 'pet-fill');
+    fill.style.width = `${inf.next ? Math.round(((inf.xp - inf.st.xp) / (inf.next.xp - inf.st.xp)) * 100) : 100}%`;
+    bar.append(fill);
+    info.append(bar, el('div', 'stats', inf.next ? `${inf.xp} / ${inf.next.xp} XP till ${Shared.PET_NAMES[id][inf.stage + 1]}` : `${inf.xp} XP — största formen! Gör ${Math.round(inf.st.mul * 100)} % skada.`));
+    const btns = el('div', 'buttons');
+    if (!active) btns.append(worldButton('🐾 Ta med', async () => { try { applyAcct((await net.setPet(id)).acct); showPetHome(`${inf.name} följer med dig nu!`); } catch (e) { showPetHome(e.message); } }, { secondary: true }));
+    const wait = (game.acct.petPlay && game.acct.petPlay[id] || 0) + Shared.PET_PLAY_MS - Date.now();
+    btns.append(worldButton(wait > 0 ? `😴 Vilar (${Math.ceil(wait / 60000)} min)` : '🎾 Lek!', () => playWithPet(id, pic), { disabled: wait > 0 }));
+    info.append(btns);
+    row.append(pic, info);
+    box.append(row);
+  }
+}
+async function playWithPet(id, pic) {
+  try {
+    if (game.acct.pet !== id) applyAcct((await net.setPet(id)).acct);
+    const r = await net.petPlay();
+    applyAcct(r.acct);
+    // Bollen studsar och husdjuret hoppar efter den.
+    const ball = el('div', 'pet-ball', '🎾');
+    pic.append(ball);
+    pic.classList.add('playing');
+    for (let i = 0; i < 6; i++) setTimeout(() => pic.append(Object.assign(el('span', 'pet-heart', '💖'), { style: `left:${20 + Math.random() * 60}%` })), i * 200);
+    Sound.quest && Sound.quest();
+    setTimeout(() => {
+      if (r.r.grew) celebrate('🐾 DITT HUSDJUR VÄXTE!', `Det är nu ${r.r.grew}!`, true);
+      showPetHome(r.r.grew ? `🎉 Wow! Det växte till ${r.r.grew}!` : `🎾 Så kul! +${Shared.PET_PLAY_XP} XP.`);
+    }, 1600);
+  } catch (e) { showPetHome(e.message); }
+}
+byId('btn-pethome-back').addEventListener('click', showHub);
+
+// ---------- Robotens berättelse ----------
+// Ett äventyr i kapitel: pratbubblor (en i taget, med skrivmaskinseffekt), ett val och en strid.
+let sagaTyping = null;
+function showSaga(message) {
+  if (!game.acct) return;
+  game.phase = 'saga';
+  showScreen('saga');
+  byId('saga-status').textContent = message || '';
+  const box = byId('saga-body');
+  box.replaceChildren();
+  const ch = game.acct.saga || 1;
+  const map = el('div', 'story-map');
+  Shared.SAGA.forEach((c, i) => {
+    const n = i + 1;
+    const dot = el('span', `story-dot${n < ch ? ' done' : n === ch ? ' now' : ''}`, n < ch ? '✓' : c.boss ? '💀' : String(n));
+    dot.title = c.title;
+    map.append(dot);
+  });
+  box.append(map);
+  if (ch > Shared.SAGA_TOP) {
+    const last = Shared.SAGA[Shared.SAGA_TOP - 1];
+    box.append(el('h3', 'saga-title', '🏆 Slut — du räddade Stjärnkristallen!'));
+    box.append(el('p', 'saga-line', last.opts[0].after));
+    box.append(worldButton('📖 Läs äventyret igen', async () => { try { applyAcct((await net.sagaRestart()).acct); showSaga(); } catch (e) { showSaga(e.message); } }));
+    return;
+  }
+  const c = Shared.SAGA[ch - 1];
+  box.append(el('h3', 'saga-title', `Kapitel ${ch}: ${c.title}`));
+  const talk = el('div', 'saga-talk');
+  box.append(talk);
+  const next = worldButton('▶ Nästa', () => step());
+  box.append(next);
+  let i = 0;
+  const step = () => {
+    if (sagaTyping) { sagaTyping.finish(); return; }
+    if (i >= c.lines.length) { next.remove(); showChoice(); return; }
+    const [icon, who, text] = c.lines[i++];
+    const bubble = el('div', `saga-bubble${who === 'Doktor Glitch' ? ' villain' : ''}`);
+    const face = el('div', 'saga-face', icon);
+    const body = el('div', 'saga-text');
+    if (who) body.append(el('b', '', `${who}: `));
+    const span = el('span', '');
+    body.append(span);
+    bubble.append(face, body);
+    talk.append(bubble);
+    let k = 0;
+    const timer = setInterval(() => { k += 2; span.textContent = text.slice(0, k); if (k >= text.length) done(); }, 25);
+    const done = () => { clearInterval(timer); span.textContent = text; sagaTyping = null; };
+    sagaTyping = { finish: done };
+    Sound.click && Sound.click();
+  };
+  const showChoice = () => {
+    box.append(el('p', 'quests-title', `❓ ${c.q}`));
+    const opts = el('div', 'saga-opts');
+    c.opts.forEach((o, idx) => {
+      const def = robotById[o.opp];
+      const b = worldButton(`${o.label} — ⚔ ${c.boss ? '💀 ' : ''}${def.name} · +${o.coins} 🪙${o.boxes ? ` +${o.boxes} 🎁` : ''}`, () => startMatch('saga', idx), { secondary: c.opts.length > 1 && idx > 0 });
+      opts.append(b);
+    });
+    box.append(opts);
+  };
+  step();
+}
+byId('btn-saga-back').addEventListener('click', showHub);
+function sagaTier(saga) {
+  const c = Shared.SAGA[saga.ch - 1];
+  const t = towerTier(c.opts[saga.choice].tier);
+  return c.boss ? { ...t, hpMul: t.hpMul * 1.8 } : t;
+}
+
+// ---------- Racerbanan ----------
+// Robotbilar sedda uppifrån: tre varv mot tre datorbilar. Hopp över ramper (orange) och
+// fartplattor (blå pilar). Styr med A/D eller pilarna, gasa med W/↑, bromsa med S/↓.
+const CAR_W = 900;
+const CAR_H = 540;
+const CAR_N = 480;
+const CAR_LAPS = 3;
+const CAR_TRACK = Array.from({ length: CAR_N }, (_, i) => {
+  const t = (i / CAR_N) * Math.PI * 2;
+  return [450 + 340 * Math.cos(t) + 50 * Math.cos(3 * t), 270 + 195 * Math.sin(t) + 45 * Math.sin(2 * t)];
+});
+const CAR_RAMPS = [70, 300];
+const CAR_BOOSTS = [150, 230, 400];
+const CAR_HALF = 42; // halva vägbredden
+let carRace = null;
+function carNearest(x, y, hint) {
+  let best = hint;
+  let bd = Infinity;
+  for (let k = -40; k <= 40; k++) {
+    const i = ((hint + k) % CAR_N + CAR_N) % CAR_N;
+    const [px, py] = CAR_TRACK[i];
+    const d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return { i: best, d: Math.sqrt(bd) };
+}
+function carDir(i) {
+  const [ax, ay] = CAR_TRACK[i];
+  const [bx, by] = CAR_TRACK[(i + 3) % CAR_N];
+  return Math.atan2(by - ay, bx - ax);
+}
+function showCarRace(message) {
+  if (!game.acct) return;
+  game.phase = 'carRace';
+  showScreen('carRace');
+  byId('carRace-status').textContent = message || '';
+  const box = byId('carRace-body');
+  box.replaceChildren();
+  box.append(el('p', 'hint', `Tre varv! Styr med A/D eller ←/→, gasa med W/↑ och bromsa med S/↓. Orange ramper = hopp, blå pilar = turbo. ${game.acct.carDone ? 'Dagens mynt har du redan fått — kör för rekordet!' : `Första racet i dag ger mynt: ${Shared.CAR_COINS.join(' / ')} beroende på plats.`}${game.acct.carBest ? ` Ditt rekord: ${game.acct.carBest} s.` : ''}`));
+  const cv = el('canvas', 'carRace-canvas');
+  cv.width = CAR_W;
+  cv.height = CAR_H;
+  box.append(cv);
+  const me = myDef(robotById[game.selectedId]);
+  const rivals = ['blitz', 'volt', 'nova', 'falk', 'comet', 'frost'].filter((id) => id !== game.selectedId).slice(0, 3).map((id) => robotById[id]);
+  const start = CAR_TRACK[0];
+  const a0 = carDir(0);
+  const side = (k) => [Math.cos(a0 + Math.PI / 2) * k, Math.sin(a0 + Math.PI / 2) * k];
+  const mk = (def, k, back, ai) => {
+    const [ox, oy] = side(k);
+    return { def, ai, x: start[0] - Math.cos(a0) * back + ox, y: start[1] - Math.sin(a0) * back + oy, a: a0, v: 0, idx: 0, lap: 0, prog: 0, jump: 0, boost: 0, lane: k, top: ai ? 182 + Math.random() * 26 : 0, done: 0 };
+  };
+  const cars = [mk(me, -20, 40, false), ...rivals.map((d, i) => mk(d, [20, -20, 20][i], [40, 80, 80][i], true))];
+  cancelAnimationFrame(carRace && carRace.raf);
+  carRace = { cv, c: cv.getContext('2d'), cars, me: cars[0], t: -3, fx: [], over: false, skids: [] };
+  let last = performance.now();
+  const loop = (now) => {
+    if (game.phase !== 'carRace' || !carRace) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    stepCarRace(dt);
+    drawCarRace();
+    carRace.raf = requestAnimationFrame(loop);
+  };
+  carRace.raf = requestAnimationFrame(loop);
+}
+function stepCarRace(dt) {
+  const R = carRace;
+  R.t += dt;
+  for (const f of R.fx) f.t -= dt;
+  R.fx = R.fx.filter((f) => f.t > 0);
+  if (R.t < 0) return;
+  for (const car of R.cars) {
+    if (car.done) { car.v *= 0.97; }
+    car.jump = Math.max(0, car.jump - dt);
+    car.boost = Math.max(0, car.boost - dt);
+    const near = carNearest(car.x, car.y, car.idx);
+    if (car.ai && !car.done) {
+      // Datorbilen siktar på en punkt längre fram på banan (i sin egen fil).
+      const ti = (near.i + 14) % CAR_N;
+      const ta = carDir(ti);
+      const tx = CAR_TRACK[ti][0] + Math.cos(ta + Math.PI / 2) * car.lane;
+      const ty = CAR_TRACK[ti][1] + Math.sin(ta + Math.PI / 2) * car.lane;
+      let diff = Math.atan2(ty - car.y, tx - car.x) - car.a;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      car.a += clamp(diff, -3 * dt, 3 * dt);
+      car.v += ((car.boost ? car.top * 1.35 : car.top) - car.v) * Math.min(1, dt * 1.5);
+    } else if (!car.done) {
+      const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      const gas = keys.KeyW || keys.ArrowUp;
+      const brake = keys.KeyS || keys.ArrowDown;
+      if (!car.jump) car.a += steer * dt * (2.2 + 1.2 * Math.min(1, car.v / 200));
+      const top = car.boost ? 300 : 225;
+      if (gas) car.v += (top - car.v) * Math.min(1, dt * 1.6);
+      else if (brake) car.v = Math.max(-60, car.v - 300 * dt);
+      else car.v *= 1 - dt * 0.8;
+      if (steer && car.v > 160 && !car.jump && Math.random() < 0.5) R.skids.push({ x: car.x, y: car.y, t: 2 });
+    }
+    // Utanför vägen: gräset bromsar (men inte i luften).
+    if (!car.jump && near.d > CAR_HALF + 6) car.v *= 1 - dt * 3;
+    car.x += Math.cos(car.a) * car.v * dt;
+    car.y += Math.sin(car.a) * car.v * dt;
+    car.x = clamp(car.x, 10, CAR_W - 10);
+    car.y = clamp(car.y, 10, CAR_H - 10);
+    // Ramper och turboplattor.
+    if (!car.jump && near.d < CAR_HALF) {
+      if (CAR_RAMPS.some((r) => Math.abs(near.i - r) < 3) && car.v > 120) { car.jump = 0.7; if (!car.ai) R.fx.push({ x: car.x, y: car.y - 20, s: 'HOPP!', t: 0.8, c: '#ffb347' }); }
+      if (CAR_BOOSTS.some((b) => Math.abs(near.i - b) < 4) && !car.boost) { car.boost = 1.2; if (!car.ai) R.fx.push({ x: car.x, y: car.y - 20, s: 'TURBO!', t: 0.8, c: '#3ee8ff' }); }
+    }
+    // Varv: när man passerar mållinjen framåt (index går från slutet till början).
+    if (car.idx > CAR_N - 60 && near.i < 60) { car.lap += 1; if (!car.ai && car.lap < CAR_LAPS) R.fx.push({ x: CAR_W / 2, y: 60, s: `Varv ${car.lap + 1}!`, t: 1.2, c: '#ffffff' }); }
+    else if (car.idx < 60 && near.i > CAR_N - 60) car.lap -= 1;
+    car.idx = near.i;
+    car.prog = car.lap * CAR_N + car.idx;
+    if (car.lap >= CAR_LAPS && !car.done) car.done = R.t;
+  }
+  // Bilarna knuffar lite på varandra.
+  for (let i = 0; i < R.cars.length; i++) for (let j = i + 1; j < R.cars.length; j++) {
+    const a = R.cars[i];
+    const b = R.cars[j];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d < 26 && d > 0 && !a.jump && !b.jump) { const push = (26 - d) / 2; const nx = (a.x - b.x) / d; const ny = (a.y - b.y) / d; a.x += nx * push; a.y += ny * push; b.x -= nx * push; b.y -= ny * push; }
+  }
+  for (const s of R.skids) s.t -= dt;
+  R.skids = R.skids.filter((s) => s.t > 0).slice(-300);
+  if (R.me.done && !R.over) finishCarRace();
+}
+async function finishCarRace() {
+  const R = carRace;
+  R.over = true;
+  const place = 1 + R.cars.filter((c) => c.ai && c.done && c.done < R.me.done).length;
+  const secs = Math.round(R.me.done * 10) / 10;
+  try {
+    const r = await net.carFinish(place, secs);
+    applyAcct(r.acct);
+    const medal = ['🥇', '🥈', '🥉', '4️⃣'][place - 1];
+    if (place === 1) celebrate('🏎 DU VANN RACET!', `${secs} sekunder${r.r.coins ? ` · +${r.r.coins} mynt` : ''}`, true);
+    byId('carRace-status').textContent = `${medal} Plats ${place} på ${secs} s!${r.r.best ? ' 🎉 Nytt rekord!' : ''}${r.r.coins ? ` +${r.r.coins} 🪙` : ''}`;
+  } catch (e) { byId('carRace-status').textContent = e.message; }
+  const again = worldButton('🔁 Kör igen', () => showCarRace());
+  byId('carRace-body').append(again);
+}
+function drawCarTop(c, car, color, accent, eye) {
+  c.save();
+  const lift = car.jump ? Math.sin((car.jump / 0.7) * Math.PI) : 0;
+  c.fillStyle = 'rgba(0,0,0,0.35)';
+  c.beginPath();
+  c.ellipse(car.x + 4 + lift * 10, car.y + 5 + lift * 14, 17, 10, car.a, 0, Math.PI * 2);
+  c.fill();
+  c.translate(car.x, car.y - lift * 14);
+  c.rotate(car.a);
+  c.scale(1 + lift * 0.35, 1 + lift * 0.35);
+  if (car.boost) { c.fillStyle = 'rgba(62,232,255,0.7)'; c.beginPath(); c.moveTo(-16, -6); c.lineTo(-34 - Math.random() * 10, 0); c.lineTo(-16, 6); c.fill(); }
+  c.fillStyle = '#111';
+  for (const [x, y] of [[9, -11], [9, 11], [-10, -11], [-10, 11]]) c.fillRect(x - 5, y - 3, 10, 6);
+  c.fillStyle = color;
+  c.beginPath();
+  c.roundRect ? c.roundRect(-17, -10, 34, 20, 6) : c.rect(-17, -10, 34, 20);
+  c.fill();
+  c.fillStyle = accent;
+  c.fillRect(-17, -2, 34, 4);
+  c.fillStyle = '#1b2433';
+  c.fillRect(-3, -8, 9, 16);
+  c.fillStyle = eye;
+  c.beginPath();
+  c.arc(-6, 0, 6, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+function drawCarRace() {
+  const R = carRace;
+  const c = R.c;
+  // Gräs med klippta ränder.
+  for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#2f8a3e' : '#349645'; c.fillRect(i * 75, 0, 75, CAR_H); }
+  const path = () => { c.beginPath(); CAR_TRACK.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
+  c.lineJoin = 'round';
+  // Röd-vita kantstenar, asfalt och mittlinje.
+  path(); c.strokeStyle = '#ffffff'; c.lineWidth = CAR_HALF * 2 + 14; c.stroke();
+  path(); c.setLineDash([16, 16]); c.strokeStyle = '#e8333a'; c.lineWidth = CAR_HALF * 2 + 14; c.stroke(); c.setLineDash([]);
+  path(); c.strokeStyle = '#3a3f4a'; c.lineWidth = CAR_HALF * 2; c.stroke();
+  path(); c.setLineDash([18, 22]); c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
+  for (const s of R.skids) { c.fillStyle = `rgba(20,20,20,${s.t * 0.15})`; c.fillRect(s.x - 2, s.y - 2, 4, 4); }
+  // Mållinjen (rutig).
+  const a0 = carDir(0);
+  c.save();
+  c.translate(CAR_TRACK[0][0], CAR_TRACK[0][1]);
+  c.rotate(a0);
+  for (let k = -CAR_HALF; k < CAR_HALF; k += 7) for (let j = 0; j < 2; j++) { c.fillStyle = ((k / 7 + j) & 1) ? '#000' : '#fff'; c.fillRect(j * 7 - 7, k, 7, 7); }
+  c.restore();
+  // Ramper och turboplattor.
+  for (const i of CAR_RAMPS) {
+    c.save(); c.translate(...CAR_TRACK[i]); c.rotate(carDir(i));
+    const g = c.createLinearGradient(-14, 0, 14, 0); g.addColorStop(0, '#a85a10'); g.addColorStop(1, '#ffb347');
+    c.fillStyle = g; c.fillRect(-14, -CAR_HALF + 4, 28, CAR_HALF * 2 - 8);
+    c.restore();
+  }
+  const pulse = 0.6 + Math.sin(performance.now() / 120) * 0.4;
+  for (const i of CAR_BOOSTS) {
+    c.save(); c.translate(...CAR_TRACK[i]); c.rotate(carDir(i));
+    c.strokeStyle = `rgba(62,232,255,${pulse})`; c.lineWidth = 4;
+    for (const o of [-10, 4]) { c.beginPath(); c.moveTo(o, -14); c.lineTo(o + 10, 0); c.lineTo(o, 14); c.stroke(); }
+    c.restore();
+  }
+  // Läktare med publik runt om.
+  c.fillStyle = '#5a6478'; c.fillRect(0, 0, CAR_W, 14);
+  for (let x = 4; x < CAR_W; x += 9) { c.fillStyle = ['#ff5ad1', '#ffd93d', '#3ee8ff', '#ffffff'][(x * 7) % 4]; c.fillRect(x, 3 + ((x + Math.floor(performance.now() / 200)) % 3), 5, 5); }
+  // Bilarna (de i luften ritas sist, ovanpå).
+  for (const car of [...R.cars].sort((a, b) => a.jump - b.jump)) drawCarTop(c, car, car.def.color, car.def.accent, car.def.eye);
+  for (const f of R.fx) { c.globalAlpha = Math.min(1, f.t * 2); c.fillStyle = f.c; c.font = 'bold 22px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(f.s, f.x, f.y - (1 - f.t) * 20); }
+  c.globalAlpha = 1;
+  // Placering, varv och tid.
+  const sorted = [...R.cars].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
+  const pos = sorted.indexOf(R.me) + 1;
+  c.fillStyle = 'rgba(10,14,26,0.75)';
+  c.fillRect(CAR_W / 2 - 170, 18, 340, 36);
+  c.fillStyle = '#fff';
+  c.font = 'bold 20px system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.fillText(`Plats ${pos}/4   Varv ${Math.min(CAR_LAPS, Math.max(1, R.me.lap + 1))}/${CAR_LAPS}   ⏱ ${Math.max(0, R.me.done || R.t).toFixed(1)} s`, CAR_W / 2, 43);
+  if (R.t < 0) { c.fillStyle = '#ffd93d'; c.font = 'bold 110px system-ui, sans-serif'; c.fillText(String(Math.ceil(-R.t)), CAR_W / 2, CAR_H / 2 + 40); }
+  else if (R.t < 0.8) { c.fillStyle = '#7dff8a'; c.font = 'bold 110px system-ui, sans-serif'; c.fillText('KÖR!', CAR_W / 2, CAR_H / 2 + 40); }
+}
+byId('btn-carRace-back').addEventListener('click', () => { if (carRace) cancelAnimationFrame(carRace.raf); carRace = null; showHub(); });
+
+// ---------- Vattenlandet ----------
+// Vattenrutschkanan: åk nedför den slingrande kanan (A/D eller ←/→). Ta bubblor (+10), undvik
+// badringarna (tre liv), och se upp för vågmaskinen som knuffar dig åt sidan.
+const SLIDE_W = 600;
+const SLIDE_H = 560;
+const SLIDE_LEN = 9000;
+const slideX = (y) => 300 + 140 * Math.sin(y / 280) + 55 * Math.sin(y / 97);
+let slide = null;
+function showWater(message) {
+  if (!game.acct) return;
+  game.phase = 'water';
+  showScreen('water');
+  byId('water-status').textContent = message || '';
+  const box = byId('water-body');
+  box.replaceChildren();
+  box.append(el('p', 'hint', `Styr med A/D eller ←/→. Ta 🫧 bubblor, undvik 🛟 badringarna och se upp för vågorna! ${game.acct.waterDone ? 'Dagens mynt har du fått — åk för rekordet!' : `Första åket i dag ger mynt (upp till ${Shared.WATER_MAX_COINS}).`}${game.acct.waterBest ? ` Rekord: ${game.acct.waterBest} poäng.` : ''}`));
+  const cv = el('canvas', 'water-canvas');
+  cv.width = SLIDE_W;
+  cv.height = SLIDE_H;
+  box.append(cv);
+  let s = 7;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const items = [];
+  for (let y = 700; y < SLIDE_LEN - 300; y += 90 + rnd() * 80) items.push({ y, off: (rnd() * 2 - 1) * 50, kind: rnd() < 0.32 ? 'ring' : 'bubble', hit: false });
+  cancelAnimationFrame(slide && slide.raf);
+  slide = { cv, c: cv.getContext('2d'), y: 0, x: slideX(140), vx: 0, v: 240, lives: 3, score: 0, items, drops: [], t: 0, over: false, flash: 0, wave: 0 };
+  let last = performance.now();
+  const loop = (now) => {
+    if (game.phase !== 'water' || !slide) return;
+    stepSlide(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    drawSlide();
+    slide.raf = requestAnimationFrame(loop);
+  };
+  slide.raf = requestAnimationFrame(loop);
+}
+const SLIDE_PY = 150; // spelarens plats på skärmen (kanan rullar uppåt förbi)
+function stepSlide(dt) {
+  const S2 = slide;
+  S2.t += dt;
+  S2.flash = Math.max(0, S2.flash - dt);
+  for (const d of S2.drops) { d.t -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 300 * dt; }
+  S2.drops = S2.drops.filter((d) => d.t > 0);
+  if (S2.over) return;
+  const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  // Vågmaskinen: var sjunde sekund en våg som knuffar dig åt sidan.
+  S2.wave = Math.max(0, S2.wave - dt);
+  if (S2.t % 7 < dt) S2.wave = 1.2;
+  const push = S2.wave ? Math.sin(S2.t * 3) * 260 : 0;
+  S2.vx += (steer * 520 - S2.vx * 2.5 + push) * dt;
+  S2.x += S2.vx * dt;
+  S2.v = Math.min(560, S2.v + 18 * dt);
+  S2.y += S2.v * dt;
+  const wy = S2.y + SLIDE_PY;
+  const cx = slideX(wy);
+  if (Math.abs(S2.x - cx) > 62) { // kanten: studsa tillbaka och tappa lite fart
+    S2.x = cx + Math.sign(S2.x - cx) * 62;
+    S2.vx = -S2.vx * 0.5;
+    S2.v *= 0.97;
+  }
+  for (const it of S2.items) {
+    if (it.hit || Math.abs(it.y - wy) > 22) continue;
+    const ix = slideX(it.y) + it.off;
+    if (Math.abs(ix - S2.x) > 30) continue;
+    it.hit = true;
+    if (it.kind === 'bubble') { S2.score += 10; Sound.coin && Sound.coin(); }
+    else { S2.lives -= 1; S2.flash = 0.4; S2.v *= 0.7; Sound.hit && Sound.hit(); }
+    for (let k = 0; k < 10; k++) S2.drops.push({ x: S2.x, y: SLIDE_PY, vx: (Math.random() * 2 - 1) * 160, vy: -Math.random() * 200, t: 0.8 });
+  }
+  if (Math.random() < 0.5) S2.drops.push({ x: S2.x + (Math.random() * 2 - 1) * 12, y: SLIDE_PY - 14, vx: (Math.random() * 2 - 1) * 40, vy: -60, t: 0.5 });
+  if (S2.lives <= 0 || S2.y >= SLIDE_LEN) finishSlide();
+}
+async function finishSlide() {
+  const S2 = slide;
+  S2.over = true;
+  if (S2.lives > 0) S2.score += 50 + S2.lives * 20; // i mål: bonus för varje liv kvar
+  for (let k = 0; k < 40; k++) S2.drops.push({ x: S2.x, y: SLIDE_PY, vx: (Math.random() * 2 - 1) * 300, vy: -Math.random() * 400, t: 1.5 });
+  try {
+    const r = await net.waterFinish(S2.score);
+    applyAcct(r.acct);
+    byId('water-status').textContent = `${S2.lives > 0 ? '🌊 PLASK! I mål' : '💦 Du åkte ur kanan'} — ${r.r.score} poäng!${r.r.best ? ' 🎉 Nytt rekord!' : ''}${r.r.coins ? ` +${r.r.coins} 🪙` : ''}`;
+  } catch (e) { byId('water-status').textContent = e.message; }
+  byId('water-body').append(worldButton('🔁 Åk igen', () => showWater()));
+}
+function drawSlide() {
+  const S2 = slide;
+  const c = S2.c;
+  // Kakel runt kanan.
+  c.fillStyle = '#bfe8f4';
+  c.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  c.strokeStyle = 'rgba(80,150,180,0.35)';
+  c.lineWidth = 1;
+  const off = S2.y % 40;
+  for (let y = -off; y < SLIDE_H; y += 40) { c.beginPath(); c.moveTo(0, y); c.lineTo(SLIDE_W, y); c.stroke(); }
+  for (let x = 0; x < SLIDE_W; x += 40) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, SLIDE_H); c.stroke(); }
+  // Palmer på sidorna.
+  for (let k = 0; k < 6; k++) {
+    const y = ((k * 260 - S2.y * 0.9) % 1560 + 1560) % 1560 - 100;
+    for (const x of [40, SLIDE_W - 40]) { c.font = '46px sans-serif'; c.textAlign = 'center'; c.fillText(k % 2 ? '🌴' : '⛱', x, y); }
+  }
+  // Kanan: vit kant, blått vatten, ljusa strömmar.
+  const band = (half, color) => {
+    c.beginPath();
+    for (let y = 0; y <= SLIDE_H; y += 10) c.lineTo(slideX(S2.y + y) - half, y);
+    for (let y = SLIDE_H; y >= 0; y -= 10) c.lineTo(slideX(S2.y + y) + half, y);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  };
+  band(84, '#ffffff');
+  band(76, S2.wave ? '#2a8af0' : '#3aa0ff');
+  band(40, 'rgba(255,255,255,0.12)');
+  c.strokeStyle = 'rgba(255,255,255,0.45)';
+  c.lineWidth = 2;
+  for (let k = -2; k <= 2; k++) {
+    c.beginPath();
+    for (let y = 0; y <= SLIDE_H; y += 8) {
+      const wy = S2.y + y;
+      if (((wy + S2.t * 300) % 60) < 30) c.lineTo(slideX(wy) + k * 26 + Math.sin(wy / 30) * 4, y);
+      else c.moveTo(slideX(wy) + k * 26, y);
+    }
+    c.stroke();
+  }
+  if (S2.wave) { c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = 'bold 26px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('🌊 VÅG!', SLIDE_W / 2, SLIDE_H - 30); }
+  // Bubblor och badringar.
+  c.font = '30px sans-serif';
+  c.textAlign = 'center';
+  for (const it of S2.items) {
+    const y = it.y - S2.y;
+    if (it.hit || y < -30 || y > SLIDE_H + 30) continue;
+    c.fillText(it.kind === 'bubble' ? '🫧' : '🛟', slideX(it.y) + it.off, y + 10);
+  }
+  // Mål: en stor pool.
+  const fy = SLIDE_LEN + SLIDE_PY - S2.y;
+  if (fy < SLIDE_H + 50) { c.fillStyle = '#2a7ad0'; c.fillRect(0, fy, SLIDE_W, SLIDE_H); c.fillStyle = '#fff'; c.font = 'bold 34px system-ui, sans-serif'; c.fillText('🏁 MÅL — PLASK!', SLIDE_W / 2, fy + 50); }
+  // Roboten (uppifrån) på en badmadrass.
+  const def = myDef(robotById[game.selectedId]);
+  c.save();
+  c.translate(S2.x, SLIDE_PY);
+  c.rotate(S2.vx / 900);
+  c.fillStyle = '#ff5a8a';
+  c.fillRect(-16, -26, 32, 52);
+  c.fillStyle = def.color;
+  c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2); c.fill();
+  c.fillStyle = def.eye;
+  c.fillRect(-9, 4, 18, 4);
+  c.restore();
+  for (const d of S2.drops) { c.fillStyle = `rgba(255,255,255,${d.t})`; c.beginPath(); c.arc(d.x, d.y, 3, 0, Math.PI * 2); c.fill(); }
+  if (S2.flash) { c.fillStyle = `rgba(255,60,60,${S2.flash})`; c.fillRect(0, 0, SLIDE_W, SLIDE_H); }
+  c.fillStyle = 'rgba(10,14,26,0.75)';
+  c.fillRect(10, 10, 300, 34);
+  c.fillStyle = '#fff';
+  c.font = 'bold 18px system-ui, sans-serif';
+  c.textAlign = 'left';
+  c.fillText(`⭐ ${S2.score}   ${'❤'.repeat(Math.max(0, S2.lives))}   ${Math.min(100, Math.round((S2.y / SLIDE_LEN) * 100))} %`, 20, 33);
+}
+byId('btn-water-back').addEventListener('click', () => { if (slide) cancelAnimationFrame(slide.raf); slide = null; showHub(); });
+
+// ---------- Rymdinvasionen ----------
+// Under en invasion (Shared.invasionAt) står UFO:n i staden som portaler. Hela staden hjälps
+// åt att jaga bort dem; game.invasion håller den senaste räkningen från servern.
+game.invasion = null;
+function ufoStations() {
+  if (!game.acct) return [];
+  const inv = Shared.invasionAt(Date.now());
+  if (!inv.active) return [];
+  const hits = Shared.ufoHits(game.acct, inv.slot);
+  return inv.ufos.filter((u) => !hits.includes(u.i)).map((u) => ({ id: 'ufo', ufo: u.i, name: 'UFO!', emoji: '🛸', color: '#7dff8a', x: u.x, z: u.z }));
+}
+async function pollInvasion() {
+  const inv = Shared.invasionAt(Date.now());
+  if (!inv.active || !net.invasion) { game.invasion = null; return; }
+  try {
+    game.invasion = await net.invasion();
+    const a = game.acct;
+    if (game.invasion.count >= game.invasion.goal && a.ufo && a.ufo.slot === inv.slot && a.ufo.hits.length && !a.ufo.claimed) {
+      const r = await net.invasionClaim();
+      applyAcct(r.acct);
+      celebrate('🛸 STADEN ÄR RÄDDAD!', 'Alla UFO:n är bortjagade — här är en låda för hjälpen!', true);
+    }
+  } catch (e) { /* försök igen nästa gång */ }
+}
+function invasionHint() {
+  const inv = Shared.invasionAt(Date.now());
+  if (!inv.active) return ` 🛸 Nästa UFO-invasion om ${Math.max(1, Math.ceil(inv.startsIn / 60000))} min.`;
+  const n = game.invasion ? ` Staden har jagat bort ${Math.min(game.invasion.count, game.invasion.goal)} av ${game.invasion.goal}!` : '';
+  return ` 🛸 RYMDINVASION! UFO:n har landat i staden — jaga bort dem!${n}`;
+}
+function startUfo() {
+  const p = game.hub.player;
+  const st = ufoStations().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+  if (st) startMatch('ufo', st.ufo);
+}
+
+// ---------- Helgmästerskapet ----------
+game.statue = null;
+let statueAt = 0;
+async function loadStatue() {
+  if (!net.champion || Date.now() - statueAt < 5 * 60 * 1000) return;
+  statueAt = Date.now();
+  try { const r = await net.champion(); game.statue = r.statue; } catch (e) { /* ingen staty just nu */ }
+}
+const STATUE_X = 2125;
+async function showChamp(message) {
+  if (!game.acct) return;
+  game.phase = 'champ';
+  showScreen('champ');
+  byId('champ-status').textContent = message || '';
+  const box = byId('champ-body');
+  box.replaceChildren(el('p', 'hint', 'Laddar...'));
+  let info;
+  try { info = await net.champion(); } catch (e) { info = { active: Shared.champWeekend(Date.now()).active, top: [], statue: null }; }
+  if (game.phase !== 'champ') return;
+  game.statue = info.statue;
+  box.replaceChildren();
+  const w = Shared.champWeekend(Date.now());
+  const st = Shared.champState(game.acct, w.key);
+  box.append(el('p', 'hint', `Varje lördag och söndag: ${Shared.CHAMP_MATCHES} matcher mot allt svårare motståndare. Vinst = 3 poäng (+1 om du inte blir träffad) och ${Shared.CHAMP_COINS} mynt. Den som har flest poäng när helgen är slut blir en GULDSTATY på Torget hela nästa vecka!`));
+  if (info.statue) box.append(el('p', 'xmas-count', `🏆 Statyn på Torget: ${info.statue.name} med ${(robotById[info.statue.robot] || {}).name || ''} (${info.statue.points} poäng)`));
+  if (w.active) {
+    box.append(el('p', 'xmas-count', `Du: ${st.points} poäng · ${st.played}/${Shared.CHAMP_MATCHES} matcher · ${st.wins} vinster`));
+    if (st.played < Shared.CHAMP_MATCHES) {
+      const opp = robotById[Shared.champOpponent(w.key, st.played)];
+      box.append(worldButton(`⚔ Match ${st.played + 1}: mot ${opp ? opp.name : '???'}!`, () => startMatch('champ')));
+    } else box.append(el('p', 'hint', '✅ Du har spelat alla helgens matcher. Håll tummarna!'));
+  } else {
+    box.append(el('p', 'xmas-count', `⏳ Nästa mästerskap börjar om ${Math.max(1, Math.ceil(w.nextIn / 86400000))} dagar (lördag).`));
+  }
+  box.append(el('p', 'quests-title', w.active ? '📋 Helgens topplista' : '📋 Förra helgens topplista'));
+  if (info.local) box.append(el('p', 'hint', 'Logga in för att tävla mot alla andra spelare!'));
+  if (!info.top.length) box.append(el('p', 'hint', 'Ingen har spelat än — bli först!'));
+  info.top.forEach((t, i) => box.append(el('div', 'friend-row', `${['🥇', '🥈', '🥉'][i] || `${i + 1}.`} ${t.name} — ${t.points} poäng`)));
+}
+byId('btn-champ-back').addEventListener('click', showHub);
+
+// ---------- Bilen i staden ----------
+function toggleHubCar() {
+  if (game.phase !== 'hub' || !game.hub) return;
+  const p = game.hub.player;
+  p.car = !p.car;
+  Sound.dash && Sound.dash();
+  byId('explore-hint').textContent = p.car ? '🏎 Brum brum! Du kör bil — dubbelt så snabbt. Tryck B för att kliva ur.' : '🚶 Du klev ur bilen.';
 }
 
 // ---------- Robotrace ----------
@@ -7722,6 +8406,12 @@ const STATIONS = [
   { id: 'treasure', name: 'Skattkartan', emoji: '🗺', color: '#e8d27a', x: 3850, z: 120 },
   { id: 'rocket', name: 'Raketen', emoji: '🚀', color: '#dfe6ff', x: 4000, z: -120 },
   // Nya platser.
+  { id: 'pethome', name: 'Husdjurshagen', emoji: '🐾', color: '#ffb3d9', x: 225, z: 0 },
+  { id: 'champ', name: 'Helgmästerskapet', emoji: '🏆', color: '#ffd93d', x: 1825, z: 0 },
+  { id: 'saga', name: 'Äventyrsboken', emoji: '📖', color: '#c89bff', x: 2675, z: 0 },
+  { id: 'racetrack', name: 'Racerbanan', emoji: '🏎', color: '#ff3b3b', x: 3225, z: 0 },
+  { id: 'waterpark', name: 'Vattenlandet', emoji: '🌊', color: '#3aa0ff', x: 3375, z: 0 },
+  { id: 'boat', name: 'Båten till Vulkanön', emoji: '⛵', color: '#ff7a1a', x: 3925, z: 0 },
   { id: 'evolab', name: 'Evolutionslabbet', emoji: '🧬', color: '#7dff8a', x: 2900, z: 120 },
   { id: 'forge', name: 'Robotsmedjan', emoji: '⚒', color: '#ff7a1a', x: 4000, z: 120 },
   { id: 'maze', name: 'Labyrinten', emoji: '🌀', color: '#b388ff', x: 3450, z: 120 },
@@ -7735,7 +8425,7 @@ function hubStations() {
     Object.assign(st, { name: h.place, emoji: h.emoji, color: h.color });
     STATION_HINT.holiday = `${h.gifts} och ${robotById[h.boss].name}`;
   }
-  return STATIONS.filter((x) => !x.holiday || h);
+  return [...STATIONS.filter((x) => !x.holiday || h), ...ufoStations()];
 }
 const STATION_HINT = {
   arena: 'vanlig match, insatsmatch, lagstrid eller träning',
@@ -7776,6 +8466,13 @@ const STATION_HINT = {
   rocket: 'bygg en raket och flyg till månen',
   wheel: 'snurra en gång om dagen och vinn priser',
   evolab: 'slå ihop tre likadana robotar till en starkare form',
+  pethome: 'lek med ditt husdjur så att det växer',
+  champ: 'helgens mästerskap — vinnaren blir staty på Torget',
+  saga: 'Robotens berättelse: ett äventyr med val och bossar',
+  racetrack: 'kör robotbil mot datorbilar, tre varv',
+  waterpark: 'vattenrutschkana och vågmaskin',
+  boat: 'segla till Vulkanön — lavamonster och Vulkandraken',
+  ufo: 'ett UFO har landat! Jaga bort det',
   forge: 'smid utrustning av skrot och smält ner dubbletter',
   maze: 'dagens labyrint — hitta nycklarna och skatten',
   metro: 'åk tunnelbana till ett annat kvarter',
@@ -7799,7 +8496,9 @@ function showHub() {
   const prev = game.hub;
   const player = new Fighter(applyEquipment(myDef(robotById[game.selectedId])), prev ? prev.player.x : 375, 1);
   player.z = prev ? prev.player.z : 0;
+  player.car = !!(prev && prev.player.car);
   game.hub = { player, walkers: prev ? prev.walkers : [], near: null, attackHeld: true, syncT: 0 };
+  loadStatue();
   if (!prev) heading = 0;
   syncWalkers(game.hub);
   byId('explore-bar').hidden = false;
@@ -7838,7 +8537,7 @@ function hubHint() {
     : ` 👹 Jättebossen kommer om ${min(ev.startsInMs)} min.`;
   const night = Shared.isNight(Date.now()) ? ' 🌙 Det är natt — en nattrobot går omkring i staden. Hitta och besegra den!' : '';
   const pet = game.hub && game.hub.pet && game.hub.pet.sniff ? ' 🐾 Ditt husdjur nosar — det finns en skatt här i närheten!' : '';
-  return HUB_HINT + event + night + weatherHint() + SEASON_TEXT[seasonNow()] + pet;
+  return HUB_HINT + event + invasionHint() + night + weatherHint() + SEASON_TEXT[seasonNow()] + ' 🏎 Tryck B för att köra bil!' + pet;
 }
 
 function syncWalkers(hub) {
@@ -7862,12 +8561,15 @@ function updateHub(dt) {
   if (hub.syncT <= 0) {
     hub.syncT = 2;
     syncWalkers(hub);
+    hub.invT = (hub.invT || 0) - 2;
+    if (hub.invT <= 0) { hub.invT = 15; pollInvasion(); }
   }
   const input = playerInput();
   const p = hub.player;
   p.time += dt;
-  const walk = input.dir * p.def.speed;
-  const walkZ = input.depth * p.def.speed * DEPTH_SPEED;
+  const carMul = p.car ? 2.2 : 1; // robotbilen (B)
+  const walk = input.dir * p.def.speed * carMul;
+  const walkZ = input.depth * p.def.speed * DEPTH_SPEED * carMul;
   p.moving = walk !== 0 || walkZ !== 0;
   if (p.moving) p.walkT += dt;
   if (input.dir) p.facing = Math.sign(input.dir);
@@ -7999,6 +8701,13 @@ function enterStation(id) {
     case 'rocket': showRocket(); break;
     case 'wheel': showWheel(); break;
     case 'evolab': showEvolab(); break;
+    case 'pethome': showPetHome(); break;
+    case 'champ': showChamp(); break;
+    case 'saga': showSaga(); break;
+    case 'racetrack': showCarRace(); break;
+    case 'waterpark': showWater(); break;
+    case 'boat': showBoat(); break;
+    case 'ufo': startUfo(); break;
     case 'forge': showForge(); break;
     case 'maze': showMaze(); break;
     case 'metro': showMetro(); break;
@@ -8094,7 +8803,7 @@ function showTravel() {
     const here = p.x >= d.from && p.x < d.to;
     group.append(el('p', 'quests-title', `${d.name}${here ? ' — du är här' : ''}`), el('p', 'hint', d.desc));
     const buttons = el('div', 'buttons');
-    for (const st of hubStations().filter((x) => x.x >= d.from && x.x < d.to && x.id !== 'metro')) {
+    for (const st of hubStations().filter((x) => x.x >= d.from && x.x < d.to && x.id !== 'metro' && x.id !== 'ufo')) {
       const b = worldButton(`${st.emoji} ${st.name}`, () => travelTo(st), { secondary: true });
       b.style.borderColor = st.color;
       b.title = STATION_HINT[st.id] || '';
@@ -8158,7 +8867,7 @@ function drawHub() {
     const fighters = hub.walkers.map((w) => ({ f: w.f, pose: { ...fighterPose(w.f), ready: w.elite } }));
     if (hub.giant) fighters.push({ f: hub.giant.f, pose: { ...fighterPose(hub.giant.f, hub.player), ready: true } });
     fighters.push({ f: hub.player, pose: walkerPose(hub.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, hub: { districts: DISTRICTS, stations: hubStations(), width: HUB_W, season: seasonNow() }, night: Shared.isNight(Date.now()) || Shared.cityWeather(Date.now()) === 'thunder', pet: hub.pet, fall: CITY_WEATHER_FALL[Shared.cityWeather(Date.now())] || (holidayNow() && holidayNow().fall) || SEASON_FALL[seasonNow()], lookAt: following() ? headingTarget(hub.player) : null });
+    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, hub: { districts: DISTRICTS, stations: hubStations(), width: HUB_W, season: seasonNow(), statue: game.statue && robotById[game.statue.robot] ? { ...game.statue, x: STATUE_X, z: 0, def: robotById[game.statue.robot] } : null }, night: Shared.isNight(Date.now()) || Shared.cityWeather(Date.now()) === 'thunder', pet: hub.pet, fall: CITY_WEATHER_FALL[Shared.cityWeather(Date.now())] || (holidayNow() && holidayNow().fall) || SEASON_FALL[seasonNow()], lookAt: following() ? headingTarget(hub.player) : null });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     // Kvarterens och portalernas namn står på skyltar i 3D (se ensureHubDeco i render3d.js).
@@ -8342,7 +9051,9 @@ function updateExplore(dt) {
   if (near && input.attack && !ex.attackHeld) startMatch('monster', near.def.id);
   ex.attackHeld = input.attack;
 
-  byId('explore-hint').textContent = near && near.def.moonMonster
+  byId('explore-hint').textContent = near && near.def.volcanoMonster
+    ? near.def.volcanoBoss ? '🌋 VULKANDRAKEN! MELLANSLAG/J: Utmana (kan ge Obsidianen eller Eldgudinnan!)' : `🌋 MELLANSLAG/J: Utmana ${near.def.name}`
+    : near && near.def.moonMonster
     ? near.def.moonBoss ? '🌙 MÅNEDRAKEN! MELLANSLAG/J: Utmana (kan ge en rymdrobot!)' : `🌙 MELLANSLAG/J: Utmana ${near.def.name}`
     : near && near.def.ocean
     ? near.def.oceanBoss ? `🌊 LEVIATAN, havets härskare! MELLANSLAG/J: Utmana (kan ge en havsrobot!)` : `🌊 MELLANSLAG/J: Utmana ${near.def.name}`
@@ -8371,7 +9082,7 @@ function drawExplore() {
   if (r3d) {
     const fighters = ex.monsters.map((m) => ({ f: m, pose: fighterPose(m) }));
     fighters.push({ f: ex.player, pose: walkerPose(ex.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, fall: ex.ocean ? { color: '#bfe8ff', size: 5, speed: -30 } : holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(ex.player) : ex.near });
+    r3d.render({ arena: game.arena, shake: 0, fighters, fall: ex.volcano ? EMBERS : ex.ocean ? { color: '#bfe8ff', size: 5, speed: -30 } : holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(ex.player) : ex.near });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     for (const m of ex.monsters) {
@@ -8675,6 +9386,23 @@ function showResult() {
     } else {
       text = 'Den mystiska roboten var för stark den här gången. Den väntar kvar — försök igen.';
     }
+  } else if (game.saga) {
+    text = r.saga ? `📖 ${r.saga.after} +${r.saga.coins} 🪙${r.saga.boxes ? ` och ${r.saga.boxes} ${r.saga.boxes === 1 ? 'låda' : 'lådor'}` : ''}!` : `📖 ${game.ai.def.name} var för stark. Försök igen — eller välj den andra vägen!`;
+    if (r.saga && r.saga.ch === Shared.SAGA_TOP) celebrate('📖 ÄVENTYRET KLART!', 'Du räddade Stjärnkristallen!', true);
+  } else if (game.ufo) {
+    text = r.won ? `🛸 Du jagade bort UFO:t! +${Shared.UFO_COINS} mynt. Hjälp till med fler — när staden jagat bort ${Shared.INVASION_GOAL} får alla som hjälpte en låda!` : '🛸 UFO:t var för starkt. Försök igen!';
+    if (r.won) pollInvasion();
+  } else if (game.champ) {
+    text = r.champ ? `🏆 ${r.won ? `Vinst! +${r.champ.gained} poäng och ${Shared.CHAMP_COINS} mynt.` : 'Förlust — 0 poäng.'} Du har ${r.champ.points} poäng efter ${r.champ.played} av ${Shared.CHAMP_MATCHES} matcher.` : '🏆 Matchen är slut.';
+  } else if (game.volcanoFight) {
+    const opp = game.ai.def;
+    if (r.won) {
+      text = opp.volcanoBoss ? `🌋 Du besegrade ${opp.name}! Vulkanön är din!` : `🌋 Du besegrade ${opp.name}!`;
+      if (r.bossWon) {
+        text += ` Och ${robotById[r.bossWon].name} följer med dig hem från Vulkanön!`;
+        rewardItem(`${robotById[r.bossWon].name.toUpperCase()} ÄR DIN!`, robotById[r.bossWon], { isNew: invCount(r.bossWon) === 1, n: invCount(r.bossWon) });
+      }
+    } else text = `${opp.name} var för het. Försök igen!`;
   } else if (game.raid) {
     text = r.won ? `⚔ Du raidade ${game.raid} och besegrade försvararen ${game.ai.def.name}! +${Shared.RAID_COINS} mynt.` : `⚔ ${game.raid}s ${game.ai.def.name} försvarade sig. Försök med en annan kompis!`;
     if (r.won) celebrate('⚔ RAIDEN LYCKADES!', `+${Shared.RAID_COINS} mynt`, false);
@@ -8879,7 +9607,7 @@ function showResult() {
   const floor = game.acct.tower;
   const wf = weeklyFloorNow();
   const tr = game.acct.tourney;
-  byId('btn-again').textContent = game.raid ? '👫 Tillbaka till vänlistan (Enter)' : game.moonFight ? '🌙 Tillbaka till månen (Enter)' : game.olympics ? '🏅 Tillbaka till olympiaden (Enter)' : game.oceanFight ? '🌊 Tillbaka till havet (Enter)' : game.event ? '👹 Tillbaka till staden (Enter)'
+  byId('btn-again').textContent = game.saga ? '📖 Tillbaka till äventyret (Enter)' : game.champ ? '🏆 Tillbaka till mästerskapet (Enter)' : game.ufo ? '🛸 Tillbaka till staden (Enter)' : game.volcanoFight ? '🌋 Tillbaka till Vulkanön (Enter)' : game.raid ? '👫 Tillbaka till vänlistan (Enter)' : game.moonFight ? '🌙 Tillbaka till månen (Enter)' : game.olympics ? '🏅 Tillbaka till olympiaden (Enter)' : game.oceanFight ? '🌊 Tillbaka till havet (Enter)' : game.event ? '👹 Tillbaka till staden (Enter)'
     : game.story ? ((game.acct.story || 1) > Shared.STORY_TOP ? '🏆 Tillbaka till staden (Enter)' : r.story ? `📚 Till kapitel ${game.acct.story} (Enter)` : '📚 Försök igen (Enter)')
     : game.master ? '🥋 Till mästarna (Enter)'
     : game.survival ? '🌊 Försök igen (Enter)'
@@ -9772,6 +10500,7 @@ function updateFriendMatch(dt) {
       updateTethers(dt);
       updateClocks(dt);
       updateMeteors(dt);
+      updateEruption(dt);
       updateTides(dt);
       updateTraps(dt, game.fighters);
       updateSupers(dt);
@@ -10200,7 +10929,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -10258,6 +10987,7 @@ function update(dt) {
     updateTethers(dt);
     updateClocks(dt);
     updateMeteors(dt);
+    updateEruption(dt);
     updateTides(dt);
     if (fighting) updateTraps(dt, [player, ai, ...game.allies.map((a) => a.f), ...game.foes.map((x) => x.f)]);
     updateSupers(dt);

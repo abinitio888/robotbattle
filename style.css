@@ -1246,3 +1246,28 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .metro-lines button { border-left-width: 6px !important; text-align: left; }
 .metro-canvas, .maze-canvas { display: block; max-width: 100%; max-height: 58vh; width: auto; height: auto; border-radius: 12px; border: 2px solid #2a3a5a; }
 .raid-log { width: 100%; }
+#boat-body, #pethome-body, #carRace-body, #water-body, #saga-body, #champ-body { width: min(920px, 100%); }
+.carRace-canvas, .water-canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 60vh; width: auto; height: auto; border-radius: 12px; border: 2px solid #2a3a5a; }
+.pet-row { display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 14px; background: rgba(255,179,217,0.06); border: 1px solid rgba(255,179,217,0.25); margin-bottom: 8px; }
+.pet-row.active { border-color: #ffb3d9; box-shadow: 0 0 14px rgba(255,179,217,0.35); }
+.pet-pic { position: relative; width: 110px; height: 100px; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+.pet-pic.stage1 { font-size: 58px; }
+.pet-pic.stage2 { font-size: 78px; filter: drop-shadow(0 0 10px #ffd93d); }
+.pet-pic.playing { animation: pet-jump 0.4s ease-in-out 4; }
+@keyframes pet-jump { 50% { transform: translateY(-22px) rotate(-8deg); } }
+.pet-ball { position: absolute; font-size: 24px; top: 0; left: 0; animation: pet-ball 1.6s ease-in-out forwards; }
+@keyframes pet-ball { 0% { transform: translate(0, 60px); } 25% { transform: translate(80px, -20px); } 50% { transform: translate(30px, 60px); } 75% { transform: translate(90px, 0); } 100% { transform: translate(40px, 50px); opacity: 0; } }
+.pet-heart { position: absolute; bottom: 10px; font-size: 18px; animation: pet-heart 1.2s ease-out forwards; pointer-events: none; }
+@keyframes pet-heart { to { transform: translateY(-70px); opacity: 0; } }
+.pet-bar { height: 12px; border-radius: 6px; background: rgba(255,255,255,0.1); overflow: hidden; }
+.pet-fill { height: 100%; background: linear-gradient(90deg, #ff8ac0, #ffd93d); border-radius: 6px; transition: width 0.6s; }
+.saga-title { margin: 8px 0; color: #c89bff; text-align: center; }
+.saga-talk { display: flex; flex-direction: column; gap: 10px; width: 100%; margin: 8px 0; }
+.saga-bubble { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; border-radius: 16px; background: rgba(200,155,255,0.08); border: 1px solid rgba(200,155,255,0.3); animation: saga-in 0.3s ease-out; }
+.saga-bubble.villain { background: rgba(255,59,59,0.08); border-color: rgba(255,59,59,0.4); }
+@keyframes saga-in { from { opacity: 0; transform: translateY(10px); } }
+.saga-face { font-size: 38px; line-height: 1; }
+.saga-text { line-height: 1.5; }
+.saga-line { line-height: 1.6; text-align: center; }
+.saga-opts { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.saga-bubble .saga-text { text-align: left; }

@@ -265,6 +265,34 @@ module.exports = dispatch({
       return { stars };
     },
   },
+  // Rymdinvasionen: hur många UFO:n hela staden har jagat bort under den pågående invasionen.
+  invasion: {
+    method: 'GET',
+    async handler() {
+      const inv = S.invasionAt(Date.now());
+      return { slot: inv.slot, count: Number(await redis.get(`invasion:${inv.slot}`)) || 0, goal: S.INVASION_GOAL };
+    },
+  },
+  // Helgmästerskapet: helgens topplista och förra helgens mästare (statyn på Torget).
+  champion: {
+    method: 'GET',
+    async handler(req) {
+      const w = S.champWeekend(Date.now());
+      const raw = (await redis.zrange(`champ:${w.key}`, 0, 9, { rev: true, withScores: true })) || [];
+      const top = [];
+      for (let i = 0; i < raw.length; i += 2) top.push({ name: raw[i], points: Number(raw[i + 1]) || 0 });
+      const last = (await redis.zrange(`champ:${w.prev}`, 0, 0, { rev: true, withScores: true })) || [];
+      // Pågår ingen helg är "förra helgen" den som just var (w.key), annars helgen innan.
+      const statueKey = w.active ? w.prev : w.key;
+      const sRaw = statueKey === w.prev ? last : raw.slice(0, 2);
+      let statue = null;
+      if (sRaw.length) {
+        const robot = await redis.get(`champbot:${statueKey}:${String(sRaw[0]).toLowerCase()}`);
+        statue = { name: sRaw[0], points: Number(sRaw[1]) || 0, robot: S.robotById[robot] ? robot : 'bolt' };
+      }
+      return { active: w.active, key: w.key, top, statue };
+    },
+  },
   // Raidloggen: vem som raidat ens försvarare den senaste tiden (se api/match).
   raidlog: {
     method: 'GET',
