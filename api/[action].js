@@ -155,6 +155,84 @@ module.exports = dispatch({
   },
 
   // Eventen (jul, påsk, halloween...) — se HOLIDAYS, claimAdvent() och openGift() i shared.js.
+  // Hamnen och skattjakten — se Fiskesjön, Försvara staden, Skattjakten och Robotkortspelet i shared.js.
+  'fish-cast': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const acct = session.user.acct;
+      const r = S.castFish(acct, Date.now(), randomFloat, clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'fish-reel': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const acct = session.user.acct;
+      const r = S.reelFish(acct, Date.now(), randomFloat, clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'defense-start': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const acct = session.user.acct;
+      const r = S.startDefense(acct, Date.now());
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'defense-finish': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const acct = session.user.acct;
+      const r = S.finishDefense(acct, body.waves, Date.now());
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'treasure-dig': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const acct = session.user.acct;
+      const r = S.digTreasure(acct, clock().today, Math.floor(Number(body.i)));
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'cards-start': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const acct = session.user.acct;
+      const r = S.startCards(acct, randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'cards-play': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const acct = session.user.acct;
+      const r = S.playCard(acct, Math.floor(Number(body.i)), randomFloat, clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   // Grottäventyret och Robotquizet — se startCave/openCaveChest och newQuiz/answerQuiz i shared.js.
   'cave-start': { method: 'POST', handler: acctAction((acct) => S.startCave(acct, randomFloat)) },
   'cave-leave': { method: 'POST', handler: acctAction((acct) => S.leaveCave(acct)) },

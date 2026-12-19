@@ -1870,6 +1870,7 @@
         snowPos[i * 3 + 1] -= (speed + (i % 7) * 8) * dt;
         snowPos[i * 3] += Math.sin(snowPos[i * 3 + 1] * 0.015 + i) * 14 * dt;
         if (snowPos[i * 3 + 1] < 0) snowPos[i * 3 + 1] = 600;
+        else if (snowPos[i * 3 + 1] > 600) snowPos[i * 3 + 1] = 0; // bubblor stiger uppåt
       }
       snowGeo.attributes.position.needsUpdate = true;
     }

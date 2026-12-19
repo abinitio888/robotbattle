@@ -203,6 +203,19 @@
       return { acct: this.view() };
     }
 
+    async harbor(fn) {
+      const r = fn(this.acct);
+      if (r && r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), r };
+    }
+    fishCast() { return this.harbor((a) => S.castFish(a, Date.now(), Math.random, todayKey())); }
+    fishReel() { return this.harbor((a) => S.reelFish(a, Date.now(), Math.random, todayKey())); }
+    defenseStart() { return this.harbor((a) => S.startDefense(a, Date.now())); }
+    defenseFinish(waves) { return this.harbor((a) => S.finishDefense(a, waves, Date.now())); }
+    treasureDig(i) { return this.harbor((a) => S.digTreasure(a, todayKey(), i)); }
+    cardsStart() { return this.harbor((a) => S.startCards(a, Math.random)); }
+    cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
     async caveStart() { return this.acctDo(S.startCave(this.acct, Math.random)); }
     async caveLeave() { return this.acctDo(S.leaveCave(this.acct)); }
     async caveChest() {
@@ -407,6 +420,13 @@
     clans() { return this.api('/api/world/clans'); }
     tops() { return this.api('/api/world/tops'); }
     caveStart() { return this.api('/api/cave-start', {}); }
+    fishCast() { return this.api('/api/fish-cast', {}); }
+    fishReel() { return this.api('/api/fish-reel', {}); }
+    defenseStart() { return this.api('/api/defense-start', {}); }
+    defenseFinish(waves) { return this.api('/api/defense-finish', { waves }); }
+    treasureDig(i) { return this.api('/api/treasure-dig', { i }); }
+    cardsStart() { return this.api('/api/cards-start', {}); }
+    cardsPlay(i) { return this.api('/api/cards-play', { i }); }
     caveLeave() { return this.api('/api/cave-leave', {}); }
     caveChest() { return this.api('/api/cave-chest', {}); }
     quizNew() { return this.api('/api/quiz-new', {}); }
@@ -590,6 +610,19 @@
       return { acct: this.view() };
     }
 
+    async harbor(fn) {
+      const r = fn(this.acct);
+      if (r && r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), r };
+    }
+    fishCast() { return this.harbor((a) => S.castFish(a, Date.now(), Math.random, todayKey())); }
+    fishReel() { return this.harbor((a) => S.reelFish(a, Date.now(), Math.random, todayKey())); }
+    defenseStart() { return this.harbor((a) => S.startDefense(a, Date.now())); }
+    defenseFinish(waves) { return this.harbor((a) => S.finishDefense(a, waves, Date.now())); }
+    treasureDig(i) { return this.harbor((a) => S.digTreasure(a, todayKey(), i)); }
+    cardsStart() { return this.harbor((a) => S.startCards(a, Math.random)); }
+    cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
     async caveStart() { return this.acctDo(S.startCave(this.acct, Math.random)); }
     async caveLeave() { return this.acctDo(S.leaveCave(this.acct)); }
     async caveChest() {

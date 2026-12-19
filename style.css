@@ -1177,3 +1177,23 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .friend-dot.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
 .invite-prompt { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: #101a38; border: 2px solid #7ee2a8; border-radius: 14px; padding: 12px 20px; text-align: center; box-shadow: 0 6px 30px #0008; }
 #friends-body input { padding: 7px 12px; border-radius: 10px; border: 1px solid #3a4a7a; background: #0e1630; color: #fff; font: inherit; }
+.pond { position: relative; height: 160px; max-width: 520px; margin: 10px auto; border-radius: 50%; background: radial-gradient(ellipse at center, #1f6fb2 0%, #0f3a66 70%, #0a2440 100%); box-shadow: inset 0 0 30px #0008; }
+.bobber { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); font-size: 26px; transition: top 0.2s; }
+.pond.wait .bobber { animation: bob 1.4s ease-in-out infinite; }
+.pond.bite .bobber { animation: bite 0.25s ease-in-out infinite; font-size: 34px; }
+@keyframes bob { 50% { top: 50%; } }
+@keyframes bite { 50% { top: 60%; } }
+.bite-btn { background: #ff4d4d !important; color: #fff !important; animation: bite-pulse 0.4s infinite alternate; }
+@keyframes bite-pulse { to { transform: scale(1.08); } }
+.td-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-bottom: 6px; }
+.td-info { font-weight: bold; min-width: 260px; }
+.td-canvas { width: 100%; max-width: 900px; border-radius: 12px; border: 2px solid #2a3a5a; cursor: pointer; }
+.tmap { position: relative; height: 140px; margin: 10px auto; max-width: 640px; border-radius: 12px; background: repeating-linear-gradient(45deg, #d8c08a, #d8c08a 10px, #cfb67e 10px, #cfb67e 20px); border: 3px solid #8a6a3a; }
+.tmap-x { position: absolute; transform: translate(-50%, -50%); color: #b3261e; font-weight: bold; font-size: 22px; }
+.tmap-x.found { color: #2a7a2a; }
+.tclue { font-weight: bold; color: #ffe066; }
+.card-slot { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.card-slot.pickable { cursor: pointer; }
+.card-slot.pickable:hover { transform: translateY(-4px); }
+.card-slot.used { opacity: 0.4; }
+.card-power { font-weight: bold; color: #ffe066; }

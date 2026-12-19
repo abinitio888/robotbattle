@@ -2474,6 +2474,10 @@ const screens = {
   cave: document.getElementById('screen-cave'),
   quiz: document.getElementById('screen-quiz'),
   friends: document.getElementById('screen-friends'),
+  fishing: document.getElementById('screen-fishing'),
+  defense: document.getElementById('screen-defense'),
+  treasure: document.getElementById('screen-treasure'),
+  cards: document.getElementById('screen-cards'),
   questboard: document.getElementById('screen-questboard'),
   tower: document.getElementById('screen-tower'),
   team: document.getElementById('screen-team'),
@@ -2646,13 +2650,14 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.stake = started.match.stake;
   game.boss = !!started.match.boss;
   game.monster = !!started.match.monster;
+  game.oceanFight = game.monster && !!(robotById[started.match.opp] || {}).ocean;
   game.holiday = started.match.holiday ? Shared.holidayById[started.match.holiday] : null;
   game.bossTime = 0;
   game.mode = game.stake ? 'stake' : 'normal';
   // Banan slumpas lokalt för matcher mot AI — den påverkar inte ekonomin eller vem som vinner,
   // bara känslan i just den matchen, så den behöver inte vara server-synkad som i vänmatcher.
   // Monstervärlden har sin egen, fasta bana i stället för en slumpad — "en annan värld".
-  game.arena = game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : Shared.pickArena(Math.random);
+  game.arena = game.oceanFight ? arenaById.havet : game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : Shared.pickArena(Math.random);
   if (game.nextArena) { game.arena = game.nextArena; game.nextArena = null; }
   game.mini = started.match.mini || null;
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
@@ -2688,12 +2693,12 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.oceanBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event || game.worldboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.oceanBoss || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2718,6 +2723,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   hud.namePlayer.textContent = `${game.hero ? '⭐ ' : ''}DU (nivå ${game.acct.level}) · ${displayName(pDef, true)}${game.stake ? ' (insats)' : ''}`;
   hud.nameAi.textContent = game.event ? `👹 JÄTTEBOSSEN · ${aDef.name}`
     : game.worldboss ? `🌋 VÄRLDSBOSSEN · ${aDef.name}`
+    : game.oceanFight ? (oppDef.oceanBoss ? `🌊 HAVETS BOSS · ${aDef.name}` : `🌊 HAVSMONSTER · ${aDef.name}`)
     : game.cave ? (game.cave.room === 'boss' ? `💀 GROTTBOSSEN · ${aDef.name}` : `🕳 GROTTAN RUM ${game.cave.at + 1}/${Shared.CAVE_ROOMS} · ${aDef.name}`)
     : game.master ? `🥋 ${Shared.TYPES[game.master].label.toUpperCase()}MÄSTAREN · ${aDef.name}`
     : game.story ? `📚 KAPITEL ${game.story} · ${game.story === Shared.STORY_TOP ? 'ROSTKUNGEN' : aDef.name}`
@@ -3876,7 +3882,9 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.cave) {
+  if (game.oceanFight) {
+    showOcean();
+  } else if (game.cave) {
     showCave();
   } else if (game.worldboss) {
     startMatch('worldboss');
@@ -4160,7 +4168,7 @@ function garageList() {
   const list = [...(invCount('bygge') > 0 ? [robotById.bygge] : []), ...ROBOTS.filter((r) => !r.monster)]
     .filter((def) => {
       const n = invCount(def.id);
-      if ((def.holiday || def.night) && n === 0) return false; // event- och nattrobotar syns först när man har dem
+      if ((def.holiday || def.night || def.sea) && n === 0) return false; // event- och nattrobotar syns först när man har dem
       if (f.show === 'mine' && n === 0) return false;
       if (f.type && !def.types.includes(f.type)) return false;
       if (f.rarity && def.rarity !== f.rarity) return false;
@@ -5230,6 +5238,404 @@ function renderLeagueCard(box) {
   box.append(card);
 }
 
+// ---------- Hamnen: Fiskesjön ----------
+// Kasta ut, vänta på napp (servern bestämmer när) och dra upp i rätt ögonblick.
+const fishing = { state: 'idle', timer: null };
+function showFishing(message) {
+  if (!game.acct) return;
+  game.phase = 'fishing';
+  showScreen('fishing');
+  clearTimeout(fishing.timer);
+  fishing.state = 'idle';
+  renderFishing(message || `Kasta ut och vänta på napp. När det står NAPP! — dra upp snabbt! Du kan fiska ${game.acct.fishLeft} gånger till i dag.`);
+}
+function renderFishing(message, catchEl) {
+  byId('fishing-status').textContent = message || '';
+  const box = byId('fishing-body');
+  box.replaceChildren();
+  const pond = el('div', `pond ${fishing.state}`);
+  pond.append(el('div', 'bobber', fishing.state === 'bite' ? '❗' : '🔴'));
+  box.append(pond);
+  if (catchEl) box.append(catchEl);
+  const buttons = el('div', 'buttons');
+  if (fishing.state === 'idle') buttons.append(worldButton('🎣 Kasta ut', castLine, { disabled: game.acct.fishLeft <= 0 }));
+  else {
+    const reel = worldButton(fishing.state === 'bite' ? '🎣 NAPP! DRA UPP!' : '🎣 Dra upp', reelLine);
+    if (fishing.state === 'bite') reel.classList.add('bite-btn');
+    buttons.append(reel);
+  }
+  box.append(buttons);
+  const reel = buttons.querySelector('button');
+  if (reel) reel.focus();
+}
+async function castLine() {
+  let r;
+  try { r = await net.fishCast(); applyAcct(r.acct); } catch (e) { renderFishing(e.message); return; }
+  fishing.state = 'wait';
+  renderFishing('Vänta... vänta...');
+  fishing.timer = setTimeout(() => {
+    if (fishing.state !== 'wait') return;
+    fishing.state = 'bite';
+    Sound.challenge && Sound.challenge();
+    renderFishing('NAPP! Dra upp nu!');
+  }, r.r.wait);
+}
+async function reelLine() {
+  clearTimeout(fishing.timer);
+  fishing.state = 'idle';
+  let r;
+  try { r = await net.fishReel(); applyAcct(r.acct); } catch (e) { renderFishing(e.message); return; }
+  const c = r.r;
+  if (c.early) { renderFishing('Du drog upp för tidigt — fisken skrämdes iväg. Vänta på NAPP!'); return; }
+  if (c.late) { renderFishing('För sent — fisken hann slita sig! Var snabbare nästa gång.'); return; }
+  const f = Shared.FISH_TABLE.find((x) => x.id === c.catch);
+  if (c.robot) {
+    const card = createCard(myDef(robotById[c.robot]), { isNew: c.n === 1, reveal: true, n: c.n });
+    celebrate('🎣 EN HAVSROBOT!', `Du fiskade upp ${robotById[c.robot].name}!`, true);
+    renderFishing(`WOW! Du fiskade upp ${robotById[c.robot].name}! (${c.left} kast kvar i dag)`, card);
+    return;
+  }
+  const what = `${f.icon} Du fick ${f.name}!${c.coins ? ` +${c.coins} 🪙` : ''}${c.boxes ? ' En hel låda! 🎁' : ''}`;
+  if (c.coins || c.boxes) Sound.quest && Sound.quest();
+  renderFishing(`${what} (${c.left} kast kvar i dag)`);
+}
+byId('btn-fishing-back').addEventListener('click', () => { clearTimeout(fishing.timer); fishing.state = 'idle'; showHub(); });
+
+// ---------- Hamnen: Undervattensvärlden ----------
+// Som Monstervärlden (samma gå-omkring-läge, se updateExplore), men på havets botten med
+// havsmonstren och Leviatan längst in. Vinner man mot Leviatan kan man få en havsrobot.
+function showOcean() {
+  if (!game.acct) return;
+  byId('btn-explore-back').hidden = false;
+  byId('btn-travel').hidden = true;
+  game.phase = 'monsters';
+  game.arena = arenaById.havet;
+  showArenaLabel(game.arena);
+  const sea = ROBOTS.filter((r) => r.ocean && !r.oceanBoss);
+  const boss = ROBOTS.find((r) => r.oceanBoss);
+  const player = new Fighter(applyEquipment(myDef(robotById[game.selectedId])), 60, 1);
+  player.z = DEPTH * 0.6;
+  heading = 0;
+  const monsters = sea.map((def, i) => {
+    const m = new Fighter(def, 150 + (i * (W - 300)) / Math.max(1, sea.length - 1), -1);
+    m.z = [0.3, -0.3, 0.6, -0.1][i % 4] * DEPTH;
+    return m;
+  });
+  const lev = new Fighter(boss, W * 0.5, -1);
+  lev.z = -DEPTH * 0.9;
+  monsters.push(lev);
+  game.explore = { player, monsters, near: null, attackHeld: true, ocean: true };
+  byId('explore-bar').hidden = false;
+  byId('explore-hint').textContent = 'Du är på havets botten! Gå med WASD. Leviatan väntar längst in.';
+  showScreen(null);
+}
+const OCEAN_TIER = { skill: BOSS_TIERS.hard.skill, enrageMax: 2.5, enrageSeconds: 50, hpMul: 2.2 };
+
+// ---------- Hamnen: Försvara staden ----------
+// Ett tornförsvar på en egen duk: fiender går längs vägen mot stadsporten till vänster, och du
+// bygger robottorn på platserna bredvid vägen för skrot (som du får för varje fiende). Varje
+// femte våg kommer en boss. Når för många fram faller porten. Mynt per klarad våg (servern
+// godtar inte fler vågor än tiden räcker till, se finishDefense i shared.js).
+const TD_W = 900;
+const TD_H = 420;
+const TD_PATH = [[930, 90], [700, 90], [700, 320], [430, 320], [430, 110], [170, 110], [170, 300], [-20, 300]];
+const TD_SLOTS = [[790, 190], [600, 200], [600, 30], [520, 230], [330, 220], [330, 30], [300, 380], [260, 200], [80, 200], [80, 380], [800, 30], [520, 400]];
+const TD_TOWERS = {
+  laser: { name: 'Laserbot', icon: '🔫', cost: 50, range: 120, rate: 0.35, dmg: 6, color: '#35d0ff' },
+  frys: { name: 'Frysbot', icon: '❄', cost: 70, range: 100, rate: 0.9, dmg: 3, slow: 0.5, color: '#bfe8ff' },
+  raket: { name: 'Raketbot', icon: '🚀', cost: 110, range: 160, rate: 1.4, dmg: 22, splash: 60, color: '#ff7a1a' },
+};
+let td = null;
+function tdLen() {
+  let L = 0;
+  for (let i = 1; i < TD_PATH.length; i++) L += Math.hypot(TD_PATH[i][0] - TD_PATH[i - 1][0], TD_PATH[i][1] - TD_PATH[i - 1][1]);
+  return L;
+}
+function tdPos(d) {
+  for (let i = 1; i < TD_PATH.length; i++) {
+    const [x0, y0] = TD_PATH[i - 1];
+    const [x1, y1] = TD_PATH[i];
+    const seg = Math.hypot(x1 - x0, y1 - y0);
+    if (d <= seg) return [x0 + ((x1 - x0) * d) / seg, y0 + ((y1 - y0) * d) / seg];
+    d -= seg;
+  }
+  return TD_PATH[TD_PATH.length - 1];
+}
+async function showDefense(message) {
+  if (!game.acct) return;
+  game.phase = 'defense';
+  showScreen('defense');
+  if (td) { cancelAnimationFrame(td.raf); td = null; }
+  const box = byId('defense-body');
+  box.replaceChildren(
+    el('p', 'hint', `Fiender går längs vägen mot stadsporten till vänster. Bygg robottorn på de runda platserna — du får skrot för varje fiende. ${Shared.DEFENSE_COINS} mynt per klarad våg och en låda var ${Shared.DEFENSE_BOX_EVERY}:e. Ditt rekord: ${game.acct.defenseBest} vågor.`),
+    worldButton('🛡 Starta försvaret', startDefenseGame),
+  );
+  byId('defense-status').textContent = message || '';
+}
+async function startDefenseGame() {
+  try { const r = await net.defenseStart(); applyAcct(r.acct); } catch (e) { byId('defense-status').textContent = e.message; return; }
+  const box = byId('defense-body');
+  box.replaceChildren();
+  const bar = el('div', 'td-bar');
+  const info = el('span', 'td-info');
+  bar.append(info);
+  const picks = el('span', 'td-picks');
+  for (const [id, t] of Object.entries(TD_TOWERS)) {
+    const b = el('button', 'gf-chip', `${t.icon} ${t.name} (${t.cost})`);
+    b.type = 'button';
+    b.dataset.t = id;
+    b.addEventListener('click', () => { td.pick = id; for (const x of picks.children) x.classList.toggle('active', x.dataset.t === id); });
+    picks.append(b);
+  }
+  bar.append(picks, worldButton('🏳 Sluta', () => endDefense(), { secondary: true }));
+  const cv = el('canvas', 'td-canvas');
+  cv.width = TD_W;
+  cv.height = TD_H;
+  box.append(bar, cv);
+  td = { cv, ctx: cv.getContext('2d'), info, picks, pick: 'laser', scrap: 120, gate: 20, wave: 0, cleared: 0, enemies: [], towers: [], shots: [], spawnLeft: 0, spawnT: 0, pause: 2, last: performance.now(), len: tdLen(), over: false };
+  picks.firstChild.classList.add('active');
+  cv.addEventListener('click', (e) => {
+    const rect = cv.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * TD_W;
+    const y = ((e.clientY - rect.top) / rect.height) * TD_H;
+    const slot = TD_SLOTS.findIndex(([sx, sy]) => Math.hypot(sx - x, sy - y) < 26);
+    if (slot < 0 || td.towers.some((t) => t.slot === slot)) return;
+    const T = TD_TOWERS[td.pick];
+    if (td.scrap < T.cost) { byId('defense-status').textContent = `Du behöver ${T.cost - td.scrap} skrot till för en ${T.name}.`; return; }
+    td.scrap -= T.cost;
+    td.towers.push({ slot, x: TD_SLOTS[slot][0], y: TD_SLOTS[slot][1], type: td.pick, cd: 0 });
+    byId('defense-status').textContent = `${T.name} byggd!`;
+  });
+  const tick = (now) => {
+    if (!td || td.over) return;
+    const dt = Math.min(0.05, (now - td.last) / 1000);
+    td.last = now;
+    stepDefense(dt);
+    drawDefense();
+    td.raf = requestAnimationFrame(tick);
+  };
+  td.raf = requestAnimationFrame(tick);
+}
+function stepDefense(dt) {
+  // Ny våg när den förra är klar.
+  if (!td.spawnLeft && !td.enemies.length) {
+    if (td.wave > td.cleared) { td.cleared = td.wave; td.scrap += 20 + td.wave * 5; td.pause = 3; }
+    if (td.cleared >= Shared.DEFENSE_MAX) { endDefense(); return; }
+    td.pause -= dt;
+    if (td.pause <= 0) { td.wave += 1; td.spawnLeft = 5 + td.wave * 2; td.spawnT = 0; td.bossDue = td.wave % 5 === 0; }
+  }
+  if (td.spawnLeft > 0) {
+    td.spawnT -= dt;
+    if (td.spawnT <= 0) {
+      td.spawnT = 0.7;
+      td.spawnLeft -= 1;
+      const boss = td.bossDue && td.spawnLeft === 0;
+      const hp = Math.round(18 * 1.17 ** td.wave * (boss ? 8 : 1));
+      const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && r.id !== 'wildcard');
+      const def = pool[Math.floor(Math.random() * pool.length)];
+      td.enemies.push({ d: 0, hp, max: hp, speed: (boss ? 55 : 80) + td.wave * 3, slowT: 0, boss, color: def.color, eye: def.eye, scrap: boss ? 40 : 6 });
+    }
+  }
+  for (const e of td.enemies) {
+    e.slowT = Math.max(0, e.slowT - dt);
+    e.d += e.speed * (e.slowT > 0 ? 0.5 : 1) * dt;
+    [e.x, e.y] = tdPos(e.d);
+    if (e.d >= td.len) { e.dead = true; td.gate -= e.boss ? 5 : 1; Sound.hit && Sound.hit(); }
+  }
+  for (const t of td.towers) {
+    const T = TD_TOWERS[t.type];
+    t.cd -= dt;
+    if (t.cd > 0) continue;
+    const target = td.enemies.filter((e) => !e.dead && Math.hypot(e.x - t.x, e.y - t.y) < T.range).sort((a, b) => b.d - a.d)[0];
+    if (!target) continue;
+    t.cd = T.rate;
+    td.shots.push({ x0: t.x, y0: t.y, x1: target.x, y1: target.y, t: 0.12, color: T.color, splash: T.splash });
+    const hits = T.splash ? td.enemies.filter((e) => !e.dead && Math.hypot(e.x - target.x, e.y - target.y) < T.splash) : [target];
+    for (const e of hits) {
+      e.hp -= T.dmg;
+      if (T.slow) e.slowT = 1.2;
+      if (e.hp <= 0 && !e.dead) { e.dead = true; td.scrap += e.scrap; }
+    }
+  }
+  td.enemies = td.enemies.filter((e) => !e.dead);
+  for (const s of td.shots) s.t -= dt;
+  td.shots = td.shots.filter((s) => s.t > 0);
+  if (td.gate <= 0) endDefense();
+}
+function drawDefense() {
+  const { ctx } = td;
+  ctx.fillStyle = '#0b1424';
+  ctx.fillRect(0, 0, TD_W, TD_H);
+  ctx.strokeStyle = '#3a4a6a';
+  ctx.lineWidth = 34;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  TD_PATH.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.fillStyle = '#ffd93d';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🏰', 22, 290);
+  TD_SLOTS.forEach(([x, y], i) => {
+    if (td.towers.some((t) => t.slot === i)) return;
+    ctx.strokeStyle = '#5a6a8a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, 20, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  for (const t of td.towers) {
+    const T = TD_TOWERS[t.type];
+    ctx.fillStyle = T.color;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '18px sans-serif';
+    ctx.fillText(T.icon, t.x, t.y + 6);
+  }
+  for (const e of td.enemies) {
+    const r = e.boss ? 18 : 11;
+    ctx.fillStyle = e.color;
+    ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2);
+    ctx.fillStyle = e.slowT > 0 ? '#bfe8ff' : e.eye;
+    ctx.fillRect(e.x - r * 0.6, e.y - r * 0.4, r * 1.2, r * 0.35);
+    ctx.fillStyle = '#300';
+    ctx.fillRect(e.x - r, e.y - r - 7, r * 2, 4);
+    ctx.fillStyle = '#ff4d4d';
+    ctx.fillRect(e.x - r, e.y - r - 7, (r * 2 * Math.max(0, e.hp)) / e.max, 4);
+  }
+  for (const s of td.shots) {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(s.x0, s.y0);
+    ctx.lineTo(s.x1, s.y1);
+    ctx.stroke();
+    if (s.splash) { ctx.beginPath(); ctx.arc(s.x1, s.y1, s.splash * 0.5, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  td.info.textContent = `🌊 Våg ${td.wave}${td.bossDue && td.spawnLeft >= 0 && td.wave % 5 === 0 ? ' (BOSS!)' : ''} · 🏰 Porten ${Math.max(0, td.gate)} · 🔩 Skrot ${td.scrap}`;
+}
+async function endDefense() {
+  if (!td || td.over) return;
+  td.over = true;
+  cancelAnimationFrame(td.raf);
+  const waves = td.cleared;
+  td = null;
+  let r;
+  try { r = await net.defenseFinish(waves); applyAcct(r.acct); } catch (e) { showDefense(e.message); return; }
+  const res = r.r;
+  if (res.best && res.waves >= 5) celebrate('🛡 NYTT REKORD!', `${res.waves} vågor!`, res.waves >= 15);
+  showDefense(`Försvaret är slut! Du klarade ${res.waves} ${res.waves === 1 ? 'våg' : 'vågor'} och fick ${res.coins} mynt${res.boxes ? ` och ${res.boxes} ${res.boxes === 1 ? 'låda' : 'lådor'}` : ''}.${res.best ? ' Nytt rekord!' : ''}`);
+}
+byId('btn-defense-back').addEventListener('click', () => { if (td) endDefense(); showHub(); });
+
+// ---------- Skattjakten ----------
+// Skattkartan (en portal i Hamnen) visar dagens ledtrådar. Kistorna ligger på riktigt i staden:
+// gå dit och tryck MELLANSLAG/J för att gräva (se updateHub och treasureNear).
+const TREASURE_RANGE = 45;
+function treasureNear(p) {
+  for (const t of (game.acct && game.acct.treasure) || []) {
+    if (!t.found && Math.hypot(t.x - p.x, t.z - p.z) < TREASURE_RANGE) return { treasure: t.i, x: t.x, z: t.z };
+  }
+  return null;
+}
+function showTreasureMap(message) {
+  game.phase = 'treasure';
+  showScreen('treasure');
+  byId('treasure-status').textContent = message || '';
+  const box = byId('treasure-body');
+  box.replaceChildren();
+  const list = game.acct.treasure || [];
+  const found = list.filter((t) => t.found).length;
+  box.append(el('p', 'xmas-count', `🗺 Dagens skattkarta: ${found} av ${list.length} kistor hittade`));
+  const map = el('div', 'tmap');
+  for (const t of list) {
+    const dot = el('span', `tmap-x${t.found ? ' found' : ''}`, t.found ? '✓' : '✖');
+    // Kartan är lite slarvig: krysset hamnar ungefär där kistan är.
+    dot.style.left = `${((t.x + ((t.i * 37) % 60) - 30) / HUB_W) * 100}%`;
+    dot.style.top = `${50 + ((t.z / DEPTH) * 42)}%`;
+    map.append(dot);
+  }
+  box.append(map);
+  for (const t of list) box.append(el('p', t.found ? 'hint' : 'tclue', `${t.found ? '✓' : `${t.i + 1}.`} Kistan ligger ${t.clue}.${t.found ? ' (hittad!)' : ''}`));
+  box.append(el('p', 'hint', `Gå dit i staden och tryck MELLANSLAG/J när det glittrar i marken. Varje kista ger ${Shared.TREASURE_COINS} mynt — hittar du alla får du en låda! Nya kistor göms varje dag.`));
+}
+byId('btn-treasure-back').addEventListener('click', showHub);
+async function digTreasure(i) {
+  let r;
+  try { r = await net.treasureDig(i); applyAcct(r.acct); } catch (e) { byId('explore-hint').textContent = e.message; return; }
+  Sound.quest && Sound.quest();
+  celebrate('💰 DU HITTADE EN SKATT!', r.r.all ? `+${r.r.coins} mynt — och alla kistor hittade: en låda!` : `+${r.r.coins} mynt!`, r.r.all);
+  byId('explore-hint').textContent = r.r.all ? '💰 Du har hittat alla dagens kistor! Nya göms i morgon.' : '💰 En skatt! Titta på skattkartan i Hamnen för nästa ledtråd.';
+}
+
+// ---------- Hamnen: Robotkortspelet ----------
+// Datorn lägger ett kort öppet, du svarar med ett av dina fem. Starkast (med typfördel) vinner
+// rundan, först till tre vinner spelet. Allt avgörs av servern (se startCards/playCard).
+function cardBadge(def, other) {
+  const p = Shared.cardPower(def);
+  const mul = other ? Shared.typeMultiplier(def.types, other.types) : 1;
+  return `⚡ ${p}${mul > 1 ? ' 🔺' : mul < 1 ? ' 🔻' : ''}`;
+}
+async function showCards(message) {
+  if (!game.acct) return;
+  game.phase = 'cards';
+  showScreen('cards');
+  byId('cards-status').textContent = message || '';
+  renderCardGame(game.acct.cards);
+}
+function renderCardGame(c, last) {
+  const box = byId('cards-body');
+  box.replaceChildren();
+  if (!c) {
+    box.append(el('p', 'hint', `Fem av dina robotar blir kort. Datorn lägger ett kort öppet och du väljer vilket av dina du svarar med. Varje kort har en styrka (⚡) — och har din typ fördel (🔺) blir den större. Först till tre vunna rundor! Vinst ger ${Shared.CARD_COINS} mynt (${game.acct.cardWinsLeft} vinster med mynt kvar i dag).`));
+    box.append(worldButton('🃏 Ge mig korten!', async () => {
+      let r;
+      try { r = await net.cardsStart(); applyAcct(r.acct); } catch (e) { byId('cards-status').textContent = e.message; return; }
+      byId('cards-status').textContent = '';
+      renderCardGame(r.r.cards);
+    }));
+    return;
+  }
+  const ai = c.next && robotById[c.next];
+  box.append(el('p', 'xmas-count', `Du ${c.score[0]} – ${c.score[1]} Datorn`));
+  if (last) {
+    const me = robotById[last.me];
+    const them = robotById[last.ai];
+    box.append(el('p', last.winner === 0 ? 'tclue' : 'hint', `${me.name} (⚡${last.mine}) mot ${them.name} (⚡${last.theirs}): ${last.winner === 0 ? 'du vann rundan! ✅' : last.winner === 1 ? 'datorn vann rundan ❌' : 'oavgjort'}`));
+  }
+  if (ai) {
+    box.append(el('p', 'quests-title', 'Datorn lägger:'));
+    const aiWrap = el('div', 'card-slot');
+    aiWrap.append(createCard(myDef(ai), { compact: true }), el('span', 'card-power', cardBadge(ai)));
+    box.append(aiWrap);
+  }
+  box.append(el('p', 'quests-title', 'Välj ditt kort:'));
+  const hand = el('div', 'xmas-robots');
+  c.hand.forEach((id, i) => {
+    const def = robotById[id];
+    const used = c.used.includes(i);
+    const wrap = el('div', `card-slot${used ? ' used' : ' pickable'}`);
+    wrap.append(createCard(myDef(def), { compact: true, locked: used }), el('span', 'card-power', used ? 'spelad' : cardBadge(def, ai)));
+    if (!used) wrap.addEventListener('click', async () => {
+      let r;
+      try { r = await net.cardsPlay(i); applyAcct(r.acct); } catch (e) { byId('cards-status').textContent = e.message; return; }
+      const res = r.r;
+      if (res.over) {
+        if (res.won) { celebrate('🃏 DU VANN KORTSPELET!', res.coins ? `+${res.coins} mynt!` : 'Bra spelat!', false); }
+        renderCardGame(null);
+        byId('cards-status').textContent = `${res.won ? '🏆 Du vann' : '😕 Datorn vann'} med ${res.score[0]}–${res.score[1]}!${res.coins ? ` +${res.coins} 🪙` : ''} Sista rundan: ${robotById[res.round.me].name} (⚡${res.round.mine}) mot ${robotById[res.round.ai].name} (⚡${res.round.theirs}).`;
+        return;
+      }
+      renderCardGame(res.cards, res.round);
+    });
+    hand.append(wrap);
+  });
+  box.append(hand);
+}
+byId('btn-cards-back').addEventListener('click', showHub);
+
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
 // höga väggar och pelare går man runt, studsmattor skjuter en högt och lava bränner. Slag gör
@@ -5857,13 +6263,14 @@ byId('btn-train-attack').addEventListener('click', () => startTraining(true, tru
 // I stället för en meny går man runt med sin robot bland portaler. Gå fram till en och tryck
 // mellanslag/J för att gå in. Några AI-robotar vandrar omkring för att det ska kännas levande.
 const HUB_RANGE = 80;
-const HUB_W = 2500; // Robotstaden är mycket bredare än en bana — kameran följer med
+const HUB_W = 3000; // Robotstaden är mycket bredare än en bana — kameran följer med
 // Fyra kvarter längs gatan, med gott om plats emellan.
 const DISTRICTS = [
   { name: '🏠 Hemma', x: 310 },
   { name: '⚔ Matcher', x: 1010 },
   { name: '🛒 Handel', x: 1510 },
   { name: '👾 Äventyr', x: 2110 },
+  { name: '⚓ Hamnen', x: 2750 },
 ];
 const STATIONS = [
   { id: 'garage', name: 'Garaget', emoji: '🤖', color: '#9fd8ff', x: 160, z: -120 },
@@ -5902,6 +6309,12 @@ const STATIONS = [
   { id: 'cave', name: 'Grottan', emoji: '🕳', color: '#b08a50', x: 2420, z: 0 },
   { id: 'friends', name: 'Vänlistan', emoji: '👫', color: '#7ee2a8', x: 310, z: 0 },
   { id: 'quiz', name: 'Robotquizet', emoji: '🧠', color: '#c49bff', x: 1010, z: 0 },
+  // Hamnen.
+  { id: 'fishing', name: 'Fiskesjön', emoji: '🎣', color: '#4da3ff', x: 2650, z: -120 },
+  { id: 'ocean', name: 'Ubåten', emoji: '🌊', color: '#3ee8ff', x: 2650, z: 120 },
+  { id: 'treasure', name: 'Skattkartan', emoji: '🗺', color: '#e8d27a', x: 2750, z: 0 },
+  { id: 'defense', name: 'Stadsförsvaret', emoji: '🛡', color: '#ff9a2a', x: 2850, z: -120 },
+  { id: 'cards', name: 'Kortspelet', emoji: '🃏', color: '#ff5ad1', x: 2850, z: 120 },
 ];
 function hubStations() {
   const h = holidayNow();
@@ -5943,6 +6356,11 @@ const STATION_HINT = {
   cave: 'sju rum med monster, kistor och fällor — och grottbossen',
   friends: 'dina kompisar: se vem som är inne och utmana dem',
   quiz: 'frågor om robotarna — rätt svar ger mynt',
+  fishing: 'fiska robotfiskar — och kanske en havsrobot',
+  ocean: 'dyk ner till havets botten: havsmonster och Leviatan',
+  treasure: 'dagens ledtrådar till kistorna som är gömda i staden',
+  defense: 'bygg robottorn och stoppa fienderna vid stadsporten',
+  cards: 'kortspel med dina robotar mot datorn',
 };
 const HUB_HINT = 'Gå med WASD eller piltangenterna. Gå fram till en portal och tryck MELLANSLAG/J.';
 
@@ -6070,9 +6488,14 @@ function updateHub(dt) {
     if (d < best) { best = d; near = w; }
   }
   if (hub.giant && Math.hypot(hub.giant.f.x - p.x, hub.giant.f.z - p.z) < GIANT_RANGE) near = hub.giant;
+  if (!near) {
+    const t = treasureNear(p);
+    if (t) near = hub.treasures && hub.treasures[t.treasure] ? hub.treasures[t.treasure] : ((hub.treasures = hub.treasures || {})[t.treasure] = t);
+  }
   if (near !== hub.near) {
     const def = near && near.f && near.f.def;
-    byId('explore-hint').textContent = def && near.giant
+    byId('explore-hint').textContent = near && near.treasure !== undefined ? '💰 Det glittrar i marken här! MELLANSLAG/J: Gräv!'
+      : def && near.giant
       ? `👹 JÄTTEBOSSEN ${def.name}! Du och fyra robotkompisar mot den. MELLANSLAG/J: Anfall! Vinner ni: ${Shared.EVENT_COINS} 🪙 + ${Shared.EVENT_BOXES} lådor.`
       : def && near.champion
       ? `👑 STADENS MÄSTARE ${def.name} (${RARITY[def.rarity].label}) — mycket liv och skarpast av alla! MELLANSLAG/J: Utmana. Vinner du får du roboten + 300 🪙 + 2 lådor.`
@@ -6083,7 +6506,10 @@ function updateHub(dt) {
   }
   hub.near = near;
   if (near && input.attack && !hub.attackHeld) {
-    if (near.f) {
+    if (near.treasure !== undefined) {
+      digTreasure(near.treasure);
+      hub.near = null;
+    } else if (near.f) {
       Sound.challenge();
       if (near.giant) startMatch('event');
       else startMatch('street', near.id);
@@ -6131,6 +6557,11 @@ function enterStation(id) {
     case 'cave': showCave(); break;
     case 'friends': showFriends(); break;
     case 'quiz': showQuiz(); break;
+    case 'fishing': showFishing(); break;
+    case 'ocean': showOcean(); break;
+    case 'treasure': showTreasureMap(); break;
+    case 'defense': showDefense(); break;
+    case 'cards': showCards(); break;
     case 'wchallenge': showWChallenge(); break;
     case 'masters': showMasters(); break;
     case 'bossrush': showBossrush(); break;
@@ -6243,6 +6674,13 @@ function drawHub() {
       ctx.fillStyle = '#ff5a3a';
       ctx.strokeText(`👹 JÄTTEBOSSEN ${g.def.name}`, at.x, at.y);
       ctx.fillText(`👹 JÄTTEBOSSEN ${g.def.name}`, at.x, at.y);
+    }
+    // Skattjakten: det glittrar där en kista ligger när man kommer nära.
+    for (const t of game.acct.treasure || []) {
+      if (t.found || Math.hypot(t.x - hub.player.x, t.z - hub.player.z) > 170) continue;
+      const at = proj3d(t.x, FLOOR - 10 - Math.abs(Math.sin(performance.now() / 300)) * 12, t.z);
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText('✨', at.x, at.y);
     }
     // Namnskyltar över stadsrobotarna: elitrobotarna alltid, de andra när man står nära.
     for (const w of hub.walkers) {
@@ -6382,7 +6820,9 @@ function updateExplore(dt) {
   if (near && input.attack && !ex.attackHeld) startMatch('monster', near.def.id);
   ex.attackHeld = input.attack;
 
-  byId('explore-hint').textContent = near
+  byId('explore-hint').textContent = near && near.def.ocean
+    ? near.def.oceanBoss ? `🌊 LEVIATAN, havets härskare! MELLANSLAG/J: Utmana (kan ge en havsrobot!)` : `🌊 MELLANSLAG/J: Utmana ${near.def.name}`
+    : near
     ? near.def.royal
       ? `👑 ${near.def.royal === 'queen' ? 'DROTTNING' : 'KUNG'} — du och 4 robotar mot ${near.def.name}! MELLANSLAG/J: Utmana (ger: ${dropName(near.def)} + en supervapendel)`
       : isHuntTarget(near.def)
@@ -6407,7 +6847,7 @@ function drawExplore() {
   if (r3d) {
     const fighters = ex.monsters.map((m) => ({ f: m, pose: fighterPose(m) }));
     fighters.push({ f: ex.player, pose: walkerPose(ex.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, fall: holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(ex.player) : ex.near });
+    r3d.render({ arena: game.arena, shake: 0, fighters, fall: ex.ocean ? { color: '#bfe8ff', size: 5, speed: -30 } : holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(ex.player) : ex.near });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     for (const m of ex.monsters) {
@@ -6711,6 +7151,17 @@ function showResult() {
     } else {
       text = 'Den mystiska roboten var för stark den här gången. Den väntar kvar — försök igen.';
     }
+  } else if (game.oceanFight) {
+    const opp = game.ai.def;
+    if (r.won) {
+      text = opp.oceanBoss ? `🌊 Du besegrade ${opp.name}, havets härskare!` : `🌊 Du besegrade ${opp.name}!`;
+      if (r.bossWon) {
+        text += ` Och ${robotById[r.bossWon].name} följer med dig upp ur havet!`;
+        rewardItem(`${robotById[r.bossWon].name.toUpperCase()} ÄR DIN!`, robotById[r.bossWon], { isNew: invCount(r.bossWon) === 1, n: invCount(r.bossWon) });
+      } else if (opp.oceanBoss) text += ' Den här gången fanns ingen havsrobot i skatten — försök igen!';
+      const w = r.superPiece && Shared.EQUIPMENT.find((e) => e.id === r.superPiece);
+      if (w) text += r.superAssembled ? ` Du satte ihop supervapnet ${w.name}!` : ` Du hittade en del av supervapnet ${w.name} (${r.superPieces}/${w.pieces}).`;
+    } else text = `${opp.name} var för stark under vattnet. Försök igen!`;
   } else if (game.monster) {
     if (r.itemWon) {
       const item = Shared.EQUIPMENT.find((e) => e.id === r.itemWon);
@@ -6890,7 +7341,7 @@ function showResult() {
   const floor = game.acct.tower;
   const wf = weeklyFloorNow();
   const tr = game.acct.tourney;
-  byId('btn-again').textContent = game.event ? '👹 Tillbaka till staden (Enter)'
+  byId('btn-again').textContent = game.oceanFight ? '🌊 Tillbaka till havet (Enter)' : game.event ? '👹 Tillbaka till staden (Enter)'
     : game.story ? ((game.acct.story || 1) > Shared.STORY_TOP ? '🏆 Tillbaka till staden (Enter)' : r.story ? `📚 Till kapitel ${game.acct.story} (Enter)` : '📚 Försök igen (Enter)')
     : game.master ? '🥋 Till mästarna (Enter)'
     : game.survival ? '🌊 Försök igen (Enter)'
@@ -8211,7 +8662,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);

@@ -697,6 +697,35 @@
       scale: 1.05, hp: 115, speed: 210, punch: 10,
       special: { type: 'meteorslam', name: 'Taggregn', dmg: 24, desc: 'Slår ner en jättesmäll där motståndaren står.' },
     },
+    // ---- Havsrobotarna ----
+    // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
+    // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
+    // Handlaren eller som slumpad motståndare, och de syns inte i garaget förrän man har dem.
+    {
+      id: 'guldfisken', name: 'Guldfisken', rarity: 'rare', sea: true, types: ['vatten'],
+      color: '#ffb020', accent: '#ff6a1a', eye: '#1a1a2e', head: 'round', extra: 'fins',
+      scale: 0.85, hp: 100, speed: 265, punch: 8,
+      special: { type: 'spread', name: 'Bubbelskur', dmg: 8, desc: 'Tre bubblor i solfjäder.' },
+    },
+    {
+      id: 'blackfiskbot', name: 'Bläckfiskbot', rarity: 'epic', sea: true, types: ['vatten', 'mörk'],
+      color: '#7a3a8a', accent: '#ff8ac0', eye: '#ffe066', head: 'dome', extra: 'none',
+      scale: 1, hp: 116, speed: 230, punch: 9,
+      special: { type: 'grapple', name: 'Sugarmar', dmg: 18, desc: 'En lång arm som drar in motståndaren.' },
+    },
+    {
+      id: 'hammarhajen', name: 'Hammarhajen', rarity: 'legendary', sea: true, types: ['vatten', 'stål'],
+      color: '#6a7a90', accent: '#e0e8f0', eye: '#ff3b3b', head: 'box', extra: 'fins',
+      scale: 1.15, hp: 132, speed: 255, punch: 11,
+      special: { type: 'dash', name: 'Hammarslag', dmg: 29, desc: 'Rusar fram med huvudet först och slår till.' },
+    },
+    {
+      id: 'havskejsaren', name: 'Havskejsaren', rarity: 'divine', sea: true, types: ['vatten', 'drake'],
+      color: '#0f4a7a', accent: '#3ee8ff', eye: '#ffffff', head: 'crown', extra: 'cape',
+      scale: 1.25, hp: 142, speed: 250, punch: 11,
+      passive: { type: 'tidal', name: 'Djuphavets kraft', desc: 'Lagar sig själv lite hela tiden.' },
+      special: { type: 'tide', name: 'Tsunami', dmg: 18, desc: 'Två vattenväggar sköljer över hela banan med bara en lucka var. Gå in i luckan!' },
+    },
     // ---- Nattrobotarna ----
     // night: true → finns bara på natten (20–06 svensk tid), som stadsrobotar i Robotstaden (se
     // streetRobots). Aldrig i lådor, hos Handlaren eller som slumpad motståndare. Vinner man mot
@@ -725,6 +754,39 @@
       scale: 1.2, hp: 136, speed: 258, punch: 11,
       passive: { type: 'shadow', name: 'Nattslöja', desc: 'Var åttonde sekund glider nästa träff rakt igenom den.' },
       special: { type: 'meteor', name: 'Stjärnregn', dmg: 9, desc: 'Sju stjärnor faller där motståndaren står. En röd ring visar var — fortsätt röra på dig!' },
+    },
+    // ---- Undervattensvärlden ----
+    // ocean: true → bor i undervattensvärlden (Ubåten i Hamnen), inte i Monstervärlden. Leviatan
+    // (oceanBoss) är havets boss: svår, men kan ge en havsrobot (se finishMatch).
+    {
+      id: 'elmaneten', name: 'Elmaneten', rarity: 'monster', monster: true, ocean: true, types: ['vatten', 'elektrisk'],
+      color: '#bfe8ff', accent: '#ff8ac0', eye: '#ffffff', head: 'dome', extra: 'antenna',
+      scale: 1, hp: 112, speed: 210, punch: 8,
+      special: { type: 'burst', name: 'Brännstötar', dmg: 8, desc: 'Tre elektriska stötar i rad.' },
+    },
+    {
+      id: 'elalen', name: 'Elålen', rarity: 'monster', monster: true, ocean: true, types: ['vatten', 'elektrisk'],
+      color: '#2a4a3a', accent: '#ffe066', eye: '#ffe066', head: 'round', extra: 'fins',
+      scale: 1.05, hp: 115, speed: 255, punch: 9,
+      special: { type: 'dash', name: 'Blixtsim', dmg: 24, desc: 'Simmar blixtsnabbt fram och slår till.' },
+    },
+    {
+      id: 'sagfisken', name: 'Sågfisken', rarity: 'monster', monster: true, ocean: true, types: ['vatten', 'stål'],
+      color: '#8a9aa8', accent: '#3a4a5a', eye: '#ff3b3b', head: 'horn', extra: 'spikes',
+      scale: 1.1, hp: 125, speed: 230, punch: 10,
+      special: { type: 'flurry', name: 'Sågtänder', dmg: 8, desc: 'Fyra snabba hugg i följd, det sista hårdast.' },
+    },
+    {
+      id: 'kraken', name: 'Kraken', rarity: 'monster', monster: true, ocean: true, types: ['vatten', 'mörk'],
+      color: '#5a1a3a', accent: '#ff5a8a', eye: '#ffe066', head: 'cyclops', extra: 'none',
+      scale: 1.25, hp: 140, speed: 200, punch: 11,
+      special: { type: 'grapple', name: 'Tentakelgrepp', dmg: 20, desc: 'En tentakel drar in motståndaren.' },
+    },
+    {
+      id: 'leviatan', name: 'Leviatan', rarity: 'monster', monster: true, ocean: true, oceanBoss: true, types: ['vatten', 'drake'],
+      color: '#0a2a4a', accent: '#3ee8ff', eye: '#ff3b3b', head: 'horn', extra: 'fins',
+      scale: 1.5, hp: 190, speed: 230, punch: 13,
+      special: { type: 'tide', name: 'Havsvrede', dmg: 18, desc: 'Två jättevågor sköljer över banan. Hitta luckan!' },
     },
     // ---- Eventrobotarna ----
     // holiday: '<event>' → finns aldrig i vanliga lådor, hos Handlaren eller som slumpad
@@ -1396,7 +1458,7 @@
   // ---------- Set ----------
   // Äger man ALLA föremål i ett set får man en bonus hela tiden, vad man än bär.
   const SETS = [
-    { id: 'monster', name: 'Monsterjägaren', items: [...new Set(ROBOTS.filter((r) => r.monster && !r.royal).map((r) => r.drop))], bonus: { hp: 15, speed: 10 }, desc: '+15 HP och +10 fart' },
+    { id: 'monster', name: 'Monsterjägaren', items: [...new Set(ROBOTS.filter((r) => r.monster && !r.royal && !r.ocean).map((r) => r.drop))], bonus: { hp: 15, speed: 10 }, desc: '+15 HP och +10 fart' },
     { id: 'royal', name: 'Kungligt blod', items: ROBOTS.filter((r) => r.royal).map((r) => r.drop), bonus: { hp: 10, punch: 4 }, desc: '+10 HP och +4 slag' },
     { id: 'super', name: 'Vapenmästaren', items: SUPER_WEAPONS.map((w) => w.id), bonus: { hp: 20, punch: 3, speed: 15 }, desc: '+20 HP, +3 slag och +15 fart' },
     { id: 'shop', name: 'Storkunden', items: SHOP_ITEMS.map((e) => e.id), bonus: { hp: 10, speed: 20 }, desc: '+10 HP och +20 fart' },
@@ -1556,7 +1618,7 @@
   // 100 extra mynt och alltid en supervapendel.
   const HUNT_COINS = 100;
   function huntFor(today) {
-    const regular = ROBOTS.filter((r) => r.monster && !r.royal);
+    const regular = ROBOTS.filter((r) => r.monster && !r.royal && !r.ocean);
     return regular[hashName(`jakt-${today || ''}`) % regular.length].id;
   }
   const BOSS_IDS = ROBOTS.filter((r) => r.boss).map((r) => r.id);
@@ -1871,6 +1933,16 @@
       gravityMul: 1, speedMul: 1, dmgMul: 1,
       sky: '#1a0f08', ground: '#0a0503', line: '#5a3a1a',
     },
+    // Undervattensvärlden: man svävar (låg tyngdkraft) och rör sig lite trögare i vattnet.
+    {
+      id: 'havet', name: 'Havsdjupet', hint: 'Under vattnet — du svävar och rör dig trögt!', monster: true,
+      gravityMul: 0.55, speedMul: 0.85, dmgMul: 1,
+      sky: '#02223a', ground: '#04182a', line: '#3ee8ff',
+      obstacles: [
+        { x: 160, z: -160, w: 70, d: 70, h: 120, kind: 'pillar' },
+        { x: 800, z: 150, w: 70, d: 70, h: 90, kind: 'pillar' },
+      ],
+    },
     // Grottan (se Grottäventyret): en mörk grotta, och fällrummet med lava och sågklingor.
     {
       id: 'grotta', name: 'Grottan', hint: 'Djupt nere i grottan — grottmonstren väntar!', monster: true,
@@ -1926,7 +1998,7 @@
     // Robotstaden: världen man går omkring i mellan matcherna (se showHub i game.js). Också
     // monster: true, så den aldrig slumpas fram som bana för en match.
     {
-      id: 'hub', name: 'Robotstaden', hint: '', monster: true, width: 2500,
+      id: 'hub', name: 'Robotstaden', hint: '', monster: true, width: 3000,
       gravityMul: 1, speedMul: 1, dmgMul: 1,
       sky: '#10203f', ground: '#0a1630', line: '#3ee8ff',
     },
@@ -1949,7 +2021,7 @@
   const DAILY_COINS = 120;
   const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
   function dailyChallenge(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[hashName(`dag-${day}`) % pool.length].id;
   }
 
@@ -2026,7 +2098,7 @@
   const ALBUM_COINS = 250;
   const ALBUM_BOXES = 1;
   function albumPages() {
-    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && r.id !== 'wildcard');
+    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && r.id !== 'wildcard');
     return Object.keys(TYPES)
       .map((type) => ({ type, ids: robots.filter((r) => r.types.includes(type)).map((r) => r.id) }))
       .filter((page) => page.ids.length > 0);
@@ -2145,6 +2217,12 @@
         && Number.isInteger(raw.quiz.answer) && raw.quiz.answer >= 0 && raw.quiz.answer < raw.quiz.options.length) {
         acct.quiz = { q: raw.quiz.q.slice(0, 200), options: raw.quiz.options.map((x) => x.slice(0, 60)), answer: raw.quiz.answer, robot: robotById[raw.quiz.robot] ? raw.quiz.robot : null };
       }
+      if (Number.isInteger(raw.defenseBest)) acct.defenseBest = clampInt(raw.defenseBest, DEFENSE_MAX);
+      if (raw.treasure && typeof raw.treasure.day === 'string' && Array.isArray(raw.treasure.found)) {
+        acct.treasure = { day: raw.treasure.day.slice(0, 10), found: [...new Set(raw.treasure.found.filter((i) => Number.isInteger(i) && i >= 0 && i < TREASURE_COUNT))] };
+      }
+      if (typeof raw.fishDay === 'string' && raw.fishDay.length <= 10) { acct.fishDay = raw.fishDay; acct.fishN = clampInt(raw.fishN, FISH_MAX); }
+      if (typeof raw.cardDay === 'string' && raw.cardDay.length <= 10) { acct.cardDay = raw.cardDay; acct.cardWins = clampInt(raw.cardWins, CARD_MAX); }
       if (Array.isArray(raw.wbClaimed)) acct.wbClaimed = raw.wbClaimed.filter((w) => typeof w === 'string' && w.length <= 12).slice(-4);
       acct.tower = Math.max(1, Math.min(TOWER_TOP + 1, Math.floor(Number(raw.tower)) || 1));
       if (Array.isArray(raw.pets)) acct.pets = [...new Set(raw.pets.filter((id) => petById[id]))];
@@ -2306,7 +2384,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2344,7 +2422,7 @@
   const TRADE_VALUE = { common: 1, rare: 3, epic: 10, legendary: 100, divine: 500, boss: 150, mythic: 300 };
   // Robotbygget går inte att byta (varken ge eller få) — det är ens eget.
   const tradeValue = (id) => (robotById[id] && id !== 'bygge' ? TRADE_VALUE[robotById[id].rarity] || 0 : 0);
-  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !robotById[id].holiday && !robotById[id].night && tradeValue(id) > 0;
+  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !robotById[id].holiday && !robotById[id].night && !robotById[id].sea && tradeValue(id) > 0;
 
   // give: { robotId: antal }. Returnerar { got } eller { error }.
   function trade(acct, give, want) {
@@ -2381,7 +2459,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2390,7 +2468,7 @@
   function pickOpponent(robotId, stake, rng) {
     const def = robotById[robotId];
     const maxRank = rankOf(def) + (stake ? 0 : 1);
-    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.holiday && !r.night && !r.monster);
+    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.monster);
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2479,7 +2557,7 @@
   const CAVE_BOSS_COINS = 400;
   const CAVE_BOSS_BOXES = 2;
   const CAVE_CHEST = [{ coins: 60, weight: 4 }, { coins: 120, weight: 2 }, { boxes: 1, weight: 2 }];
-  const caveMonsters = () => ROBOTS.filter((r) => r.monster && !r.royal);
+  const caveMonsters = () => ROBOTS.filter((r) => r.monster && !r.royal && !r.ocean);
 
   function startCave(acct, rng) {
     if (acct.cave) return { error: 'Du är redan inne i grottan.' };
@@ -2510,6 +2588,168 @@
     return { prize: { coins: prize.coins || 0, boxes: prize.boxes || 0 } };
   }
 
+  // ---------- Fiskesjön ----------
+  // Kasta ut (castFish), vänta på napp och dra upp i rätt ögonblick (reelFish). Servern bestämmer
+  // när fisken nappar (acct.fish.bite) och man måste dra inom FISH_WINDOW_MS efter det. Högst
+  // FISH_MAX fångster per dag. Fångsten: skräp, fiskar (mynt), ibland en låda och sällan en havsrobot.
+  const FISH_MAX = 30;
+  const FISH_WINDOW_MS = 1600;
+  const FISH_TABLE = [
+    { id: 'stovel', name: 'en gammal stövel', icon: '🥾', coins: 0, weight: 14 },
+    { id: 'skruv', name: 'en rostig skruv', icon: '🔩', coins: 2, weight: 14 },
+    { id: 'abborre', name: 'en robotabborre', icon: '🐟', coins: 6, weight: 30 },
+    { id: 'gadda', name: 'en stålgädda', icon: '🐠', coins: 15, weight: 18 },
+    { id: 'lax', name: 'en glänsande kromlax', icon: '🐡', coins: 30, weight: 9 },
+    { id: 'kista', name: 'en sjunken låda', icon: '🎁', boxes: 1, weight: 4 },
+    { id: 'guldfisken', robot: 'guldfisken', weight: 2.5 },
+    { id: 'blackfiskbot', robot: 'blackfiskbot', weight: 1.2 },
+    { id: 'hammarhajen', robot: 'hammarhajen', weight: 0.4 },
+    { id: 'havskejsaren', robot: 'havskejsaren', weight: 0.1 },
+  ];
+
+  function castFish(acct, now, rng, today) {
+    if (acct.fishDay === today && (acct.fishN || 0) >= FISH_MAX) return { error: `Du har fiskat ${FISH_MAX} gånger i dag — fiskarna vilar. Kom tillbaka i morgon!` };
+    const wait = Math.round(1800 + rng() * 4200);
+    acct.fish = { bite: now + wait };
+    return { wait };
+  }
+
+  function reelFish(acct, now, rng, today) {
+    const f = acct.fish;
+    if (!f) return { error: 'Kasta ut först!' };
+    acct.fish = null;
+    if (now < f.bite - 250) return { early: true };
+    if (now > f.bite + FISH_WINDOW_MS) return { late: true };
+    if (acct.fishDay !== today) { acct.fishDay = today; acct.fishN = 0; }
+    acct.fishN = (acct.fishN || 0) + 1;
+    let pick = rng() * FISH_TABLE.reduce((s, x) => s + x.weight, 0);
+    let c = FISH_TABLE[0];
+    for (const x of FISH_TABLE) { pick -= x.weight; if (pick <= 0) { c = x; break; } }
+    const out = { catch: c.id, coins: 0, boxes: 0, robot: null, left: FISH_MAX - acct.fishN };
+    if (c.coins) out.coins = addCoins(acct, c.coins);
+    if (c.boxes) { acct.boxes += c.boxes; out.boxes = c.boxes; }
+    if (c.robot) { addRobot(acct, c.robot); out.robot = c.robot; out.n = count(acct, c.robot); }
+    return out;
+  }
+
+  // ---------- Försvara staden ----------
+  // Ett tornförsvarsspel (spelas helt i game.js): vågor av fiender går mot stadsporten och man
+  // bygger torn. När det är slut skickas antalet klarade vågor; servern godtar inte fler än tiden
+  // räcker till (DEFENSE_WAVE_MS per våg). Mynt per våg och en låda var femte.
+  const DEFENSE_WAVE_MS = 8000;
+  const DEFENSE_COINS = 15;
+  const DEFENSE_BOX_EVERY = 5;
+  const DEFENSE_MAX = 40;
+  function startDefense(acct, now) {
+    acct.defense = { at: now };
+    return { ok: true };
+  }
+  function finishDefense(acct, waves, now) {
+    if (!acct.defense) return { error: 'Inget försvar pågår.' };
+    const max = Math.floor((now - acct.defense.at) / DEFENSE_WAVE_MS);
+    acct.defense = null;
+    const w = Math.max(0, Math.min(DEFENSE_MAX, max, Math.floor(Number(waves)) || 0));
+    const coins = addCoins(acct, w * DEFENSE_COINS);
+    const boxes = Math.floor(w / DEFENSE_BOX_EVERY);
+    acct.boxes += boxes;
+    const best = w > (acct.defenseBest || 0);
+    if (best) acct.defenseBest = w;
+    return { waves: w, coins, boxes, best };
+  }
+
+  // ---------- Skattjakten ----------
+  // Varje dag gömmer sig TREASURE_COUNT kistor på olika ställen i Robotstaden (samma för alla,
+  // bestämt av dagen). Skattkartan visar en ledtråd för varje; går man dit och gräver får man
+  // mynt, och hittar man alla får man en låda. acct.treasure = { day, found: [index...] }.
+  const TREASURE_COUNT = 3;
+  const TREASURE_COINS = 50;
+  const TREASURE_PLACES = [
+    { x: 160, z: -200, clue: 'bakom Garaget' }, { x: 460, z: 200, clue: 'framför Mitt hem' },
+    { x: 60, z: 0, clue: 'längst bort åt vänster i staden' }, { x: 720, z: 190, clue: 'mellan Bossrush och Arenan' },
+    { x: 1010, z: -200, clue: 'bakom Turneringen' }, { x: 1220, z: 200, clue: 'framför Dagens utmaning' },
+    { x: 1310, z: 0, clue: 'på gatan mellan Matcher och Handel' }, { x: 1400, z: -200, clue: 'bakom Butiken' },
+    { x: 1620, z: 200, clue: 'framför Berättelsen' }, { x: 1810, z: -200, clue: 'bakom Överlevnad' },
+    { x: 2000, z: 200, clue: 'framför de Mystiska robotarna' }, { x: 2220, z: -200, clue: 'bakom Kungastriderna' },
+    { x: 2320, z: 0, clue: 'på gatan mellan Världsbossen och Grottan' }, { x: 2650, z: 200, clue: 'framför Ubåten i Hamnen' },
+    { x: 2850, z: -200, clue: 'bakom Stadsförsvaret i Hamnen' }, { x: 2960, z: 0, clue: 'allra längst bort i Hamnen' },
+  ];
+  function treasureSpots(today) {
+    const idx = TREASURE_PLACES.map((_, i) => i).sort((a, b) => hashName(`skatt-${today}-${a}`) - hashName(`skatt-${today}-${b}`));
+    return idx.slice(0, TREASURE_COUNT).map((i) => TREASURE_PLACES[i]);
+  }
+  function digTreasure(acct, today, i) {
+    if (!(Number.isInteger(i) && i >= 0 && i < TREASURE_COUNT)) return { error: 'Den kistan finns inte.' };
+    if (!acct.treasure || acct.treasure.day !== today) acct.treasure = { day: today, found: [] };
+    if (acct.treasure.found.includes(i)) return { error: 'Den kistan har du redan grävt upp i dag.' };
+    acct.treasure.found.push(i);
+    const coins = addCoins(acct, TREASURE_COINS);
+    const all = acct.treasure.found.length === TREASURE_COUNT;
+    if (all) acct.boxes += 1;
+    return { coins, all };
+  }
+
+  // ---------- Robotkortspelet ----------
+  // Fem kort ur din samling mot fem av datorns. Varje runda spelar båda ett kort: kortens
+  // styrka (cardPower) gånger typfördelen (typeMultiplier) — den starkaste vinner rundan.
+  // Först till tre rundor. Datorn lägger sitt kort först (öppet) och du svarar med ett av dina.
+  // Servern blandar och väljer datorns kort, så det går inte att fuska.
+  // Vinst ger CARD_COINS mynt (för högst CARD_MAX vinster per dag).
+  const CARD_HAND = 5;
+  const CARD_COINS = 40;
+  const CARD_MAX = 8;
+  const cardPower = (def) => Math.round(def.hp / 4 + def.punch * 2 + ((def.special && def.special.dmg) || 10) / 2 + rankOf(def) * 6);
+  const cardOk = (r) => !r.monster && !r.boss && r.id !== 'wildcard' && r.rarity !== 'custom';
+
+  function startCards(acct, rng) {
+    const owned = ROBOTS.filter((r) => cardOk(r) && count(acct, r.id) > 0);
+    const hand = shuffleWith(rng, owned).slice(0, CARD_HAND).map((r) => r.id);
+    while (hand.length < CARD_HAND) hand.push('bolt');
+    // Datorns kort är ungefär lika starka som dina: bland de 12 som ligger närmast din
+    // genomsnittliga kortstyrka väljs fem.
+    const avg = hand.reduce((sum, id) => sum + cardPower(robotById[id]), 0) / hand.length;
+    const pool = ROBOTS.filter((r) => cardOk(r) && !r.secret && !r.holiday && !r.night && !r.sea && !r.mimic && r.rarity !== 'super')
+      .sort((a, b) => Math.abs(cardPower(a) - avg) - Math.abs(cardPower(b) - avg)).slice(0, 12);
+    const ai = shuffleWith(rng, pool).slice(0, CARD_HAND).map((r) => r.id);
+    acct.cards = { hand, ai, used: [], aiUsed: [], score: [0, 0], log: [], next: Math.floor(rng() * CARD_HAND) };
+    return { cards: cardsView(acct.cards) };
+  }
+
+  // Det klienten får se: dina kort, vilka du spelat, ställningen och datorns öppna kort.
+  const cardsView = (c) => ({ hand: c.hand, used: c.used, score: c.score, log: c.log, next: c.next == null ? null : c.ai[c.next], left: c.ai.length - c.aiUsed.length });
+
+  function playCard(acct, i, rng, today) {
+    const c = acct.cards;
+    if (!c) return { error: 'Inget kortspel pågår.' };
+    if (!(Number.isInteger(i) && i >= 0 && i < c.hand.length) || c.used.includes(i)) return { error: 'Det kortet går inte att spela.' };
+    // Datorn har redan lagt sitt kort (c.next, som du ser) — du väljer vad du svarar med.
+    const me = robotById[c.hand[i]];
+    const k = c.next;
+    const ai = robotById[c.ai[k]];
+    const mine = Math.round(cardPower(me) * typeMultiplier(me.types, ai.types));
+    const theirs = Math.round(cardPower(ai) * typeMultiplier(ai.types, me.types));
+    c.used.push(i);
+    c.aiUsed.push(k);
+    const winner = mine > theirs ? 0 : theirs > mine ? 1 : -1;
+    if (winner >= 0) c.score[winner] += 1;
+    const round = { me: me.id, ai: ai.id, mine, theirs, winner };
+    c.log.push(round);
+    const left = c.ai.map((_, x) => x).filter((x) => !c.aiUsed.includes(x));
+    c.next = left.length ? left[Math.floor(rng() * left.length)] : null;
+    const over = c.score[0] >= 3 || c.score[1] >= 3 || c.used.length >= c.hand.length;
+    const out = { round, score: [...c.score], over, cards: over ? null : cardsView(c) };
+    if (over) {
+      out.won = c.score[0] > c.score[1];
+      if (out.won) {
+        if (acct.cardDay !== today) { acct.cardDay = today; acct.cardWins = 0; }
+        if ((acct.cardWins || 0) < CARD_MAX) { acct.cardWins = (acct.cardWins || 0) + 1; out.coins = addCoins(acct, CARD_COINS); }
+        ensureStats(acct);
+        acct.stats.cardWins += 1;
+      }
+      acct.cards = null;
+    }
+    return out;
+  }
+
   // ---------- Robotquizet ----------
   // Frågor om robotarna (bara sådana som finns i vanliga lådor). Rätt svar ger QUIZ_COINS mynt,
   // högst QUIZ_MAX rätt per dag. Frågan sparas i kontot (acct.quiz) så att servern vet svaret.
@@ -2521,7 +2761,7 @@
     return a;
   };
   function quizQuestion(rng) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.mimic && r.id !== 'wildcard' && RARITY[r.rarity].weight > 0);
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.mimic && r.id !== 'wildcard' && RARITY[r.rarity].weight > 0);
     const r = pool[Math.floor(rng() * pool.length)];
     const others = (fn) => shuffleWith(rng, [...new Set(pool.map(fn).filter((v) => v !== fn(r)))]).slice(0, 3);
     const kinds = [
@@ -2651,7 +2891,7 @@
   const GRANDMASTER_COINS = 2000;
   const GRANDMASTER_BOXES = 5;
   function masterFor(type) {
-    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.mimic && !r.royal
+    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.mimic && !r.royal
       && r.id !== 'wildcard' && r.rarity !== 'super' && r.rarity !== 'divine';
     const pool = ROBOTS.filter(ok);
     pool.sort((a, b) => (b.types[0] === type) - (a.types[0] === type) || RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.hp - a.hp);
@@ -2688,7 +2928,7 @@
   // Varje dag är en robot dagens hjälte (samma för alla). Spelar man med den blir den starkare
   // i matchen (game.js) och man får dubbel XP.
   function dailyHero(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.mimic && !r.royal && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.mimic && !r.royal && r.id !== 'wildcard');
     return pool[hashName(`hjälte-${day}`) % pool.length].id;
   }
 
@@ -2779,7 +3019,7 @@
   const challengeRule = (week) => CHALLENGE_RULES[(hashName(`regel-${week}`) >>> 0) % CHALLENGE_RULES.length];
   function challengeOpponent(week) {
     const rule = challengeRule(week);
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.mimic && r.id !== 'wildcard'
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.mimic && r.id !== 'wildcard'
       && (rule.id === 'common' ? r.rarity === 'common' : r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[(hashName(`utmaning-${week}`) >>> 0) % pool.length].id;
   }
@@ -2907,7 +3147,7 @@
 
   // Vilken gudomlig robot som är jättebossen den här gången.
   function eventBoss(id) {
-    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night);
+    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea);
     return pool[hashName(`jatte-${id}`) % pool.length].id;
   }
 
@@ -2975,7 +3215,7 @@
   const WORLDBOSS_BOXES = 2;
 
   function worldBossOf(week) {
-    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night);
+    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea);
     return pool[hashName(`varldsboss-${week}`) % pool.length].id;
   }
 
@@ -3073,10 +3313,13 @@
     { id: 'pass', icon: '🎟', name: 'Hela passet', desc: `Klara alla ${HPASS_LEVELS} steg i ett eventpass.`, check: (a) => a.stats.passes >= 1 },
     { id: 'cave', icon: '🕳', name: 'Grottforskare', desc: 'Besegra grottbossen längst in i grottan.', check: (a) => a.stats.caves >= 1 },
     { id: 'night', icon: '🌙', name: 'Nattuggla', desc: 'Vinn en nattrobot i staden.', check: (a) => ROBOTS.some((r) => r.night && (a.inv[r.id] || 0) > 0) },
+    { id: 'leviatan', icon: '🌊', name: 'Havets hjälte', desc: 'Besegra Leviatan i undervattensvärlden.', check: (a) => a.stats.leviatan >= 1 },
+    { id: 'fisher', icon: '🎣', name: 'Mästerfiskare', desc: 'Fiska upp en havsrobot.', check: (a) => ROBOTS.some((r) => r.sea && (a.inv[r.id] || 0) > 0) },
+    { id: 'cards', icon: '🃏', name: 'Kortkung', desc: 'Vinn 10 omgångar i kortspelet.', check: (a) => a.stats.cardWins >= 10 },
     { id: 'worldboss', icon: '🌋', name: 'Världsräddare', desc: 'Var med och fäll en världsboss.', check: (a) => a.stats.worldBosses >= 1 },
   ];
   const MEDAL_IDS = new Set(MEDALS.map((m) => m.id));
-  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves'];
+  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins'];
 
   function ensureStats(acct) {
     acct.medals = acct.medals || [];
@@ -3405,6 +3648,14 @@
       };
       if (won) {
         result.coins = addCoins(acct, robotById[match.opp] && robotById[match.opp].royal ? COINS.royalWin : COINS.monsterWin);
+        // Leviatan, havets boss: 20 % Havskejsaren, annars 40 % Hammarhajen.
+        if (robotById[match.opp] && robotById[match.opp].oceanBoss) {
+          const roll = rng();
+          const prize = roll < 0.2 ? 'havskejsaren' : roll < 0.6 ? 'hammarhajen' : null;
+          if (prize) { addRobot(acct, prize); result.bossWon = prize; }
+          ensureStats(acct);
+          acct.stats.leviatan += 1;
+        }
         const drop = robotById[match.opp] && robotById[match.opp].drop;
         if (drop) {
           addEquipment(acct, drop);
@@ -3677,6 +3928,11 @@
       cave: acct.cave ? { rooms: acct.cave.rooms, opps: acct.cave.opps, at: acct.cave.at } : null,
       quizLeft: QUIZ_MAX - (acct.quizDay === today ? acct.quizRight || 0 : 0),
       night: isNight(Date.now()),
+      treasure: isDay(today) ? treasureSpots(today).map((p, i) => ({ ...p, i, found: !!(acct.treasure && acct.treasure.day === today && acct.treasure.found.includes(i)) })) : [],
+      fishLeft: FISH_MAX - (acct.fishDay === today ? acct.fishN || 0 : 0),
+      cardWinsLeft: CARD_MAX - (acct.cardDay === today ? acct.cardWins || 0 : 0),
+      defenseBest: acct.defenseBest || 0,
+      cards: acct.cards ? cardsView(acct.cards) : null,
     };
   }
 
@@ -4067,6 +4323,10 @@
     HPASS_LEVELS, HPASS_POINTS, addHpassPoints,
     isNight, CAVE_ROOMS, CAVE_FIGHT_COINS, CAVE_BOSS_COINS, CAVE_BOSS_BOXES, startCave, leaveCave, openCaveChest,
     QUIZ_COINS, QUIZ_MAX, quizQuestion, newQuiz, answerQuiz,
+    FISH_TABLE, FISH_MAX, FISH_WINDOW_MS, castFish, reelFish,
+    DEFENSE_WAVE_MS, DEFENSE_COINS, DEFENSE_BOX_EVERY, DEFENSE_MAX, startDefense, finishDefense,
+    TREASURE_COUNT, TREASURE_COINS, treasureSpots, digTreasure,
+    CARD_HAND, CARD_COINS, CARD_MAX, cardPower, startCards, playCard,
     WORLDBOSS_HP, WORLDBOSS_FIGHT_MAX, WORLDBOSS_DPS_MAX, WORLDBOSS_COINS, WORLDBOSS_BOXES, worldBossOf, claimWorldBoss,
   };
 });
