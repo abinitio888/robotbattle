@@ -2085,7 +2085,7 @@ const GIANT_TIER = { skill: ROYAL_TIERS.queen.skill, enrageMax: 2.5, enrageSecon
 // Spela tillsammans (vänmatch): du och en kompis mot en stark robot med tre gånger så mycket liv.
 const COOP_TIER = { skill: ROYAL_TIERS.king.skill, enrageMax: 2, enrageSeconds: 90, hpMul: 3 };
 function pickCoopBoss() {
-  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'legendary' || r.rarity === 'divine'));
+  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.mimic && !r.holiday && r.id !== 'wildcard' && (r.rarity === 'legendary' || r.rarity === 'divine'));
   return pool[Math.floor(Math.random() * pool.length)].id;
 }
 
@@ -2890,7 +2890,7 @@ function drawTrainingStats() {
 // ---------- Kungastrid: du och fyra robotar mot en kung eller drottningen ----------
 const RAID_ALLIES = 4;
 function makeAllies() {
-  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && r.rarity !== 'divine' && r.id !== 'wildcard');
+  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.holiday && r.rarity !== 'divine' && r.id !== 'wildcard');
   const allies = [];
   for (let i = 0; i < RAID_ALLIES; i++) {
     const def = pool[Math.floor(Math.random() * pool.length)];
@@ -2918,7 +2918,7 @@ function makeTeamSide(defs, x, facing, side) {
 }
 
 function setupTeamFight(size, foeIds) {
-  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && r.rarity !== 'divine' && r.id !== 'wildcard');
+  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.holiday && r.rarity !== 'divine' && r.id !== 'wildcard');
   const mates = [];
   for (let i = 0; i < size - 1; i++) mates.push(pool[Math.floor(Math.random() * pool.length)]);
   game.player.side = 'A';
@@ -3231,7 +3231,7 @@ function updateDrone(dt) {
 // tillbaka en del liv och full energi. Matchen tar slut när man själv ligger ner.
 function survivalPool(wave) {
   const maxRank = Math.min(4, Math.floor((wave - 1) / 3));
-  return ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.mimic && r.id !== 'wildcard' && r.rarity !== 'super' && RARITY[r.rarity].rank <= maxRank);
+  return ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.mimic && r.id !== 'wildcard' && r.rarity !== 'super' && RARITY[r.rarity].rank <= maxRank);
 }
 function spawnWave() {
   const sv = game.survival;
@@ -3316,7 +3316,7 @@ const miniTeams = () => game.mini === 'soccer' || game.mini === 'flag';
 const sideDir = (f) => (f.side === 'B' ? -1 : 1); // åt vilket håll laget anfaller
 const spawnX = (side) => (side === 'B' ? MINI_W * 0.85 : MINI_W * 0.15);
 function setupMiniTeams() {
-  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && r.rarity !== 'divine' && r.rarity !== 'super' && r.id !== 'wildcard' && !r.mimic);
+  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && r.rarity !== 'divine' && r.rarity !== 'super' && r.id !== 'wildcard' && !r.mimic);
   const pick = () => pool[Math.floor(Math.random() * pool.length)];
   game.player.side = 'A';
   game.ai.side = 'B';
@@ -4101,6 +4101,99 @@ function renderAccountBar() {
   if (game.acct && game.acct.league) bar.textContent += ` · ${leagueText(game.acct.league)}`;
 }
 
+// Garagets lista: sök, "mina" eller "alla", typ, sällsynthet och sortering. Eventrobotar
+// (holiday) syns bara när man har dem — de ska vara en överraskning ur eventets gåvor.
+const garageFilter = { show: 'mine', q: '', type: '', rarity: '', sort: 'rarity' };
+function setupGarageFilter() {
+  if (byId('gf-search')) return;
+  const bar = el('div', 'garage-filter');
+  const search = el('input');
+  search.id = 'gf-search';
+  search.type = 'search';
+  search.placeholder = '🔍 Sök robot...';
+  search.addEventListener('input', () => { garageFilter.q = search.value; renderGarageCards(); });
+  const chips = el('span', 'gf-chips');
+  for (const [show, label] of [['mine', '🤖 Mina robotar'], ['all', '📖 Alla robotar']]) {
+    const b = el('button', `gf-chip${garageFilter.show === show ? ' active' : ''}`, label);
+    b.type = 'button';
+    b.dataset.show = show;
+    b.addEventListener('click', () => {
+      garageFilter.show = show;
+      for (const c of chips.children) c.classList.toggle('active', c.dataset.show === show);
+      renderGarageCards();
+      b.blur();
+    });
+    chips.append(b);
+  }
+  const select = (id, options, key) => {
+    const s = el('select');
+    s.id = id;
+    for (const [v, label] of options) s.append(new Option(label, v, false, garageFilter[key] === v));
+    s.addEventListener('change', () => { garageFilter[key] = s.value; renderGarageCards(); s.blur(); });
+    return s;
+  };
+  const rarities = Object.keys(Shared.RARITY).filter((k) => k !== 'monster').sort((a, b) => Shared.RARITY[a].rank - Shared.RARITY[b].rank);
+  bar.append(search, chips,
+    select('gf-type', [['', 'Alla typer'], ...Object.entries(Shared.TYPES).map(([k, t]) => [k, t.label])], 'type'),
+    select('gf-rarity', [['', 'All sällsynthet'], ...rarities.map((k) => [k, Shared.RARITY[k].label])], 'rarity'),
+    select('gf-sort', [['rarity', 'Sällsyntast först'], ['name', 'Namn A–Ö'], ['count', 'Flest först'], ['level', 'Högst nivå'], ['type', 'Efter typ']], 'sort'));
+  const count = el('p', 'hint');
+  count.id = 'gf-count';
+  byId('cards').before(bar, count);
+}
+
+function garageList() {
+  const f = garageFilter;
+  const q = f.q.trim().toLowerCase();
+  const lv = (id) => (game.acct.robotLv || {})[id] || 1;
+  const list = [...(invCount('bygge') > 0 ? [robotById.bygge] : []), ...ROBOTS.filter((r) => !r.monster)]
+    .filter((def) => {
+      const n = invCount(def.id);
+      if (def.holiday && n === 0) return false; // eventrobotar syns först när man har dem
+      if (f.show === 'mine' && n === 0) return false;
+      if (f.type && !def.types.includes(f.type)) return false;
+      if (f.rarity && def.rarity !== f.rarity) return false;
+      if (q && !(`${myDef(def).name} ${def.name} ${def.types.map((t) => Shared.TYPES[t].label).join(' ')}`.toLowerCase().includes(q))) return false;
+      return true;
+    });
+  const byName = (a, b) => myDef(a).name.localeCompare(myDef(b).name, 'sv');
+  const sorts = {
+    rarity: (a, b) => Shared.rankOf(b) - Shared.rankOf(a) || byName(a, b),
+    name: byName,
+    count: (a, b) => invCount(b.id) - invCount(a.id) || byName(a, b),
+    level: (a, b) => lv(b.id) - lv(a.id) || Shared.rankOf(b) - Shared.rankOf(a) || byName(a, b),
+    type: (a, b) => a.types[0].localeCompare(b.types[0], 'sv') || byName(a, b),
+  };
+  // Den valda roboten först, sedan de man har, sedan (i "alla") de man inte har än.
+  return list.sort((a, b) => (b.id === game.selectedId) - (a.id === game.selectedId) || (invCount(b.id) > 0) - (invCount(a.id) > 0) || sorts[f.sort](a, b));
+}
+
+function renderGarageCards() {
+  const cards = byId('cards');
+  cards.replaceChildren();
+  const list = garageList();
+  const owned = list.filter((d) => invCount(d.id) > 0).length;
+  byId('gf-count').textContent = garageFilter.show === 'mine'
+    ? `Visar ${owned} av dina robotar.`
+    : `Visar ${list.length} ${list.length === 1 ? 'robot' : 'robotar'} — du har ${owned} av ${list.length === 1 ? 'den' : 'dem'}.`;
+  if (!list.length) cards.append(el('p', 'hint', 'Inga robotar passar. Prova att söka på något annat.'));
+  for (const def of list) {
+    const n = invCount(def.id);
+    const card = createCard(myDef(def), { locked: n === 0, selected: n > 0 && def.id === game.selectedId, compact: true, n });
+    if (n > 0) {
+      card.classList.add('pickable');
+      card.addEventListener('mouseenter', () => { byId('detail').textContent = detailText(myDef(def)); renderProfile(myDef(def)); });
+      card.addEventListener('mouseleave', () => { byId('detail').textContent = detailText(myDef(robotById[game.selectedId])); renderProfile(myDef(robotById[game.selectedId])); });
+      card.addEventListener('click', () => {
+        game.selectedId = def.id;
+        net.select(def.id).then((r) => applyAcct(r.acct));
+        showSelect();
+      });
+    }
+    cards.appendChild(card);
+  }
+}
+
 function showSelect() {
   if (!game.acct) return; // kontot är inte klart inläst än (t.ex. Enter tryckt innan boot() hann klart)
   byId('explore-bar').hidden = true; // t.ex. Escape rakt ut ur Monstervärlden, inte bara "Tillbaka"-knappen
@@ -4116,26 +4209,10 @@ function showSelect() {
     : game.acct.inv[hero.id] ? `⭐ Dagens hjälte är ${hero.name} — och du har den! Spela med den: den blir starkare och du får dubbel XP.`
       : `⭐ Dagens hjälte är ${hero.name}. Har du den blir den starkare och ger dubbel XP i dag.`;
 
-  const cards = byId('cards');
-  cards.replaceChildren();
   // Monster hör inte hemma i samlingen — de går aldrig att äga/spela som, bara att utmana i
-  // Monstervärlden (se showMonsters), så de ska inte synas som ett permanent olåst "???"-kort.
-  // Robotbygget (står inte i ROBOTS) visas först, om man har byggt ett.
-  for (const def of [...(invCount('bygge') > 0 ? [robotById.bygge] : []), ...ROBOTS.filter((r) => !r.monster)]) {
-    const n = invCount(def.id);
-    const card = createCard(myDef(def), { locked: n === 0, selected: n > 0 && def.id === game.selectedId, compact: true, n });
-    if (n > 0) {
-      card.classList.add('pickable');
-      card.addEventListener('mouseenter', () => { byId('detail').textContent = detailText(myDef(def)); renderProfile(myDef(def)); });
-      card.addEventListener('mouseleave', () => { byId('detail').textContent = detailText(myDef(robotById[game.selectedId])); renderProfile(myDef(robotById[game.selectedId])); });
-      card.addEventListener('click', () => {
-        game.selectedId = def.id;
-        net.select(def.id).then((r) => applyAcct(r.acct));
-        showSelect();
-      });
-    }
-    cards.appendChild(card);
-  }
+  // Monstervärlden (se showMonsters). Robotbygget (står inte i ROBOTS) visas om man byggt ett.
+  setupGarageFilter();
+  renderGarageCards();
 
   byId('detail').textContent = detailText(myDef(robotById[game.selectedId]));
   renderProfile(myDef(robotById[game.selectedId]));
@@ -4900,7 +4977,7 @@ function renderHome() {
     const ids = Shared.holidaySet(h);
     const have = ids.filter((id) => (acct.inv[id] || 0) > 0).length;
     const t = el('div', `home-tile${have === ids.length ? ' full' : ''}`);
-    t.title = ids.map((id) => `${(acct.inv[id] || 0) > 0 ? '✓' : '·'} ${robotById[id].name}`).join('\n');
+    t.title = ids.map((id) => ((acct.inv[id] || 0) > 0 ? `✓ ${robotById[id].name}` : '· ???')).join('\n');
     t.append(el_('b', `${h.emoji} ${have}/${ids.length}`), el_('span', h.name));
     evShelf.append(t);
   }
@@ -5197,7 +5274,7 @@ byId('btn-wboss-back').addEventListener('click', showHub);
 
 // Eventpassets pris som text.
 function passRewardText(r, h) {
-  if (r.robot) return `${robotById[r.robot].name} (gudomlig!)`;
+  if (r.robot) return invCount(r.robot) > 0 ? `${robotById[r.robot].name} (gudomlig!)` : 'en hemlig gudomlig robot!';
   if (r.gifts) return `${h.art} ${h.gift}`;
   return seasonRewardText(r);
 }
@@ -5255,18 +5332,14 @@ function showHoliday(message) {
   box.append(el('p', 'quests-title', `${h.bossTitle.split(' ')[0]} ${boss.name}`));
   box.append(el('p', 'hint', `Varje vinst mot ${boss.name} ger ${h.art} ${h.gift} och ${h.coins} mynt — och ibland följer ${boss.name} med dig hem.`));
   box.append(worldButton(`⚔ Slåss mot ${boss.name}`, () => startMatch('holiday')));
-  box.append(el('p', 'quests-title', `✨ ${h.name}-robotar`));
+  // Bara de eventrobotar man redan har visas — resten är en överraskning.
+  const all = [...h.robots, { id: h.boss }];
+  const mine = all.filter((r) => invCount(r.id) > 0);
+  box.append(el('p', 'quests-title', `✨ ${h.name}-robotar: du har hittat ${mine.length} av ${all.length}`));
   const row = el('div', 'xmas-robots');
-  for (const r of [...h.robots, { id: h.boss }]) {
-    const def = robotById[r.id];
-    const owned = invCount(def.id) > 0;
-    const wrap = el('div', 'holiday-robot');
-    wrap.append(createCard(myDef(def), { locked: !owned, compact: true, n: owned ? invCount(def.id) : null }),
-      el('span', 'hint', r.chance ? `${r.chance} %` : 'vinn mot bossen'));
-    row.append(wrap);
-  }
-  const divine = h.robots.find((r) => robotById[r.id].rarity === 'divine');
-  box.append(row, el('p', 'hint', `Robotarna finns bara under ${h.name} — aldrig i vanliga lådor.${divine ? ` ${robotById[divine.id].name} är gudomlig!` : ''}`));
+  for (const r of mine) row.append(createCard(myDef(robotById[r.id]), { compact: true, n: invCount(r.id) }));
+  if (mine.length < all.length) row.append(el('p', 'hint', `${all.length - mine.length} ${all.length - mine.length === 1 ? 'robot' : 'robotar'} kvar att hitta! En av dem är gudomlig.`));
+  box.append(row, el('p', 'hint', `Robotarna finns bara i ${h.gifts} — aldrig i vanliga lådor.`));
   renderPass(box, h);
   box.append(el('p', 'quests-title', '📅 Eventen under året'));
   const cal = el('div', 'league-ladder');

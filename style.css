@@ -1153,3 +1153,9 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .xmas-robots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .holiday-robot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .home-tile.full { outline: 2px solid #ffd93d; }
+.garage-filter { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin: 10px 0 4px; }
+.garage-filter input[type="search"] { padding: 7px 12px; border-radius: 10px; border: 1px solid #3a4a7a; background: #0e1630; color: #fff; font: inherit; min-width: 200px; }
+.garage-filter select { padding: 6px 8px; border-radius: 10px; border: 1px solid #3a4a7a; background: #0e1630; color: #fff; font: inherit; }
+.gf-chips { display: inline-flex; gap: 4px; }
+.gf-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid #3a4a7a; background: transparent; color: #bcd; font: inherit; cursor: pointer; }
+.gf-chip.active { background: #35d0ff; border-color: #35d0ff; color: #0a1020; font-weight: bold; }
