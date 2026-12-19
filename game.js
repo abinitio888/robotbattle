@@ -223,6 +223,7 @@ function hurt(target, dmg, dirX, knock, source) {
     dmg = 0;
   } else if (game.mini === 'soccer' && target === game.ballF) dmg = 0;
   else if (game.mini === 'flag' && dmg > 0) dropFlag(target);
+  else if (game.mini === 'race') dmg = 0; // racet: slag knuffar bara
   if (game.training && target === game.ai) trainingHit(dmg);
   if (game.training && target === game.player) game.training.taken += dmg;
   target.hp = Math.max(0, target.hp - dmg);
@@ -2470,6 +2471,9 @@ const screens = {
   clan: document.getElementById('screen-clan'),
   xmas: document.getElementById('screen-xmas'),
   wboss: document.getElementById('screen-wboss'),
+  cave: document.getElementById('screen-cave'),
+  quiz: document.getElementById('screen-quiz'),
+  friends: document.getElementById('screen-friends'),
   questboard: document.getElementById('screen-questboard'),
   tower: document.getElementById('screen-tower'),
   team: document.getElementById('screen-team'),
@@ -2654,6 +2658,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
   if (game.mini === 'soccer') game.arena = SOCCER_ARENA;
   if (game.mini === 'flag') game.arena = FLAG_ARENA;
+  if (game.mini === 'race') game.arena = RACE_ARENA;
   game.flags = null;
   game.weather = game.mini ? null : game.holiday ? game.holiday.weather || null : pickWeather();
   if (game.weather === 'snow') game.arena = { ...game.arena, speedMul: game.arena.speedMul * 1.2 };
@@ -2675,18 +2680,20 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.tourney = started.match.tourney || 0;
   game.event = started.match.event !== undefined;
   game.worldboss = started.match.worldboss || null;
+  game.cave = started.match.cave || null;
+  if (game.cave) game.arena = arenaById[game.cave.room === 'trap' ? 'grottfalla' : 'grotta'];
   game.daily = !!started.match.daily;
   game.story = started.match.story || 0;
   game.master = started.match.master || null;
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event || game.worldboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2711,6 +2718,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   hud.namePlayer.textContent = `${game.hero ? '⭐ ' : ''}DU (nivå ${game.acct.level}) · ${displayName(pDef, true)}${game.stake ? ' (insats)' : ''}`;
   hud.nameAi.textContent = game.event ? `👹 JÄTTEBOSSEN · ${aDef.name}`
     : game.worldboss ? `🌋 VÄRLDSBOSSEN · ${aDef.name}`
+    : game.cave ? (game.cave.room === 'boss' ? `💀 GROTTBOSSEN · ${aDef.name}` : `🕳 GROTTAN RUM ${game.cave.at + 1}/${Shared.CAVE_ROOMS} · ${aDef.name}`)
     : game.master ? `🥋 ${Shared.TYPES[game.master].label.toUpperCase()}MÄSTAREN · ${aDef.name}`
     : game.story ? `📚 KAPITEL ${game.story} · ${game.story === Shared.STORY_TOP ? 'ROSTKUNGEN' : aDef.name}`
     : game.wchallenge ? `🎯 ${game.wchallenge.icon} ${game.wchallenge.name.toUpperCase()} · ${aDef.name}`
@@ -2731,6 +2739,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   if (miniTeams()) setupMiniTeams();
   if (game.mini === 'soccer') setupSoccer();
   if (game.mini === 'flag') setupFlag();
+  if (game.mini === 'race') setupRace();
   if (game.bossrush) hud.nameAi.textContent = `💀 BOSSRUSH 1/${Shared.BOSSRUSH.length} · ${game.ai.def.name}`;
   if (game.mini === 'sumo') hud.nameAi.textContent = `🥋 SUMO · ${game.ai.def.name}`;
   if (game.wchallenge) game.superBanner = { name: `${game.wchallenge.icon} ${game.wchallenge.name}: ${game.wchallenge.desc}`, t: 3, mine: true };
@@ -3867,7 +3876,9 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.worldboss) {
+  if (game.cave) {
+    showCave();
+  } else if (game.worldboss) {
     startMatch('worldboss');
   } else if (game.holiday) {
     startMatch('holiday');
@@ -4149,7 +4160,7 @@ function garageList() {
   const list = [...(invCount('bygge') > 0 ? [robotById.bygge] : []), ...ROBOTS.filter((r) => !r.monster)]
     .filter((def) => {
       const n = invCount(def.id);
-      if (def.holiday && n === 0) return false; // eventrobotar syns först när man har dem
+      if ((def.holiday || def.night) && n === 0) return false; // event- och nattrobotar syns först när man har dem
       if (f.show === 'mine' && n === 0) return false;
       if (f.type && !def.types.includes(f.type)) return false;
       if (f.rarity && def.rarity !== f.rarity) return false;
@@ -5219,6 +5230,290 @@ function renderLeagueCard(box) {
   box.append(card);
 }
 
+// ---------- Robotrace ----------
+// Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
+// höga väggar och pelare går man runt, studsmattor skjuter en högt och lava bränner. Slag gör
+// ingen skada i racet men knuffar undan. Först i mål vinner (game.miniOver).
+const RACE_W = 3600;
+const RACE_FINISH = RACE_W - 140;
+const RACE_LANES = [-150, -50, 50, 150];
+const RACE_ARENA = {
+  id: 'race', name: 'Racebanan', hint: 'Spring till mållinjen längst till höger! Hoppa över lådorna.', width: RACE_W,
+  gravityMul: 1, speedMul: 1, dmgMul: 1, sky: '#0a1a2a', ground: '#06101a', line: '#ffd93d',
+  obstacles: [
+    { x: 450, z: -100, w: 50, d: 50, h: 55, kind: 'crate' },
+    { x: 450, z: 100, w: 50, d: 50, h: 55, kind: 'crate' },
+    { x: 800, z: 0, w: 50, d: 200, h: 55, kind: 'crate' },
+    { x: 1150, z: -120, w: 28, d: 200, h: 140, kind: 'wall' },
+    { x: 1500, z: 120, w: 28, d: 200, h: 140, kind: 'wall' },
+    { x: 1850, z: -60, w: 50, d: 50, h: 55, kind: 'crate' },
+    { x: 1850, z: 120, w: 50, d: 50, h: 55, kind: 'crate' },
+    { x: 2250, z: 0, w: 60, d: 60, h: 200, kind: 'pillar' },
+    { x: 2650, z: -150, w: 50, d: 120, h: 55, kind: 'crate' },
+    { x: 2650, z: 100, w: 50, d: 120, h: 55, kind: 'crate' },
+    { x: 3000, z: 0, w: 28, d: 260, h: 140, kind: 'wall' },
+    // Målportens stolpar.
+    { x: RACE_FINISH, z: -215, w: 18, d: 18, h: 220, kind: 'pillar' },
+    { x: RACE_FINISH, z: 215, w: 18, d: 18, h: 220, kind: 'pillar' },
+  ],
+  traps: [
+    { kind: 'spring', x: 620, z: -150, r: 30 },
+    { kind: 'spring', x: 1330, z: 0, r: 34 },
+    { kind: 'lava', x: 2000, z: 30, r: 55 },
+    { kind: 'spring', x: 2450, z: 150, r: 30 },
+    { kind: 'saw', x: 2820, z: 0, range: 160, speed: 1.6, phase: 0 },
+  ],
+};
+const racers = () => [game.player, game.ai, ...game.foes.map((x) => x.f)];
+function setupRace() {
+  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && r.rarity !== 'super' && r.id !== 'wildcard' && !r.mimic);
+  const pick = () => pool[Math.floor(Math.random() * pool.length)];
+  game.allies = [];
+  game.foes = [pick(), pick()].map((def) => ({ f: new Fighter(def, 80, 1), brain: makeBrain(skillForLevel(game.acct.level)) }));
+  racers().forEach((f, i) => { f.x = 80; f.z = RACE_LANES[i]; f.y = FLOOR; f.side = f === game.player ? 'A' : 'B'; });
+  // En osynlig punkt bortom mål som robotarna "tittar mot" när ingen är nära.
+  game.raceGoal = new Fighter(robotById.bolt, RACE_W + 600, -1);
+  game.raceGoal.invuln = 1e9;
+  game.raceDone = [];
+  hud.namePlayer.textContent = `DU · ${displayName(game.player.def, true)}`;
+}
+// Närmaste racer framför (eller bredvid) inom räckhåll, annars målet.
+function raceTarget(f) {
+  let best = null;
+  for (const o of racers()) {
+    if (o === f || o.dead) continue;
+    const dx = o.x - f.x;
+    if (dx > -30 && dx < 130 && Math.abs(o.z - f.z) < 60 && (!best || dx < best.x - f.x)) best = o;
+  }
+  return best || game.raceGoal;
+}
+function raceInput(f, dt) {
+  const sp = brainOf(f).skill.speed * 0.9;
+  f.raceT = (f.raceT || 0) - dt;
+  const ahead = obstacleAt(f.x + 70, f.z, 1, 10);
+  const low = ahead && ahead.h <= 60;
+  const lava = (game.arena.traps || []).some((t) => t.kind === 'lava' && t.x - f.x > 0 && t.x - f.x < 110 && Math.abs(t.z - f.z) < t.r + 10);
+  let depth = 0;
+  if ((ahead && !low) || lava) {
+    // Gå runt: välj den sida där det är fritt längre fram.
+    if (!f.dodgeZ || f.raceT <= 0) {
+      const free = [-140, 140].map((dz) => f.z + dz).filter((z) => Math.abs(z) < DEPTH - 20 && !obstacleAt(f.x + 70, z, 1, 10));
+      f.dodgeZ = free.length ? free[Math.floor(Math.random() * free.length)] : -f.z;
+      f.raceT = 0.8;
+    }
+  } else if (f.raceT <= 0) f.dodgeZ = null;
+  if (f.dodgeZ != null) depth = Math.abs(f.dodgeZ - f.z) > 8 ? Math.sign(f.dodgeZ - f.z) * sp : 0;
+  const t = raceTarget(f);
+  const attack = t !== game.raceGoal && Math.random() < 1.5 * dt;
+  return { ...IDLE, dir: (f.dodgeZ != null && ahead && !low) ? 0.3 * sp : sp, depth, jump: low && f.onGround, attack };
+}
+function stepRace(dt, fighting) {
+  const { player } = game;
+  player.step(dt, fighting ? { ...playerInput(), ult: false } : IDLE, raceTarget(player), fighting);
+  for (const x of [game.ai, ...game.foes.map((y) => y.f)]) x.step(dt, fighting ? raceInput(x, dt) : IDLE, raceTarget(x), fighting);
+  const all = racers();
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) separate(all[i], all[j]);
+  for (const f of all) {
+    if (f.dead) { f.dead = false; f.hp = f.maxHp; } // ingen kan "dö" i racet
+    if (fighting && f.x >= RACE_FINISH && !game.raceDone.includes(f)) {
+      game.raceDone.push(f);
+      sparks(f.x, f.y - f.h, '#ffd93d', 30, f.z);
+      if (game.raceDone.length === 1) {
+        game.miniOver = f === player ? 'A' : 'B';
+        game.superBanner = { name: f === player ? '🏁 DU VANN RACET!' : `🏁 ${f.def.name} kom först!`, t: 2, mine: f === player };
+      }
+    }
+  }
+  const place = 1 + all.filter((f) => f !== player && f.x > player.x).length;
+  game.racePlace = game.raceDone.includes(player) ? game.raceDone.indexOf(player) + 1 : place;
+  hud.nameAi.textContent = `🏁 PLATS ${game.racePlace}/${all.length} · ${Math.max(0, Math.round((RACE_FINISH - player.x) / 10))} m kvar`;
+}
+
+// ---------- Grottäventyret ----------
+// Sju rum i rad (se startCave i shared.js): strider mot grottmonster, kistor, ett fällrum och
+// grottbossen längst in. Skärmen visar vägen genom grottan och vad som väntar i nästa rum.
+const CAVE_ROOM = {
+  fight: { icon: '👾', name: 'Grottmonster' },
+  trap: { icon: '🔥', name: 'Fällrummet' },
+  chest: { icon: '💰', name: 'Skattkista' },
+  boss: { icon: '💀', name: 'Grottbossen' },
+};
+const caveTier = (at, room) => (room === 'boss'
+  ? { skill: BOSS_TIERS.hard.skill, enrageMax: 2.5, enrageSeconds: 50, hpMul: 2.5 }
+  : { skill: BOSS_TIERS.medium.skill, enrageMax: 1.5 + at * 0.2, enrageSeconds: 60, hpMul: 1 + at * 0.15 });
+function showCave(message) {
+  if (!game.acct) return;
+  game.phase = 'cave';
+  showScreen('cave');
+  byId('cave-status').textContent = message || '';
+  const box = byId('cave-body');
+  box.replaceChildren();
+  const c = game.acct.cave;
+  if (!c) {
+    box.append(el('p', 'hint', `Gå ner i den mörka grottan! ${Shared.CAVE_ROOMS} rum med grottmonster, skattkistor och fällor — och grottbossen längst in. Förlorar du en strid måste du ut, men du behåller allt du hittat. Grottbossen ger ${Shared.CAVE_BOSS_COINS} mynt och ${Shared.CAVE_BOSS_BOXES} lådor!`));
+    box.append(worldButton('🕳 Gå in i grottan', async () => {
+      try { const r = await net.caveStart(); applyAcct(r.acct); } catch (e) { showCave(e.message); return; }
+      showCave('Du klev in i grottan... det är mörkt här!');
+    }));
+    return;
+  }
+  const path = el('div', 'cave-path');
+  c.rooms.forEach((room, i) => {
+    const R = CAVE_ROOM[room];
+    const known = i <= c.at;
+    const cell = el('div', `cave-room${i < c.at ? ' done' : i === c.at ? ' here' : ''}`, i < c.at ? '✓' : known ? R.icon : room === 'boss' ? '💀' : '❓');
+    cell.title = known || room === 'boss' ? R.name : 'Okänt rum';
+    path.append(cell);
+  });
+  box.append(path);
+  const room = c.rooms[c.at];
+  const R = CAVE_ROOM[room];
+  box.append(el('p', 'xmas-count', `Rum ${c.at + 1} av ${c.rooms.length}: ${R.icon} ${R.name}`));
+  const buttons = el('div', 'buttons');
+  if (room === 'chest') {
+    box.append(el('p', 'hint', 'En gammal skattkista står i hörnet. Vad finns i den?'));
+    buttons.append(worldButton('💰 Öppna kistan', async () => {
+      let r;
+      try { r = await net.caveChest(); applyAcct(r.acct); } catch (e) { showCave(e.message); return; }
+      Sound.quest && Sound.quest();
+      showCave(r.prize.boxes ? `Kistan innehöll ${r.prize.boxes} låda! 🎁` : `Kistan innehöll ${r.prize.coins} mynt! 🪙`);
+    }));
+  } else {
+    const opp = robotById[c.opps[c.at]];
+    box.append(el('p', 'hint', room === 'boss' ? `${opp.name} vaktar grottans skatt. Den är mycket starkare än de andra!`
+      : room === 'trap' ? `${opp.name} väntar i ett rum fullt av lava och sågklingor. Se var du går!`
+      : `${opp.name} spärrar vägen!`));
+    buttons.append(worldButton(`⚔ Slåss mot ${opp.name}`, () => startMatch('cave')));
+  }
+  buttons.append(worldButton('🚪 Gå ut ur grottan', async () => {
+    try { const r = await net.caveLeave(); applyAcct(r.acct); } catch (e) { showCave(e.message); return; }
+    showCave('Du gick ut ur grottan. Välkommen tillbaka när du vill!');
+  }, { secondary: true }));
+  box.append(buttons);
+}
+byId('btn-cave-back').addEventListener('click', showHub);
+
+// ---------- Robotquizet ----------
+// Frågor om robotarna. Rätt svar ger mynt (högst Shared.QUIZ_MAX rätt per dag).
+async function showQuiz(message) {
+  if (!game.acct) return;
+  game.phase = 'quiz';
+  showScreen('quiz');
+  byId('quiz-status').textContent = message || '';
+  const box = byId('quiz-body');
+  box.replaceChildren(el('p', 'hint', `Svara rätt och få ${Shared.QUIZ_COINS} mynt! Du kan få mynt för ${game.acct.quizLeft} rätt svar till i dag.`));
+  let r;
+  try { r = await net.quizNew(); applyAcct(r.acct); } catch (e) { box.append(el('p', 'xmas-count', e.message)); return; }
+  const q = r.quiz;
+  box.append(el('p', 'quiz-q', `🧠 ${q.q}`));
+  const opts = el('div', 'quiz-options');
+  q.options.forEach((text, i) => {
+    const b = el('button', 'quiz-option', text);
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      for (const x of opts.children) x.disabled = true;
+      let a;
+      try { a = await net.quizAnswer(i); applyAcct(a.acct); } catch (e) { byId('quiz-status').textContent = e.message; return; }
+      const ans = a.answer;
+      opts.children[ans.answer].classList.add('right');
+      if (!ans.right) b.classList.add('wrong');
+      byId('quiz-status').textContent = ans.right ? `✅ Rätt!${ans.coins ? ` +${ans.coins} 🪙` : ''}` : `❌ Fel — rätt svar var "${q.options[ans.answer]}".`;
+      if (ans.right && Sound.quest) Sound.quest();
+      const next = worldButton('➡ Nästa fråga', () => showQuiz());
+      box.append(next);
+      next.focus();
+    });
+    opts.append(b);
+  });
+  box.append(opts);
+}
+byId('btn-quiz-back').addEventListener('click', showHub);
+
+// ---------- Vänlistan ----------
+// Lägg till kompisar med användarnamn, se vem som är inne och utmana dem direkt: en vänmatch
+// skapas och kompisen får en ruta med "Gå med" (se pollWorld och api/world friend-invite).
+async function showFriends(message) {
+  if (!game.acct) return;
+  game.phase = 'friends';
+  showScreen('friends');
+  byId('friends-status').textContent = message || '';
+  const box = byId('friends-body');
+  const api = worldApi();
+  if (!api || net.kind !== 'remote') { box.replaceChildren(el('p', 'hint', 'Logga in för att ha en vänlista!')); return; }
+  box.replaceChildren(el('p', 'hint', 'Laddar...'));
+  let r;
+  try { r = await api.friends(); } catch (e) { box.replaceChildren(el('p', 'hint', 'Vänlistan går inte att hämta just nu.')); return; }
+  if (game.phase !== 'friends') return;
+  renderFriends(r.friends);
+}
+function renderFriends(friends) {
+  const box = byId('friends-body');
+  box.replaceChildren();
+  const add = el('div', 'buttons');
+  const input = el('input');
+  input.placeholder = 'Kompisens användarnamn';
+  input.maxLength = 16;
+  const doAdd = async () => {
+    try { const r = await net.friendAdd(input.value); renderFriends(r.friends); byId('friends-status').textContent = `${input.value.trim()} är tillagd! 🎉`; } catch (e) { byId('friends-status').textContent = e.message; }
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') doAdd(); });
+  add.append(input, worldButton('➕ Lägg till', doAdd));
+  box.append(add);
+  if (!friends.length) { box.append(el('p', 'hint', 'Du har inga kompisar i listan än. Skriv en kompis användarnamn ovanför!')); return; }
+  const online = friends.filter((f) => f.online).length;
+  box.append(el('p', 'quests-title', `👫 Dina kompisar (${online} inne just nu)`));
+  for (const f of friends) {
+    const row = el('div', 'friend-row');
+    const ago = f.lastSeen ? Math.round((Date.now() - f.lastSeen) / 60000) : null;
+    row.append(el('span', `friend-dot${f.online ? ' on' : ''}`), el('b', '', f.name), el('span', 'hint', f.online ? `inne nu · nivå ${f.level}` : ago === null ? `nivå ${f.level}` : `sågs för ${ago < 60 ? `${ago} min` : ago < 1440 ? `${Math.round(ago / 60)} tim` : `${Math.round(ago / 1440)} dagar`} sedan · nivå ${f.level}`));
+    const acts = el('span', 'friend-acts');
+    if (f.online && roomCap) acts.append(worldButton('⚔ Utmana', () => inviteFriend(f.name)));
+    acts.append(worldButton('✖', async () => {
+      try { const r = await net.friendRemove(f.name); renderFriends(r.friends); } catch (e) { byId('friends-status').textContent = e.message; }
+    }, { secondary: true }));
+    row.append(acts);
+    box.append(row);
+  }
+}
+async function inviteFriend(name) {
+  showFriend();
+  await createFriendRoom();
+  if (!friendRoom) return;
+  const code = byId('friend-code-text').textContent.trim().toLowerCase();
+  try {
+    await net.friendInvite(name, code);
+    friendMessage(`Väntar på att ${name} går med... (inbjudan gäller i en minut)`);
+  } catch (e) {
+    friendMessage(e.message);
+  }
+}
+byId('btn-friends-back').addEventListener('click', showHub);
+
+// En kompis bjuder in till en vänmatch: en ruta med "Gå med" / "Inte nu".
+let inviteSeen = '';
+function showFriendInvite(inv) {
+  const id = `${inv.from}:${inv.at}`;
+  if (inviteSeen === id) return;
+  inviteSeen = id;
+  let box = byId('invite-prompt');
+  if (!box) {
+    box = el('div', 'invite-prompt');
+    box.id = 'invite-prompt';
+    document.body.append(box);
+  }
+  box.replaceChildren(el('p', 'boss-title', `⚔ ${inv.from} vill spela med dig!`));
+  const buttons = el('div', 'buttons');
+  buttons.append(worldButton('Gå med', () => {
+    box.hidden = true;
+    showFriend();
+    byId('friend-code-input').value = inv.room;
+    joinFriendRoom();
+  }), worldButton('Inte nu', () => { box.hidden = true; }, { secondary: true }));
+  box.append(buttons);
+  box.hidden = false;
+  setTimeout(() => { if (inviteSeen === id) box.hidden = true; }, 45000);
+}
+
 // ---------- Världsbossen ----------
 // Alla spelare slåss mot samma boss hela veckan; varje match drar av den skada man gjorde från
 // bossens gemensamma liv (se WORLDBOSS_HP i shared.js och api/world worldboss). När den fallit
@@ -5604,6 +5899,9 @@ const STATIONS = [
   { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2220, z: -120 },
   { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2220, z: 120 },
   { id: 'worldboss', name: 'Världsbossen', emoji: '🌋', color: '#ff5a1f', x: 2110, z: 0 },
+  { id: 'cave', name: 'Grottan', emoji: '🕳', color: '#b08a50', x: 2420, z: 0 },
+  { id: 'friends', name: 'Vänlistan', emoji: '👫', color: '#7ee2a8', x: 310, z: 0 },
+  { id: 'quiz', name: 'Robotquizet', emoji: '🧠', color: '#c49bff', x: 1010, z: 0 },
 ];
 function hubStations() {
   const h = holidayNow();
@@ -5642,6 +5940,9 @@ const STATION_HINT = {
   masters: 'en mästare för varje typ — samla alla märken!',
   bossrush: 'alla bossar i rad, utan att få tillbaka livet',
   worldboss: 'alla spelare mot samma jätteboss hela veckan',
+  cave: 'sju rum med monster, kistor och fällor — och grottbossen',
+  friends: 'dina kompisar: se vem som är inne och utmana dem',
+  quiz: 'frågor om robotarna — rätt svar ger mynt',
 };
 const HUB_HINT = 'Gå med WASD eller piltangenterna. Gå fram till en portal och tryck MELLANSLAG/J.';
 
@@ -5694,7 +5995,8 @@ function hubHint() {
   const event = ev.open && game.acct.eventBeaten !== ev.id
     ? ` 👹 Jättebossen är i staden i ${min(ev.endsInMs)} min till — mellan Handel och Äventyr!`
     : ` 👹 Jättebossen kommer om ${min(ev.startsInMs)} min.`;
-  return HUB_HINT + event;
+  const night = Shared.isNight(Date.now()) ? ' 🌙 Det är natt — en nattrobot går omkring i staden. Hitta och besegra den!' : '';
+  return HUB_HINT + event + night;
 }
 
 function syncWalkers(hub) {
@@ -5826,6 +6128,9 @@ function enterStation(id) {
     case 'minigames': showMinigames(); break;
     case 'editor': showEditor(); break;
     case 'worldboss': showWorldBoss(); break;
+    case 'cave': showCave(); break;
+    case 'friends': showFriends(); break;
+    case 'quiz': showQuiz(); break;
     case 'wchallenge': showWChallenge(); break;
     case 'masters': showMasters(); break;
     case 'bossrush': showBossrush(); break;
@@ -5914,7 +6219,7 @@ function drawHub() {
     const fighters = hub.walkers.map((w) => ({ f: w.f, pose: { ...fighterPose(w.f), ready: w.elite } }));
     if (hub.giant) fighters.push({ f: hub.giant.f, pose: { ...fighterPose(hub.giant.f, hub.player), ready: true } });
     fighters.push({ f: hub.player, pose: walkerPose(hub.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, fall: holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(hub.player) : null });
+    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, night: Shared.isNight(Date.now()), fall: holidayNow() && holidayNow().fall, lookAt: following() ? headingTarget(hub.player) : null });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     // Kvarterens namn högt upp, och bara namnen på portalerna som är nära.
@@ -6372,6 +6677,14 @@ function showResult() {
     text = r.won ? `Du besegrade ${r.oppName}!` : `${r.oppName} vann den här gången.`;
   } else if (r.error) {
     text = `Kunde inte spara resultatet: ${r.error}`;
+  } else if (game.cave) {
+    const name = game.ai.def.name;
+    if (r.caveDone) {
+      byId('result-title').textContent = 'GROTTAN KLARAD!';
+      text = `Du besegrade grottbossen ${name} och hittade grottans skatt: ${Shared.CAVE_BOSS_BOXES} lådor!`;
+      celebrate('💀 GROTTBOSSEN BESEGRAD!', `${Shared.CAVE_BOSS_COINS} mynt och ${Shared.CAVE_BOSS_BOXES} lådor!`, true);
+    } else if (r.won) text = `Du besegrade ${name}! Gå vidare till nästa rum i grottan.`;
+    else text = `${name} var för stark — du fick fly ut ur grottan. Du behåller allt du hittat. Försök igen!`;
   } else if (game.worldboss) {
     const name = robotById[Shared.worldBossOf(game.worldboss)].name;
     byId('result-title').textContent = r.wbKilled ? 'VÄRLDSBOSSEN FÖLL!' : r.won ? 'WOW, DU VANN!' : 'BRA KÄMPAT!';
@@ -6440,7 +6753,8 @@ function showResult() {
   } else if (game.mini) {
     const m = Shared.MINIGAMES.find((x) => x.id === game.mini);
     const score = (game.mini === 'soccer' || game.mini === 'flag') && game.score ? ` (${game.score[0]}–${game.score[1]})` : '';
-    text = r.won ? `${m.icon} Du vann ${m.name}${score}!` : `${m.icon} Du förlorade ${m.name}${score} den här gången. Försök igen!`;
+    text = game.mini === 'race' ? (r.won ? '🏁 Du kom först i mål!' : `🏁 Du kom på plats ${game.racePlace || 2}. Försök igen!`)
+      : r.won ? `${m.icon} Du vann ${m.name}${score}!` : `${m.icon} Du förlorade ${m.name}${score} den här gången. Försök igen!`;
     if (r.won) celebrate(`${m.icon} DU VANN!`, m.name, false);
   } else if (r.won && r.story) {
     const c = Shared.STORY[r.story - 1];
@@ -7816,6 +8130,7 @@ async function pollWorld() {
   pvpInfo = st;
   renderOnlineInfo();
 
+  if (st.invite && !fighting && !game.online && !friendRoom) showFriendInvite(st.invite);
   const inc = st.incoming;
   if (inc && !fighting && !game.online && !challenge && !ranked && (!incomingShown || incomingShown.id !== inc.id)) showIncoming(inc);
   if (!inc && incomingShown) hideIncoming();
@@ -7896,7 +8211,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -7915,6 +8230,8 @@ function update(dt) {
     const allies = game.allies;
     if (miniTeams()) {
       stepMiniTeams(dt, fighting);
+    } else if (game.mini === 'race') {
+      stepRace(dt, fighting);
     } else if (game.team) {
       stepTeamFight(dt, fighting);
     } else {
@@ -7968,7 +8285,7 @@ function update(dt) {
 
     const lost = allies.length ? player.hp <= 0 && allies.every((a) => a.f.hp <= 0) : player.hp <= 0;
     const beaten = game.team ? teamDown(teamB()) : ai.hp <= 0;
-    if (miniTeams()) { if (fighting && game.miniOver) endMatch(); }
+    if (miniTeams() || game.mini === 'race') { if (fighting && game.miniOver) endMatch(); }
     else if (game.training) updateTraining(dt);
     else if (fighting && game.survival && beaten && !player.dead) nextWave();
     else if (fighting && game.bossrush && beaten && !player.dead && game.bossrush.i < Shared.BOSSRUSH.length - 1) nextRushBoss();
@@ -8544,7 +8861,7 @@ function draw() {
     const none = [];
     r3d.render({
       arena: game.arena, shake: game.shake, fighters, lookAt: fighting ? player.target || ai : null, eyes: !game.online && !dancing, trapTime: game.trapT,
-      focus: dancing ? [{ f: player }] : undefined, powerups: fighting ? game.powerups || none : none,
+      focus: dancing || (game.mini === 'race' && fighting) ? [{ f: player }] : undefined, powerups: fighting ? game.powerups || none : none,
       fall: fallNow(),
       flags: fighting && game.flags ? game.flags : none,
       megabeams: fighting ? game.megabeams : none, bolts: fighting ? game.bolts : none,

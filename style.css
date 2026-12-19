@@ -1159,3 +1159,21 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .gf-chips { display: inline-flex; gap: 4px; }
 .gf-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid #3a4a7a; background: transparent; color: #bcd; font: inherit; cursor: pointer; }
 .gf-chip.active { background: #35d0ff; border-color: #35d0ff; color: #0a1020; font-weight: bold; }
+.cave-path { display: flex; gap: 6px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
+.cave-room { width: 46px; height: 46px; border-radius: 10px; border: 2px solid #5a4a30; background: #120e08; display: flex; align-items: center; justify-content: center; font-size: 22px; opacity: 0.6; }
+.cave-room.done { opacity: 0.4; color: #7fd94a; }
+.cave-room.here { opacity: 1; border-color: #ffd93d; box-shadow: 0 0 12px #ffd93d88; }
+.quiz-q { font-size: 20px; font-weight: bold; margin: 14px 0; }
+.quiz-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 560px; margin: 0 auto 10px; }
+.quiz-option { padding: 12px; font: inherit; font-size: 16px; border-radius: 12px; border: 2px solid #3a4a7a; background: #101a38; color: #fff; cursor: pointer; }
+.quiz-option:hover:not(:disabled) { border-color: #c49bff; }
+.quiz-option.right { background: #1f6a35; border-color: #3ddc84; }
+.quiz-option.wrong { background: #6a1f2a; border-color: #ff4d6a; }
+.friend-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid #23305a; text-align: left; }
+.friend-row .hint { flex: 1; margin: 0; }
+.friend-acts { display: flex; gap: 6px; }
+.friend-acts button { padding: 4px 10px; }
+.friend-dot { width: 10px; height: 10px; border-radius: 50%; background: #556; flex: none; }
+.friend-dot.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+.invite-prompt { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: #101a38; border: 2px solid #7ee2a8; border-radius: 14px; padding: 12px 20px; text-align: center; box-shadow: 0 6px 30px #0008; }
+#friends-body input { padding: 7px 12px; border-radius: 10px; border: 1px solid #3a4a7a; background: #0e1630; color: #fff; font: inherit; }

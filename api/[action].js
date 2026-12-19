@@ -155,6 +155,39 @@ module.exports = dispatch({
   },
 
   // Eventen (jul, påsk, halloween...) — se HOLIDAYS, claimAdvent() och openGift() i shared.js.
+  // Grottäventyret och Robotquizet — se startCave/openCaveChest och newQuiz/answerQuiz i shared.js.
+  'cave-start': { method: 'POST', handler: acctAction((acct) => S.startCave(acct, randomFloat)) },
+  'cave-leave': { method: 'POST', handler: acctAction((acct) => S.leaveCave(acct)) },
+  'cave-chest': {
+    method: 'POST',
+    async handler(req) {
+      const session = await requireSession(req);
+      const r = S.openCaveChest(session.user.acct, randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), prize: r.prize };
+    },
+  },
+  'quiz-new': {
+    method: 'POST',
+    async handler(req) {
+      const session = await requireSession(req);
+      const r = S.newQuiz(session.user.acct, randomFloat, clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), quiz: r.quiz };
+    },
+  },
+  'quiz-answer': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.answerQuiz(session.user.acct, Math.floor(Number(body.pick)), clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), answer: r };
+    },
+  },
   'advent-claim': {
     method: 'POST',
     handler: acctAction((acct) => S.claimAdvent(acct, clock().today)),

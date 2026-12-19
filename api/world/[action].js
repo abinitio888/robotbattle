@@ -20,11 +20,13 @@
 //   tops:league          sorterad mängd: spelarnamn -> ligapoäng (se LEAGUES i shared.js)
 //   tops:wins:<vecka>    sorterad mängd: spelarnamn -> antal vunna matcher den veckan
 //   tops:season:<id>     sorterad mängd: spelarnamn -> säsongsnivå den säsongen
+//   friends:<användare>  mängd: användarnycklar man lagt till som kompisar (se Vänlistan)
+//   finvite:<användare>  { from, room, at } — en kompis vill spela med en just nu (60 s)
 //   wb:<vecka>:dmg       all skada som gjorts på veckans världsboss (se WORLDBOSS_HP i shared.js)
 //   wb:<vecka>:hit       sorterad mängd: spelarnamn -> skada på veckans världsboss
 //   wb:<vecka>:killer    vem som gav världsbossen det sista slaget
 const crypto = require('crypto');
-const { dispatch, requireSession, sessionOf, redis, HttpError, S, tooMany, saveUser, acctView } = require('../_lib.js');
+const { dispatch, requireSession, sessionOf, redis, HttpError, S, tooMany, saveUser, acctView, getUser } = require('../_lib.js');
 
 const LEADERS = 'world:leaders';
 const ANSWER_SECONDS = 45;          // så länge en utmaning väntar på svar
@@ -133,6 +135,26 @@ async function worldBossState(session, now = Date.now()) {
   return { loggedIn: !!session, daysLeft, cur, last };
 }
 
+// ---------- Vänlistan ----------
+// Man lägger till kompisar med deras användarnamn (bara åt ena hållet, som att följa någon), ser
+// vilka som är inne just nu (sidan har pingat nyligen, se ping) och kan skicka en inbjudan till
+// en vänmatch: kompisens sida får en ruta med "Gå med" (rumskoden finns i inbjudan).
+const FRIEND_MAX = 50;
+const FRIEND_INVITE_SECONDS = 60;
+const FRIEND_ONLINE_MS = 30 * 1000;
+async function friendList(session) {
+  const keys = (await redis.smembers(`friends:${session.key}`)) || [];
+  const now = Date.now();
+  const list = await Promise.all(keys.map(async (key) => {
+    const [user, seen] = await Promise.all([getUser(key), redis.get(`seen:${key}`)]);
+    if (!user) return null;
+    const last = Number(seen) || 0;
+    return { name: user.name, online: now - last < FRIEND_ONLINE_MS, lastSeen: last || null, level: (user.acct && user.acct.level) || 1 };
+  }));
+  return list.filter(Boolean).sort((a, b) => b.online - a.online || (b.lastSeen || 0) - (a.lastSeen || 0) || a.name.localeCompare(b.name));
+}
+const friendKey = (raw) => (typeof raw === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(raw.trim()) ? raw.trim().toLowerCase() : null);
+
 const validCid = (cid) => (typeof cid === 'string' && /^[a-z0-9]{8,32}$/.test(cid) ? cid : null);
 
 const parse = (raw) => (raw == null ? null : typeof raw === 'string' ? JSON.parse(raw) : raw);
@@ -206,6 +228,50 @@ module.exports = dispatch({
         topList(`tops:season:${season.id}`, me), topList('tops:league', me),
       ]);
       return { loggedIn: !!session, week, tower, weekly, trophies, wins, season: seasonTop, seasonName: season.name, league };
+    },
+  },
+
+  // ---------- Vänlistan ----------
+  friends: {
+    method: 'GET',
+    async handler(req) {
+      const session = await requireSession(req);
+      return { friends: await friendList(session) };
+    },
+  },
+  'friend-add': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const key = friendKey(body.name);
+      if (!key) throw new HttpError(400, 'Skriv kompisens användarnamn (3–16 tecken).');
+      if (key === session.key) throw new HttpError(400, 'Du kan inte lägga till dig själv!');
+      if (!(await getUser(key))) throw new HttpError(404, 'Det finns ingen spelare som heter så.');
+      if ((await redis.scard(`friends:${session.key}`)) >= FRIEND_MAX) throw new HttpError(409, `Du kan ha högst ${FRIEND_MAX} kompisar.`);
+      await redis.sadd(`friends:${session.key}`, key);
+      return { friends: await friendList(session) };
+    },
+  },
+  'friend-remove': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const key = friendKey(body.name);
+      if (key) await redis.srem(`friends:${session.key}`, key);
+      return { friends: await friendList(session) };
+    },
+  },
+  'friend-invite': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const key = friendKey(body.name);
+      const room = typeof body.room === 'string' && /^[a-z0-9]{4}$/.test(body.room) ? body.room : null;
+      if (!key || !room) throw new HttpError(400, 'Fel inbjudan.');
+      if (!(await redis.sismember(`friends:${session.key}`, key))) throw new HttpError(400, 'Den spelaren finns inte i din vänlista.');
+      if (await tooMany(`finvite:${session.key}`, 20, 600)) throw new HttpError(429, 'Du har bjudit in för många gånger. Vänta en stund.');
+      await redis.set(`finvite:${key}`, JSON.stringify({ from: session.user.name, room, at: Date.now() }), { ex: FRIEND_INVITE_SECONDS });
+      return { ok: true };
     },
   },
 
@@ -327,6 +393,8 @@ module.exports = dispatch({
       const session = await sessionOf(req);
       if (session) {
         await redis.set(`seen:${session.key}`, now, { ex: 30 * 24 * 3600 });
+        const inv = parse(await redis.get(`finvite:${session.key}`));
+        if (inv && now - inv.at < FRIEND_INVITE_SECONDS * 1000) out.invite = inv;
         const incId = await redis.get(`incoming:${session.key}`);
         if (incId) {
           const inc = await readChallenge(incId);

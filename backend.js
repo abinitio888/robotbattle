@@ -203,6 +203,32 @@
       return { acct: this.view() };
     }
 
+    async caveStart() { return this.acctDo(S.startCave(this.acct, Math.random)); }
+    async caveLeave() { return this.acctDo(S.leaveCave(this.acct)); }
+    async caveChest() {
+      const r = S.openCaveChest(this.acct, Math.random);
+      if (r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), prize: r.prize };
+    }
+    async quizNew() {
+      const r = S.newQuiz(this.acct, Math.random, todayKey());
+      if (r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), quiz: r.quiz };
+    }
+    async quizAnswer(pick) {
+      const r = S.answerQuiz(this.acct, pick, todayKey());
+      if (r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), answer: r };
+    }
+    async acctDo(r) {
+      if (r && r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view() };
+    }
+
     async claimAdvent() {
       const result = S.claimAdvent(this.acct, todayKey());
       if (result.error) throw new Error(result.error);
@@ -380,6 +406,15 @@
     mmUnqueue(cid) { return this.api('/api/world/unqueue', { cid }); }
     clans() { return this.api('/api/world/clans'); }
     tops() { return this.api('/api/world/tops'); }
+    caveStart() { return this.api('/api/cave-start', {}); }
+    caveLeave() { return this.api('/api/cave-leave', {}); }
+    caveChest() { return this.api('/api/cave-chest', {}); }
+    quizNew() { return this.api('/api/quiz-new', {}); }
+    quizAnswer(pick) { return this.api('/api/quiz-answer', { pick }); }
+    friends() { return this.api('/api/world/friends'); }
+    friendAdd(name) { return this.api('/api/world/friend-add', { name }); }
+    friendRemove(name) { return this.api('/api/world/friend-remove', { name }); }
+    friendInvite(name, room) { return this.api('/api/world/friend-invite', { name, room }); }
     worldBoss() { return this.api('/api/world/worldboss'); }
     worldBossClaim() { return this.api('/api/world/worldboss-claim', {}); }
     clanCreate(name) { return this.api('/api/world/clan-create', { name }); }
@@ -551,6 +586,32 @@
     async setSkin(robot, skin) {
       const result = S.setSkin(this.acct, robot, skin);
       if (result.error) throw new Error(result.error);
+      await this.save();
+      return { acct: this.view() };
+    }
+
+    async caveStart() { return this.acctDo(S.startCave(this.acct, Math.random)); }
+    async caveLeave() { return this.acctDo(S.leaveCave(this.acct)); }
+    async caveChest() {
+      const r = S.openCaveChest(this.acct, Math.random);
+      if (r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), prize: r.prize };
+    }
+    async quizNew() {
+      const r = S.newQuiz(this.acct, Math.random, todayKey());
+      if (r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), quiz: r.quiz };
+    }
+    async quizAnswer(pick) {
+      const r = S.answerQuiz(this.acct, pick, todayKey());
+      if (r.error) throw new Error(r.error);
+      await this.save();
+      return { acct: this.view(), answer: r };
+    }
+    async acctDo(r) {
+      if (r && r.error) throw new Error(r.error);
       await this.save();
       return { acct: this.view() };
     }

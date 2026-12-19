@@ -1827,6 +1827,31 @@
     const moteMat = new THREE.PointsMaterial({ size: 7, map: softTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#3ee8ff', opacity: 0.8 });
     scene.add(new THREE.Points(moteGeo, moteMat));
     // Snö (julevent i december): vita flingor som faller sakta över hela banan.
+    // Natten i Robotstaden (s.night): mörk himmel med stjärnor, svagt blått månsken.
+    const nightSky = gradientTexture('#01020a', '#0a1030');
+    const nightFog = new THREE.Fog('#05081a', 1100, 2500);
+    const starPos = new Float32Array(500 * 3);
+    for (let i = 0; i < 500; i++) {
+      starPos[i * 3] = -1600 + Math.random() * 5200;
+      starPos[i * 3 + 1] = 500 + Math.random() * 900;
+      starPos[i * 3 + 2] = -1400 + Math.random() * 600;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 4, map: softTex(), transparent: true, depthWrite: false, color: '#ffffff', opacity: 0.85, fog: false }));
+    stars.visible = false;
+    scene.add(stars);
+    let nightOn = false;
+    function setNight(on) {
+      if (on === nightOn) return;
+      nightOn = on;
+      lights.hemi.intensity = on ? 0.3 : 0.75;
+      lights.sun.intensity = on ? 0.3 : 0.95;
+      lights.sun.color.set(on ? '#9fb4ff' : '#ffffff');
+      lights.rim.intensity = on ? 0.7 : 0.45;
+      stars.visible = on;
+    }
+
     const SNOW = 700;
     const snowPos = new Float32Array(SNOW * 3);
     for (let i = 0; i < SNOW; i++) {
@@ -2748,6 +2773,9 @@
 
     function render(s) {
       setArena(s.arena);
+      setNight(!!s.night);
+      if (s.night) { scene.background = nightSky; scene.fog = nightFog; }
+      else if (scene.background === nightSky) { scene.background = arenas[currentArena].sky; scene.fog = arenas[currentArena].fog; }
       moveSaws(s.trapTime || 0);
       animateCity(arenas[currentArena].group.userData.city, performance.now() / 1000);
       camWorld = s.arena.width || W;
