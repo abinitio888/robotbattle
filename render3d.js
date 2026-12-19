@@ -1903,6 +1903,149 @@
       currentArena = arena.id;
     }
 
+    // ---------- Robotstadens gator ----------
+    // Byggs en gång (och om kvarteren eller portalerna ändras) ovanpå Robotstadens bana: en
+    // asfalterad gata med mittlinje, trottoarer, gatlampor och träd, en färgad mark och en stor
+    // port med namnskylt för varje kvarter, och en skylt med namn ovanför varje portal.
+    function signTexture(icon, text, color, big) {
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 128;
+      const c = cv.getContext('2d');
+      c.fillStyle = 'rgba(8,12,24,0.92)';
+      c.beginPath();
+      c.roundRect(6, 6, 500, 116, 22);
+      c.fill();
+      c.strokeStyle = color;
+      c.lineWidth = 8;
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      c.font = `bold ${big ? 62 : 50}px system-ui, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(`${icon} ${text}`.trim(), 256, 68, 470);
+      const t = new THREE.CanvasTexture(cv);
+      t.anisotropy = 4;
+      return t;
+    }
+    let hubDeco = null;
+    function ensureHubDeco(info) {
+      const key = JSON.stringify([info.districts.map((d) => d.name + d.from), info.stations.map((s) => s.id + s.name + s.x + s.z)]);
+      if (hubDeco && hubDeco.key === key) return;
+      const parent = arenas.hub.group;
+      if (hubDeco) parent.remove(hubDeco.group);
+      const g = new THREE.Group();
+      const billboards = [];
+      const fades = []; // skyltar som tonas bort när kameran är alldeles intill
+      const width = info.width;
+      const x0 = wx(0);
+      // Gatan: asfalt, mittlinje och trottoarer.
+      const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(width + 200, 200), new THREE.MeshStandardMaterial({ color: '#1b1f27', roughness: 0.95, metalness: 0.05 }));
+      asphalt.rotation.x = -Math.PI / 2;
+      asphalt.position.set(x0 + width / 2, 0.6, 0);
+      g.add(asphalt);
+      const dashMat = new THREE.MeshBasicMaterial({ color: '#e8e8e0' });
+      for (let x = 20; x < width; x += 90) {
+        const dash = new THREE.Mesh(box(46, 0.5, 5), dashMat);
+        dash.position.set(x0 + x, 1.2, 0);
+        g.add(dash);
+      }
+      const walkMat = new THREE.MeshStandardMaterial({ color: '#545a66', roughness: 0.8 });
+      const curbMat = new THREE.MeshStandardMaterial({ color: '#8a909c', roughness: 0.7 });
+      for (const side of [-1, 1]) {
+        const walk = new THREE.Mesh(box(width + 200, 3, 60), walkMat);
+        walk.position.set(x0 + width / 2, 1.5, side * 230);
+        const curb = new THREE.Mesh(box(width + 200, 5, 6), curbMat);
+        curb.position.set(x0 + width / 2, 2.5, side * 200);
+        g.add(walk, curb);
+      }
+      // Kvarterens mark (svagt färgad), portar och namnskyltar.
+      for (const d of info.districts) {
+        const to = Math.min(d.to, width);
+        const tint = new THREE.Mesh(new THREE.PlaneGeometry(to - d.from, 150), new THREE.MeshBasicMaterial({ color: d.color, transparent: true, opacity: 0.12, depthWrite: false }));
+        tint.rotation.x = -Math.PI / 2;
+        tint.position.set(x0 + (d.from + to) / 2, 1, -125);
+        const tint2 = tint.clone();
+        tint2.position.z = 125;
+        g.add(tint, tint2);
+        if (d.from <= 0) continue;
+        const gx = x0 + d.from;
+        const pillarMat = new THREE.MeshStandardMaterial({ color: '#2a3040', metalness: 0.7, roughness: 0.35 });
+        const glow = new THREE.MeshBasicMaterial({ color: d.color });
+        for (const z of [-250, 250]) {
+          const pillar = new THREE.Mesh(box(18, 230, 18), pillarMat);
+          pillar.position.set(gx, 115, z);
+          const strip = new THREE.Mesh(box(20, 230, 3), glow);
+          strip.position.set(gx, 115, z + 10);
+          g.add(pillar, strip);
+        }
+        const beam = new THREE.Mesh(box(20, 16, 520), pillarMat);
+        beam.position.set(gx, 232, 0);
+        const beamGlow = new THREE.Mesh(box(22, 4, 522), glow);
+        beamGlow.position.set(gx, 222, 0);
+        g.add(beam, beamGlow);
+        // Skylten: en mot kameran (vid bortre pelaren) och två på bågen, åt båda hållen längs gatan.
+        const mat = new THREE.MeshBasicMaterial({ map: signTexture('', d.name, d.color, true), transparent: true, side: THREE.DoubleSide });
+        const front = new THREE.Mesh(new THREE.PlaneGeometry(260, 65), mat);
+        front.position.set(gx, 270, -250);
+        g.add(front);
+        fades.push(front);
+        for (const dir of [1, -1]) {
+          const s = new THREE.Mesh(new THREE.PlaneGeometry(200, 50), mat);
+          s.rotation.y = dir * Math.PI / 2;
+          s.position.set(gx + dir * 12, 200, 0);
+          g.add(s);
+        }
+      }
+      // Gatlampor på båda trottoarerna och träd längs bortre sidan.
+      const poleMat = new THREE.MeshStandardMaterial({ color: '#3a3f4a', metalness: 0.6, roughness: 0.4 });
+      const lampMat = new THREE.MeshBasicMaterial({ color: '#fff1c2' });
+      const haloMat = new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false });
+      const poolMat = new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false });
+      for (let x = 75; x < width; x += 225) {
+        for (const side of [-1, 1]) {
+          const z = side * 238;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3.5, 150, 8), poleMat);
+          pole.position.set(x0 + x, 75, z);
+          const arm = new THREE.Mesh(box(4, 4, 34), poleMat);
+          arm.position.set(x0 + x, 148, z - side * 15);
+          const lamp = new THREE.Mesh(box(14, 6, 12), lampMat);
+          lamp.position.set(x0 + x, 144, z - side * 30);
+          const halo = new THREE.Mesh(new THREE.SphereGeometry(22, 12, 8), haloMat);
+          halo.position.copy(lamp.position);
+          const pool = new THREE.Mesh(new THREE.CircleGeometry(60, 24), poolMat);
+          pool.rotation.x = -Math.PI / 2;
+          pool.position.set(x0 + x, 1.6, z - side * 40);
+          g.add(pole, arm, lamp, halo, pool);
+        }
+      }
+      const trunkMat = new THREE.MeshStandardMaterial({ color: '#5a3d26', roughness: 0.9 });
+      const leafMats = ['#2f8a4a', '#3aa15a', '#25763e'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+      let k = 0;
+      for (let x = 190; x < width; x += 225) {
+        if (info.districts.some((d) => Math.abs(d.from - x) < 50)) continue; // inte mitt i en port
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(4, 6, 50, 8), trunkMat);
+        trunk.position.set(x0 + x, 25, -262);
+        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(30, 1), leafMats[k++ % 3]);
+        crown.position.set(x0 + x, 70, -262);
+        crown.scale.set(1, 1.15, 1);
+        g.add(trunk, crown);
+      }
+      // Skylt med namn ovanför varje portal.
+      for (const st of info.stations) {
+        const mat = new THREE.MeshBasicMaterial({ map: signTexture(st.emoji, st.name, st.color, false), transparent: true, side: THREE.DoubleSide });
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(130, 32), mat);
+        sign.position.set(wx(st.x), st.z > 0 ? 112 : 150, st.z + (st.z > 0 ? 10 : -10));
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, st.z > 0 ? 95 : 135, 6), poleMat);
+        post.position.set(wx(st.x), (st.z > 0 ? 95 : 135) / 2, st.z + (st.z > 0 ? 12 : -12));
+        g.add(post, sign);
+        billboards.push(sign);
+        fades.push(sign);
+      }
+      parent.add(g);
+      hubDeco = { key, group: g, billboards, fades };
+    }
+
     // Robotar per kämpe (ett Fighter-objekt), plus spökkopior för dash.
     // Fotbollen och drönaren (bara en av varje behövs).
     const ball = new THREE.Group();
@@ -2778,6 +2921,16 @@
       if (s.night) { scene.background = nightSky; scene.fog = nightFog; }
       else if (scene.background === nightSky) { scene.background = arenas[currentArena].sky; scene.fog = arenas[currentArena].fog; }
       moveSaws(s.trapTime || 0);
+      if (s.hub && currentArena === 'hub') {
+        ensureHubDeco(s.hub);
+        // Portalskyltarna vänder sig alltid mot kameran, så att de aldrig syns bakifrån.
+        for (const b of hubDeco.billboards) b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z);
+        for (const f of hubDeco.fades) {
+          const d = camera.position.distanceTo(f.position);
+          f.material.opacity = Math.max(0, Math.min(1, (d - 140) / 160));
+          f.visible = f.material.opacity > 0.02;
+        }
+      }
       animateCity(arenas[currentArena].group.userData.city, performance.now() / 1000);
       camWorld = s.arena.width || W;
       for (const byOwner of rigs.values()) for (const k in byOwner) { byOwner[k].used = false; }

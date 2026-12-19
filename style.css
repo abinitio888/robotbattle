@@ -1203,3 +1203,6 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .olympic-list p { margin: 4px 0; }
 .wheel-canvas { display: block; margin: 6px auto; width: 100%; max-width: 360px; }
 .school-pick { display: block; margin: 8px auto; padding: 8px 12px; font-size: 16px; border-radius: 10px; background: #0b1424; color: #fff; border: 2px solid #3a4a6a; }
+.travel-search { max-width: 420px; text-align: left; letter-spacing: 0; }
+.travel-group { padding-left: 10px; margin: 8px 0; border-radius: 6px; }
+.travel-group .hint { margin: 0 0 4px; }

@@ -2372,7 +2372,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyV' && !(e.target && e.target.tagName === 'INPUT')) cycleCamera();
     if (e.code === 'Enter' && !onButton) onEnter();
     const locked = (game.stake || game.online) && (game.phase === 'intro' || game.phase === 'fight');
-    if (e.code === 'KeyT' && game.phase === 'hub') showTravel();
+    if (e.code === 'KeyT' && game.phase === 'hub') { e.preventDefault(); showTravel(); } // annars hamnar ett t i sökrutan
     else if ((e.code === 'KeyT' || e.code === 'Escape') && game.phase === 'travel') { closeTravel(); return; }
     if (e.code === 'Escape' && game.phase !== 'menu' && game.phase !== 'hub' && !locked) showHub();
   }
@@ -4751,7 +4751,7 @@ function renderMedals(box) {
 // Visas automatiskt första gången man kommer till staden (minns det i webbläsaren), och går
 // att öppna igen med ❔ Guide. Medan den är öppen står spelaren still i staden.
 const GUIDE = [
-  { icon: '🤖', title: 'Välkommen till Robotstaden!', text: 'Staden har fyra kvarter: 🏠 Hemma (garaget, lådor, utrustning, uppdrag), ⚔ Matcher, 🛒 Handel och 👾 Äventyr. Gå fram till en portal och tryck MELLANSLAG eller J för att gå in. T teleporterar dig snabbt.' },
+  { icon: '🤖', title: 'Välkommen till Robotstaden!', text: 'Staden har sex kvarter med en stor port och skylt vid varje: 🏠 Hemma, ⚔ Arenan, 🛒 Torget, 👾 Äventyr, 🎪 Nöjesfältet och ⚓ Hamnen. Varje portal har en skylt med namnet. Kartan längst ner visar var du är — och med T kan du söka och resa dit du vill direkt!' },
   { icon: '👀', title: 'Du är roboten', text: 'Du ser allt genom din robots ögon. W går framåt, S bakåt och A/D svänger. I en match tittar du alltid på motståndaren och A/D kliver åt sidan. V byter till vyn från sidan.' },
   { icon: '⚔️', title: 'Slåss', text: 'J eller MELLANSLAG slår, Shift eller L hoppar, E är din specialattack (när linjerna på roboten lyser starkt är den laddad) och Q är ditt supervapen om du bär ett.' },
   { icon: '💨', title: 'Dash och nya attacker', text: 'C dashar snabbt åt hållet du går — medan du dashar kan inget träffa dig! Slår du under dashen blir det ett DASHSLAG. G skjuter — håll in för ett laddat skott. Dash och dashslag måste laddas en stund mellan varje gång — uppe i hörnet ser du när de är klara.' },
@@ -6815,67 +6815,68 @@ byId('btn-train-attack').addEventListener('click', () => startTraining(true, tru
 // I stället för en meny går man runt med sin robot bland portaler. Gå fram till en och tryck
 // mellanslag/J för att gå in. Några AI-robotar vandrar omkring för att det ska kännas levande.
 const HUB_RANGE = 80;
-const HUB_W = 3400; // Robotstaden är mycket bredare än en bana — kameran följer med
+const HUB_W = 4150; // Robotstaden är mycket bredare än en bana — kameran följer med
 // Fyra kvarter längs gatan, med gott om plats emellan.
+// Robotstadens kvarter, från vänster till höger: from/to är var kvarteret börjar och slutar
+// (där står en port med namnet), x är mitten. Färgen syns på marken, porten och kartan.
 const DISTRICTS = [
-  { name: '🏠 Hemma', x: 310 },
-  { name: '⚔ Matcher', x: 1010 },
-  { name: '🛒 Handel', x: 1510 },
-  { name: '👾 Äventyr', x: 2110 },
-  { name: '⚓ Hamnen', x: 2750 },
-  { name: '🚀 Rymdhamnen', x: 3200 },
+  { name: '🏠 Hemma', x: 375, from: 0, to: 700, color: '#ffb86b', desc: 'garaget, lådor, utrustning, uppdrag och skolan' },
+  { name: '⚔ Arenan', x: 1150, from: 700, to: 1600, color: '#35d0ff', desc: 'alla sorters matcher och utmaningar' },
+  { name: '🛒 Torget', x: 1975, from: 1600, to: 2300, color: '#ffd93d', desc: 'butiken, handlaren, banken, klanen och lyckohjulet' },
+  { name: '👾 Äventyr', x: 2675, from: 2300, to: 3000, color: '#b388ff', desc: 'monster, bossar, grottan och berättelsen' },
+  { name: '🎪 Nöjesfältet', x: 3300, from: 3000, to: 3550, color: '#ff5ad1', desc: 'minispel, olympiaden, kortspelet och zoot' },
+  { name: '⚓ Hamnen', x: 3850, from: 3550, to: 4150, color: '#3ee8ff', desc: 'fiske, ubåten, skattjakt, stadsförsvar och raketen' },
 ];
 const STATIONS = [
-  { id: 'garage', name: 'Garaget', emoji: '🤖', color: '#9fd8ff', x: 160, z: -120 },
-  { id: 'equipment', name: 'Utrustning', emoji: '🎒', color: '#5fd0ff', x: 310, z: -120 },
-  { id: 'quests', name: 'Uppdragstavlan', emoji: '📜', color: '#e8d27a', x: 460, z: -120 },
-  { id: 'boxes', name: 'Lådor', emoji: '🎁', color: '#ff8ac0', x: 160, z: 120 },
-  { id: 'album', name: 'Samlaralbum', emoji: '📖', color: '#ffd93d', x: 310, z: 120 },
-  { id: 'home', name: 'Mitt hem', emoji: '🏠', color: '#ffb86b', x: 460, z: 120 },
-
-  // Matcher: två rader med tre portaler, gatan i mitten är fri.
-  { id: 'arena', name: 'Arenan', emoji: '⚔', color: '#35d0ff', x: 800, z: -120 },
-  { id: 'tourney', name: 'Turneringen', emoji: '🏆', color: '#ffd93d', x: 1010, z: -120 },
-  { id: 'tower', name: 'Utmaningstornet', emoji: '🗼', color: '#ff5ad1', x: 1220, z: -120 },
-  { id: 'friend', name: 'Vänmatch', emoji: '🤝', color: '#7ee2a8', x: 800, z: 120 },
-  { id: 'tops', name: 'Topplistor', emoji: '📊', color: '#3ee8ff', x: 1010, z: 120 },
-  { id: 'daily', name: 'Dagens utmaning', emoji: '📅', color: '#ff7ad9', x: 1220, z: 120 },
-
-  { id: 'shop', name: 'Butiken', emoji: '🛒', color: '#9be15d', x: 1400, z: -120 },
-  { id: 'trade', name: 'Handlaren', emoji: '🔁', color: '#ff9a2a', x: 1400, z: 120 },
-  // Eventets plats (Julgranen, Spökhuset...) finns bara när ett event pågår (se hubStations).
-  { id: 'holiday', name: 'Event', emoji: '🎉', color: '#3ddc84', x: 1510, z: 0, holiday: true },
-  { id: 'clan', name: 'Klanhuset', emoji: '🛡', color: '#a07bff', x: 1620, z: -120 },
-  { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 1620, z: 120 },
-  { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1810, z: 120 },
-  { id: 'masters', name: 'Typmästarna', emoji: '🥋', color: '#ff9a2a', x: 630, z: -120 },
-  { id: 'bossrush', name: 'Bossrush', emoji: '💀', color: '#ff3b3b', x: 630, z: 120 },
-  { id: 'survival', name: 'Överlevnad', emoji: '🌊', color: '#3ea8ff', x: 1810, z: -120 },
-  { id: 'minigames', name: 'Minispel', emoji: '🎮', color: '#ffd93d', x: 2420, z: -120 },
-  { id: 'editor', name: 'Banbyggaren', emoji: '🧱', color: '#ffb347', x: 2420, z: 120 },
-
-  { id: 'monsters', name: 'Monstervärlden', emoji: '👾', color: '#ff7a1a', x: 2000, z: -120 },
-  { id: 'boss', name: 'Mystiska robotar', emoji: '❓', color: '#ff1744', x: 2000, z: 120 },
-  { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2220, z: -120 },
-  { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2220, z: 120 },
-  { id: 'worldboss', name: 'Världsbossen', emoji: '🌋', color: '#ff5a1f', x: 2110, z: 0 },
-  { id: 'cave', name: 'Grottan', emoji: '🕳', color: '#b08a50', x: 2420, z: 0 },
-  { id: 'friends', name: 'Vänlistan', emoji: '👫', color: '#7ee2a8', x: 310, z: 0 },
-  { id: 'quiz', name: 'Robotquizet', emoji: '🧠', color: '#c49bff', x: 1010, z: 0 },
-  { id: 'wheel', name: 'Lyckohjulet', emoji: '🎡', color: '#ff5ad1', x: 1810, z: 0 },
-  { id: 'school', name: 'Robotskolan', emoji: '🎓', color: '#7ac8ff', x: 1220, z: 0 },
-  // Hamnen.
-  { id: 'fishing', name: 'Fiskesjön', emoji: '🎣', color: '#4da3ff', x: 2650, z: -120 },
-  { id: 'ocean', name: 'Ubåten', emoji: '🌊', color: '#3ee8ff', x: 2650, z: 120 },
-  { id: 'treasure', name: 'Skattkartan', emoji: '🗺', color: '#e8d27a', x: 2750, z: 0 },
-  { id: 'defense', name: 'Stadsförsvaret', emoji: '🛡', color: '#ff9a2a', x: 2850, z: -120 },
-  { id: 'cards', name: 'Kortspelet', emoji: '🃏', color: '#ff5ad1', x: 2850, z: 120 },
-  // Rymdhamnen.
-  { id: 'rocket', name: 'Raketen', emoji: '🚀', color: '#dfe6ff', x: 3100, z: -120 },
-  { id: 'olympics', name: 'Olympiaden', emoji: '🏅', color: '#ffd93d', x: 3100, z: 120 },
-  { id: 'zoo', name: 'Robotzoot', emoji: '🦁', color: '#7fd94a', x: 3200, z: 0 },
-  { id: 'bank', name: 'Robotbanken', emoji: '🏦', color: '#3ee8a0', x: 3300, z: -120 },
-  { id: 'codes', name: 'Kodmaskinen', emoji: '🔑', color: '#ff7a1a', x: 3300, z: 120 },
+  // 🏠 Hemma
+  { id: 'garage', name: 'Garaget', emoji: '🤖', color: '#9fd8ff', x: 150, z: -120 },
+  { id: 'boxes', name: 'Lådor', emoji: '🎁', color: '#ff8ac0', x: 150, z: 120 },
+  { id: 'equipment', name: 'Utrustning', emoji: '🎒', color: '#5fd0ff', x: 300, z: -120 },
+  { id: 'album', name: 'Samlaralbum', emoji: '📖', color: '#ffd93d', x: 300, z: 120 },
+  { id: 'quests', name: 'Uppdragstavlan', emoji: '📜', color: '#e8d27a', x: 450, z: -120 },
+  { id: 'home', name: 'Mitt hem', emoji: '🏠', color: '#ffb86b', x: 450, z: 120 },
+  { id: 'school', name: 'Robotskolan', emoji: '🎓', color: '#7ac8ff', x: 600, z: -120 },
+  { id: 'friends', name: 'Vänlistan', emoji: '👫', color: '#7ee2a8', x: 600, z: 120 },
+  // ⚔ Arenan
+  { id: 'arena', name: 'Arenan', emoji: '⚔', color: '#35d0ff', x: 850, z: -120 },
+  { id: 'friend', name: 'Vänmatch', emoji: '🤝', color: '#7ee2a8', x: 850, z: 120 },
+  { id: 'tourney', name: 'Turneringen', emoji: '🏆', color: '#ffd93d', x: 1000, z: -120 },
+  { id: 'tops', name: 'Topplistor', emoji: '📊', color: '#3ee8ff', x: 1000, z: 120 },
+  { id: 'tower', name: 'Utmaningstornet', emoji: '🗼', color: '#ff5ad1', x: 1150, z: -120 },
+  { id: 'daily', name: 'Dagens utmaning', emoji: '📅', color: '#ff7ad9', x: 1150, z: 120 },
+  { id: 'masters', name: 'Typmästarna', emoji: '🥋', color: '#ff9a2a', x: 1300, z: -120 },
+  { id: 'bossrush', name: 'Bossrush', emoji: '💀', color: '#ff3b3b', x: 1300, z: 120 },
+  { id: 'survival', name: 'Överlevnad', emoji: '🌊', color: '#3ea8ff', x: 1450, z: -120 },
+  { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1450, z: 120 },
+  // 🛒 Torget
+  { id: 'shop', name: 'Butiken', emoji: '🛒', color: '#9be15d', x: 1750, z: -120 },
+  { id: 'clan', name: 'Klanhuset', emoji: '🛡', color: '#a07bff', x: 1750, z: 120 },
+  { id: 'trade', name: 'Handlaren', emoji: '🔁', color: '#ff9a2a', x: 1900, z: -120 },
+  { id: 'holiday', name: 'Event', emoji: '🎉', color: '#3ddc84', x: 1900, z: 120, holiday: true },
+  { id: 'wheel', name: 'Lyckohjulet', emoji: '🎡', color: '#ff5ad1', x: 2050, z: -120 },
+  { id: 'codes', name: 'Kodmaskinen', emoji: '🔑', color: '#ff7a1a', x: 2050, z: 120 },
+  { id: 'bank', name: 'Robotbanken', emoji: '🏦', color: '#3ee8a0', x: 2200, z: -120 },
+  { id: 'quiz', name: 'Robotquizet', emoji: '🧠', color: '#c49bff', x: 2200, z: 120 },
+  // 👾 Äventyr
+  { id: 'monsters', name: 'Monstervärlden', emoji: '👾', color: '#ff7a1a', x: 2450, z: -120 },
+  { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2450, z: 120 },
+  { id: 'boss', name: 'Mystiska robotar', emoji: '❓', color: '#ff1744', x: 2600, z: -120 },
+  { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2600, z: 120 },
+  { id: 'cave', name: 'Grottan', emoji: '🕳', color: '#b08a50', x: 2750, z: -120 },
+  { id: 'worldboss', name: 'Världsbossen', emoji: '🌋', color: '#ff5a1f', x: 2750, z: 120 },
+  { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 2900, z: -120 },
+  // 🎪 Nöjesfältet
+  { id: 'minigames', name: 'Minispel', emoji: '🎮', color: '#ffd93d', x: 3150, z: -120 },
+  { id: 'editor', name: 'Banbyggaren', emoji: '🧱', color: '#ffb347', x: 3150, z: 120 },
+  { id: 'olympics', name: 'Olympiaden', emoji: '🏅', color: '#ffd93d', x: 3300, z: -120 },
+  { id: 'zoo', name: 'Robotzoot', emoji: '🦁', color: '#7fd94a', x: 3300, z: 120 },
+  { id: 'cards', name: 'Kortspelet', emoji: '🃏', color: '#ff5ad1', x: 3450, z: -120 },
+  // ⚓ Hamnen
+  { id: 'fishing', name: 'Fiskesjön', emoji: '🎣', color: '#4da3ff', x: 3700, z: -120 },
+  { id: 'ocean', name: 'Ubåten', emoji: '🌊', color: '#3ee8ff', x: 3700, z: 120 },
+  { id: 'defense', name: 'Stadsförsvaret', emoji: '🛡', color: '#ff9a2a', x: 3850, z: -120 },
+  { id: 'treasure', name: 'Skattkartan', emoji: '🗺', color: '#e8d27a', x: 3850, z: 120 },
+  { id: 'rocket', name: 'Raketen', emoji: '🚀', color: '#dfe6ff', x: 4000, z: -120 },
 ];
 function hubStations() {
   const h = holidayNow();
@@ -6942,7 +6943,7 @@ function showHub() {
   game.arena = arenaById.hub;
   showArenaLabel(game.arena);
   const prev = game.hub;
-  const player = new Fighter(applyEquipment(myDef(robotById[game.selectedId])), prev ? prev.player.x : 610, 1);
+  const player = new Fighter(applyEquipment(myDef(robotById[game.selectedId])), prev ? prev.player.x : 375, 1);
   player.z = prev ? prev.player.z : 0;
   game.hub = { player, walkers: prev ? prev.walkers : [], near: null, attackHeld: true, syncT: 0 };
   if (!prev) heading = 0;
@@ -6958,9 +6959,9 @@ function showHub() {
 // Robotarna som går omkring är stadens utmanare (Shared.streetChallengers): de man redan vunnit
 // går hem, och var tionde minut kommer ett nytt gäng. De som redan går kvar står kvar där de är.
 // Elitrobotarna (från nivå 20) är lite större och lyser starkare.
-// Jättebossen (Shared.eventWindow): står mellan Handel och Äventyr när den är i staden och man
+// Jättebossen (Shared.eventWindow): står mitt på Torget när den är i staden och man
 // inte redan besegrat den den här gången.
-const GIANT_X = 1850;
+const GIANT_X = 1975;
 const GIANT_SCALE = 2.4;
 const GIANT_RANGE = 150; // den är stor, så man når den på längre håll
 
@@ -6979,7 +6980,7 @@ function hubHint() {
   const ev = Shared.eventWindow(Date.now());
   const min = (ms) => Math.max(1, Math.ceil(ms / 60000));
   const event = ev.open && game.acct.eventBeaten !== ev.id
-    ? ` 👹 Jättebossen är i staden i ${min(ev.endsInMs)} min till — mellan Handel och Äventyr!`
+    ? ` 👹 Jättebossen är i staden i ${min(ev.endsInMs)} min till — mitt på Torget!`
     : ` 👹 Jättebossen kommer om ${min(ev.startsInMs)} min.`;
   const night = Shared.isNight(Date.now()) ? ' 🌙 Det är natt — en nattrobot går omkring i staden. Hitta och besegra den!' : '';
   const pet = game.hub && game.hub.pet && game.hub.pet.sniff ? ' 🐾 Ditt husdjur nosar — det finns en skatt här i närheten!' : '';
@@ -7173,27 +7174,90 @@ function enterStation(id) {
 
 // ---------- Snabbresor ----------
 // Tryck T (eller 🚀-knappen) i staden och välj vart du vill — du teleporteras dit direkt.
+// Minikartan längst ner: kvarteren i sina färger, portalerna som prickar och du som en pil.
+// Kvarteret du är i och portalen närmast lyser upp.
+function drawMiniMap(hub) {
+  const x0 = 30;
+  const x1 = W - 30;
+  const y = H - 30;
+  const mx = (x) => x0 + (x / HUB_W) * (x1 - x0);
+  const p = hub.player;
+  ctx.save();
+  ctx.fillStyle = 'rgba(5,8,18,0.72)';
+  ctx.fillRect(x0 - 8, y - 22, x1 - x0 + 16, 42);
+  for (const d of DISTRICTS) {
+    const here = p.x >= d.from && p.x < d.to;
+    ctx.globalAlpha = here ? 0.85 : 0.4;
+    ctx.fillStyle = d.color;
+    ctx.fillRect(mx(d.from) + 1, y - 4, mx(Math.min(d.to, HUB_W)) - mx(d.from) - 2, 10);
+    ctx.globalAlpha = here ? 1 : 0.7;
+    ctx.font = `${here ? 'bold ' : ''}12px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(d.name, mx(d.x), y - 9);
+  }
+  ctx.globalAlpha = 1;
+  for (const st of hubStations()) {
+    ctx.fillStyle = hub.near === st ? '#ffffff' : 'rgba(255,255,255,0.55)';
+    ctx.fillRect(mx(st.x) - 1, y + (st.z < 0 ? -2 : 4), 2, 2);
+  }
+  if (hub.giant) { ctx.font = '14px sans-serif'; ctx.fillText('👹', mx(hub.giant.f.x), y + 18); }
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(mx(p.x), y + 2);
+  ctx.lineTo(mx(p.x) - 6, y + 16);
+  ctx.lineTo(mx(p.x) + 6, y + 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.fillText('T = karta och sök', x1, y + 16);
+  ctx.restore();
+}
+
 function showTravel() {
   if (game.phase !== 'hub') return;
   game.phase = 'travel';
   byId('explore-bar').hidden = true;
   const box = byId('travel-list');
   box.replaceChildren();
-  DISTRICTS.forEach((d, i) => {
+  // Sök: skriv en del av namnet (eller vad man vill göra) så syns bara det som passar.
+  const search = el('input', 'code-input travel-search');
+  search.type = 'search';
+  search.placeholder = '🔍 Sök, t.ex. fiske, butik, boss...';
+  search.autocomplete = 'off';
+  box.append(search);
+  const p = game.hub.player;
+  const items = [];
+  for (const d of DISTRICTS) {
     const group = el('div', 'travel-group');
-    group.append(el('p', 'quests-title', d.name));
-    const lo = i === 0 ? -Infinity : (DISTRICTS[i - 1].x + d.x) / 2;
-    const hi = i === DISTRICTS.length - 1 ? Infinity : (DISTRICTS[i + 1].x + d.x) / 2;
+    group.style.borderLeft = `5px solid ${d.color}`;
+    const here = p.x >= d.from && p.x < d.to;
+    group.append(el('p', 'quests-title', `${d.name}${here ? ' — du är här' : ''}`), el('p', 'hint', d.desc));
     const buttons = el('div', 'buttons');
-    for (const st of hubStations().filter((x) => x.x >= lo && x.x < hi)) {
+    for (const st of hubStations().filter((x) => x.x >= d.from && x.x < d.to)) {
       const b = worldButton(`${st.emoji} ${st.name}`, () => travelTo(st), { secondary: true });
       b.style.borderColor = st.color;
+      b.title = STATION_HINT[st.id] || '';
       buttons.append(b);
+      items.push({ b, group, text: `${st.name} ${STATION_HINT[st.id] || ''} ${d.name}`.toLowerCase() });
     }
     group.append(buttons);
     box.append(group);
+  }
+  search.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') closeTravel();
+    if (e.key === 'Enter') { const first = items.find((x) => !x.b.hidden); if (first) first.b.click(); }
+  });
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    for (const it of items) it.b.hidden = !!q && !it.text.includes(q);
+    for (const g of box.querySelectorAll('.travel-group')) g.hidden = !!q && ![...g.querySelectorAll('button')].some((b) => !b.hidden);
   });
   showScreen('travel');
+  search.focus();
 }
 
 function closeTravel() {
@@ -7236,20 +7300,10 @@ function drawHub() {
     const fighters = hub.walkers.map((w) => ({ f: w.f, pose: { ...fighterPose(w.f), ready: w.elite } }));
     if (hub.giant) fighters.push({ f: hub.giant.f, pose: { ...fighterPose(hub.giant.f, hub.player), ready: true } });
     fighters.push({ f: hub.player, pose: walkerPose(hub.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, night: Shared.isNight(Date.now()) || Shared.cityWeather(Date.now()) === 'thunder', pet: hub.pet, fall: CITY_WEATHER_FALL[Shared.cityWeather(Date.now())] || (holidayNow() && holidayNow().fall), lookAt: following() ? headingTarget(hub.player) : null });
+    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, hub: { districts: DISTRICTS, stations: hubStations(), width: HUB_W }, night: Shared.isNight(Date.now()) || Shared.cityWeather(Date.now()) === 'thunder', pet: hub.pet, fall: CITY_WEATHER_FALL[Shared.cityWeather(Date.now())] || (holidayNow() && holidayNow().fall), lookAt: following() ? headingTarget(hub.player) : null });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
-    // Kvarterens namn högt upp, och bara namnen på portalerna som är nära.
-    for (const d of DISTRICTS) {
-      if (Math.abs(d.x - hub.player.x) > 600) continue;
-      const at = proj3d(d.x, FLOOR - 230, -150);
-      ctx.font = 'bold 22px ui-monospace, Menlo, monospace';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.strokeText(d.name, at.x, at.y);
-      ctx.fillText(d.name, at.x, at.y);
-    }
+    // Kvarterens och portalernas namn står på skyltar i 3D (se ensureHubDeco i render3d.js).
     // Jättebossen har alltid en stor skylt.
     if (hub.giant) {
       const g = hub.giant.f;
@@ -7290,6 +7344,7 @@ function drawHub() {
       ctx.font = 'bold 22px sans-serif';
       ctx.fillText('✨', at.x, at.y);
     }
+    drawMiniMap(hub);
     // Namnskyltar över stadsrobotarna: elitrobotarna alltid, de andra när man står nära.
     for (const w of hub.walkers) {
       if (!w.elite && hub.near !== w) continue;
@@ -7302,8 +7357,9 @@ function drawHub() {
       ctx.strokeText(label, at.x, at.y);
       ctx.fillText(label, at.x, at.y);
     }
+    // Bara portalen man står vid får en extra stor lysande namnskylt.
     for (const st of stations) {
-      if (Math.abs(st.x - hub.player.x) > 380) continue;
+      if (!st.near) continue;
       const at = proj3d(st.x, FLOOR - 120, st.z);
       ctx.font = `bold ${st.near ? 18 : 14}px ui-monospace, Menlo, monospace`;
       ctx.lineWidth = 4;

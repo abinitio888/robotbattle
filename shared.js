@@ -2091,7 +2091,7 @@
     // Robotstaden: världen man går omkring i mellan matcherna (se showHub i game.js). Också
     // monster: true, så den aldrig slumpas fram som bana för en match.
     {
-      id: 'hub', name: 'Robotstaden', hint: '', monster: true, width: 3400,
+      id: 'hub', name: 'Robotstaden', hint: '', monster: true, width: 4150,
       gravityMul: 1, speedMul: 1, dmgMul: 1,
       sky: '#10203f', ground: '#0a1630', line: '#3ee8ff',
     },
@@ -2788,10 +2788,10 @@
   // Dolda dörrar i Robotstaden (x, z = där dörren är). Man ser dem bara när man står alldeles
   // intill. Första gången man hittar ett rum får man en låda, sedan SECRET_COINS mynt per dag.
   const SECRET_ROOMS = [
-    { id: 'verkstad', icon: '🔧', name: 'Uppfinnarens verkstad', x: 545, z: -220, text: 'Här byggdes de allra första robotarna! Det luktar olja och gamla kretskort.' },
-    { id: 'kammare', icon: '💎', name: 'Skattkammaren', x: 1715, z: 220, text: 'Högar av glittrande skrot och gamla mynt. Någon har glömt att låsa!' },
-    { id: 'museum', icon: '🏛', name: 'Robotmuseet', x: 2535, z: -220, text: 'Gamla trasiga robotar i glasskåp. En skylt säger: "Bolt, den allra första".' },
-    { id: 'tunnel', icon: '🕳', name: 'Den hemliga tunneln', x: 3370, z: 220, text: 'En mörk tunnel under Rymdhamnen. Det ekar när du går. Vad finns längre in?' },
+    { id: 'verkstad', icon: '🔧', name: 'Uppfinnarens verkstad', x: 525, z: -220, text: 'Här byggdes de allra första robotarna! Det luktar olja och gamla kretskort.' },
+    { id: 'kammare', icon: '💎', name: 'Skattkammaren', x: 1825, z: 220, text: 'Högar av glittrande skrot och gamla mynt. Någon har glömt att låsa!' },
+    { id: 'museum', icon: '🏛', name: 'Robotmuseet', x: 2675, z: -220, text: 'Gamla trasiga robotar i glasskåp. En skylt säger: "Bolt, den allra första".' },
+    { id: 'tunnel', icon: '🕳', name: 'Den hemliga tunneln', x: 4100, z: 220, text: 'En mörk tunnel under Hamnen. Det ekar när du går. Vad finns längre in?' },
   ];
   const SECRET_COINS = 40;
   function enterSecretRoom(acct, id, today) {
@@ -3009,14 +3009,14 @@
   const TREASURE_COUNT = 3;
   const TREASURE_COINS = 50;
   const TREASURE_PLACES = [
-    { x: 160, z: -200, clue: 'bakom Garaget' }, { x: 460, z: 200, clue: 'framför Mitt hem' },
-    { x: 60, z: 0, clue: 'längst bort åt vänster i staden' }, { x: 720, z: 190, clue: 'mellan Bossrush och Arenan' },
-    { x: 1010, z: -200, clue: 'bakom Turneringen' }, { x: 1220, z: 200, clue: 'framför Dagens utmaning' },
-    { x: 1310, z: 0, clue: 'på gatan mellan Matcher och Handel' }, { x: 1400, z: -200, clue: 'bakom Butiken' },
-    { x: 1620, z: 200, clue: 'framför Berättelsen' }, { x: 1810, z: -200, clue: 'bakom Överlevnad' },
-    { x: 2000, z: 200, clue: 'framför de Mystiska robotarna' }, { x: 2220, z: -200, clue: 'bakom Kungastriderna' },
-    { x: 2320, z: 0, clue: 'på gatan mellan Världsbossen och Grottan' }, { x: 2650, z: 200, clue: 'framför Ubåten i Hamnen' },
-    { x: 2850, z: -200, clue: 'bakom Stadsförsvaret i Hamnen' }, { x: 2960, z: 0, clue: 'allra längst bort i Hamnen' },
+    { x: 150, z: -200, clue: 'bakom Garaget i Hemma' }, { x: 450, z: 200, clue: 'framför Mitt hem' },
+    { x: 50, z: 0, clue: 'allra längst bort åt vänster i staden' }, { x: 700, z: 0, clue: 'mitt under porten till Arenan' },
+    { x: 1000, z: -200, clue: 'bakom Turneringen på Arenan' }, { x: 1300, z: 200, clue: 'framför Bossrush på Arenan' },
+    { x: 1600, z: 0, clue: 'mitt under porten till Torget' }, { x: 1900, z: -200, clue: 'bakom Handlaren på Torget' },
+    { x: 2050, z: 200, clue: 'framför Kodmaskinen på Torget' }, { x: 2300, z: 0, clue: 'mitt under porten till Äventyr' },
+    { x: 2600, z: -200, clue: 'bakom Mystiska robotar i Äventyr' }, { x: 2750, z: 200, clue: 'framför Världsbossen i Äventyr' },
+    { x: 3450, z: -200, clue: 'bakom Kortspelet på Nöjesfältet' }, { x: 3150, z: 200, clue: 'framför Banbyggaren på Nöjesfältet' },
+    { x: 3850, z: -200, clue: 'bakom Stadsförsvaret i Hamnen' }, { x: 4100, z: 0, clue: 'allra längst bort i Hamnen' },
   ];
   function treasureSpots(today) {
     const idx = TREASURE_PLACES.map((_, i) => i).sort((a, b) => hashName(`skatt-${today}-${a}`) - hashName(`skatt-${today}-${b}`));
