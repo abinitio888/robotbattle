@@ -1206,3 +1206,25 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .travel-search { max-width: 420px; text-align: left; letter-spacing: 0; }
 .travel-group { padding-left: 10px; margin: 8px 0; border-radius: 6px; }
 .travel-group .hint { margin: 0 0 4px; }
+.fish-canvas { display: block; width: 100%; max-width: 900px; margin: 0 auto; border-radius: 14px; border: 2px solid #2a4a6a; cursor: pointer; }
+.fish-catch { display: flex; justify-content: center; margin-top: 8px; }
+.fish-log { text-align: center; font-size: 18px; }
+.clash { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; gap: 30px; background: radial-gradient(circle, rgba(30,10,60,0.85), rgba(0,0,0,0.92)); animation: clash-in 0.25s ease-out; }
+@keyframes clash-in { from { opacity: 0; } }
+.clash-side { display: flex; flex-direction: column; align-items: center; gap: 8px; transition: transform 0.3s, filter 0.3s; }
+.clash-side.theirs { animation: fly-left 0.45s cubic-bezier(.2,1.4,.5,1); }
+.clash-side.mine { animation: fly-right 0.45s cubic-bezier(.2,1.4,.5,1); }
+@keyframes fly-left { from { transform: translateX(-60vw) rotate(-25deg); } }
+@keyframes fly-right { from { transform: translateX(60vw) rotate(25deg); } }
+.clash-label { font-weight: bold; font-size: 20px; color: #fff; }
+.clash-power { font-size: 34px; font-weight: 900; color: #ffe066; text-shadow: 0 0 12px #ffb02a; }
+.clash-vs { font-size: 56px; font-weight: 900; color: #ff5ad1; text-shadow: 0 0 20px #ff5ad1; }
+.clash.hit .clash-vs { animation: vs-pop 0.3s; }
+@keyframes vs-pop { 50% { transform: scale(1.6); } }
+.clash-side.win { transform: scale(1.15); filter: drop-shadow(0 0 24px #ffe066); }
+.clash-side.lose { filter: grayscale(1) brightness(0.6); animation: shake 0.4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-10px) rotate(-3deg); } 40%, 80% { transform: translateX(10px) rotate(3deg); } }
+.clash-result { position: absolute; bottom: 14%; left: 0; right: 0; text-align: center; font-size: 34px; font-weight: 900; color: #ff8a8a; text-shadow: 0 0 14px #000; }
+.clash-result.good { color: #7dff8a; }
+#fishing-body, #defense-body { width: min(900px, 100%); }
+.fish-canvas, .td-canvas { width: auto; height: auto; max-width: 100%; max-height: 52vh; }

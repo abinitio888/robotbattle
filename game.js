@@ -5326,67 +5326,380 @@ function renderLeagueCard(box) {
 }
 
 // ---------- Hamnen: Fiskesjön ----------
-// Kasta ut, vänta på napp (servern bestämmer när) och dra upp i rätt ögonblick.
-const fishing = { state: 'idle', timer: null };
+// En riktig fiskescen på en duk: sjön med vågor och fiskskuggor, bryggan där din robot står med
+// spöet, kastet (flötet flyger ut och plaskar ner), flötet som guppar och nafsar, nappet (flötet
+// dras ner) och fångsten som flyger upp ur vattnet. Servern bestämmer när det nappar
+// (castFish/reelFish i shared.js); MELLANSLAG/J eller knappen kastar och drar upp.
+const FW = 900;
+const FH = 480;
+const HORIZON = 175;
+const ROD_BASE = { x: 205, y: 330 };
+const fishing = { state: 'idle', timer: null, raf: 0, t: 0, ripples: [], drops: [], shadows: [], catchAnim: null, log: [] };
 function showFishing(message) {
   if (!game.acct) return;
   game.phase = 'fishing';
   showScreen('fishing');
   clearTimeout(fishing.timer);
-  fishing.state = 'idle';
-  renderFishing(message || `Kasta ut och vänta på napp. När det står NAPP! — dra upp snabbt! Du kan fiska hur mycket du vill.`);
-}
-function renderFishing(message, catchEl) {
-  byId('fishing-status').textContent = message || '';
+  cancelAnimationFrame(fishing.raf);
+  Object.assign(fishing, { state: 'idle', ripples: [], drops: [], catchAnim: null, rod: 0, bob: null });
+  fishing.shadows = Array.from({ length: 6 }, () => ({ x: rand(380, 880), y: rand(230, 460), vx: rand(-14, 14) || 8, s: rand(0.6, 1.3), t: rand(0, 9) }));
   const box = byId('fishing-body');
   box.replaceChildren();
-  const pond = el('div', `pond ${fishing.state}`);
-  pond.append(el('div', 'bobber', fishing.state === 'bite' ? '❗' : '🔴'));
-  box.append(pond);
-  if (catchEl) box.append(catchEl);
+  const cv = el('canvas', 'fish-canvas');
+  cv.width = FW;
+  cv.height = FH;
+  cv.addEventListener('click', fishAction);
+  fishing.cv = cv;
+  fishing.ctx = cv.getContext('2d');
   const buttons = el('div', 'buttons');
-  if (fishing.state === 'idle') buttons.append(worldButton('🎣 Kasta ut', castLine));
-  else {
-    const reel = worldButton(fishing.state === 'bite' ? '🎣 NAPP! DRA UPP!' : '🎣 Dra upp', reelLine);
-    if (fishing.state === 'bite') reel.classList.add('bite-btn');
-    buttons.append(reel);
-  }
-  box.append(buttons);
-  const reel = buttons.querySelector('button');
-  if (reel) reel.focus();
+  fishing.btn = worldButton('🎣 Kasta ut (MELLANSLAG)', fishAction);
+  buttons.append(fishing.btn);
+  fishing.catchBox = el('div', 'fish-catch');
+  fishing.logEl = el('p', 'hint fish-log');
+  box.append(cv, buttons, fishing.catchBox, fishing.logEl);
+  fishStatus(message || 'Kasta ut och vänta. Flötet nafsar ibland — vänta tills det dras ner under vattnet och det står NAPP! Dra upp då, snabbt!');
+  renderFishLog();
+  let last = performance.now();
+  const loop = (now) => {
+    if (game.phase !== 'fishing') return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    stepFishing(dt);
+    drawFishing();
+    fishing.raf = requestAnimationFrame(loop);
+  };
+  fishing.raf = requestAnimationFrame(loop);
+}
+function fishStatus(text) { byId('fishing-status').textContent = text; }
+function setFishButton() {
+  const b = fishing.btn;
+  b.classList.toggle('bite-btn', fishing.state === 'bite');
+  b.textContent = fishing.state === 'bite' ? '🎣 NAPP! DRA UPP!' : fishing.state === 'idle' ? '🎣 Kasta ut (MELLANSLAG)' : '🎣 Dra upp (MELLANSLAG)';
+  b.disabled = fishing.state === 'casting' || fishing.state === 'reeling';
+}
+function renderFishLog() {
+  const counts = {};
+  for (const id of fishing.log) counts[id] = (counts[id] || 0) + 1;
+  const parts = Object.entries(counts).map(([id, n]) => {
+    const f = Shared.FISH_TABLE.find((x) => x.id === id);
+    return `${f.robot ? '🤖' : f.icon} ${n}`;
+  });
+  fishing.logEl.textContent = parts.length ? `Dagens fångst: ${parts.join('  ')}` : '';
+}
+function fishAction() {
+  if (fishing.state === 'idle') castLine();
+  else if (fishing.state === 'wait' || fishing.state === 'bite') reelLine();
+}
+window.addEventListener('keydown', (e) => {
+  if (game.phase !== 'fishing' || (e.code !== 'Space' && e.code !== 'KeyJ') || e.repeat) return;
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  e.preventDefault();
+  fishAction();
+});
+function rodTip() {
+  const a = -0.9 + fishing.rod; // spöets vinkel (0 = rakt fram)
+  const L = 175;
+  return { x: ROD_BASE.x + Math.cos(a) * L, y: ROD_BASE.y + Math.sin(a) * L };
 }
 async function castLine() {
+  fishing.catchBox.replaceChildren();
+  fishing.state = 'casting';
+  setFishButton();
   let r;
-  try { r = await net.fishCast(); applyAcct(r.acct); } catch (e) { renderFishing(e.message); return; }
-  fishing.state = 'wait';
-  renderFishing('Vänta... vänta...');
+  try { r = await net.fishCast(); applyAcct(r.acct); } catch (e) { fishing.state = 'idle'; setFishButton(); fishStatus(e.message); return; }
+  Sound.swing && Sound.swing();
+  const target = { x: rand(480, 820), y: rand(250, 400) };
+  fishing.cast = { t: 0, from: rodTip(), to: target };
+  fishing.bob = { x: target.x, y: target.y, dip: 0, twitch: 0, flying: true };
+  fishStatus('Plask! Vänta... vänta...');
+  const biteAt = performance.now() + r.r.wait;
+  fishing.nibbleT = rand(1, 2.5);
   fishing.timer = setTimeout(() => {
     if (fishing.state !== 'wait') return;
     fishing.state = 'bite';
+    fishing.biteAt = performance.now();
+    splash(fishing.bob.x, fishing.bob.y, 16);
     Sound.challenge && Sound.challenge();
-    renderFishing('NAPP! Dra upp nu!');
-  }, r.r.wait);
+    fishStatus('NAPP! Dra upp nu!');
+    setFishButton();
+    // Hinner man inte dra upp slipper fisken (servern säger "för sent").
+    fishing.timer = setTimeout(() => { if (fishing.state === 'bite') reelLine(); }, Shared.FISH_WINDOW_MS + 150);
+  }, Math.max(0, biteAt - performance.now()));
+}
+function splash(x, y, n) {
+  fishing.ripples.push({ x, y, r: 4, a: 1 });
+  for (let i = 0; i < n; i++) fishing.drops.push({ x, y, vx: rand(-90, 90), vy: rand(-220, -90), a: 1 });
 }
 async function reelLine() {
   clearTimeout(fishing.timer);
-  fishing.state = 'idle';
+  const was = fishing.state;
+  fishing.state = 'reeling';
+  setFishButton();
   let r;
-  try { r = await net.fishReel(); applyAcct(r.acct); } catch (e) { renderFishing(e.message); return; }
+  try { r = await net.fishReel(); applyAcct(r.acct); } catch (e) { fishing.state = 'idle'; fishing.bob = null; setFishButton(); fishStatus(e.message); return; }
   const c = r.r;
-  if (c.early) { renderFishing('Du drog upp för tidigt — fisken skrämdes iväg. Vänta på NAPP!'); return; }
-  if (c.late) { renderFishing('För sent — fisken hann slita sig! Var snabbare nästa gång.'); return; }
-  const f = Shared.FISH_TABLE.find((x) => x.id === c.catch);
-  if (c.robot) {
-    const card = createCard(myDef(robotById[c.robot]), { isNew: c.n === 1, reveal: true, n: c.n });
-    celebrate('🎣 EN HAVSROBOT!', `Du fiskade upp ${robotById[c.robot].name}!`, true);
-    renderFishing(`WOW! Du fiskade upp ${robotById[c.robot].name}!`, card);
+  const bob = fishing.bob;
+  fishing.rod = -0.5; // spöet dras bakåt
+  if (c.early || c.late) {
+    splash(bob.x, bob.y, 6);
+    fishing.catchAnim = { t: 0, miss: true, from: { x: bob.x, y: bob.y } };
+    fishStatus(c.early ? 'Du drog upp för tidigt — fisken skrämdes iväg! Vänta tills flötet dras NER.' : 'För sent — fisken slet sig och simmade iväg!');
+    if (c.late) fishing.shadows.push({ x: bob.x, y: bob.y + 20, vx: 120, s: 1.2, t: 0, flee: 2 });
     return;
   }
-  const what = `${f.icon} Du fick ${f.name}!${c.coins ? ` +${c.coins} 🪙` : ''}${c.boxes ? ' En hel låda! 🎁' : ''}`;
-  if (c.coins || c.boxes) Sound.quest && Sound.quest();
-  renderFishing(what);
+  const f = Shared.FISH_TABLE.find((x) => x.id === c.catch);
+  splash(bob.x, bob.y, 22);
+  Sound.quest && Sound.quest();
+  fishing.log.push(c.catch);
+  renderFishLog();
+  fishing.catchAnim = { t: 0, from: { x: bob.x, y: bob.y }, icon: c.robot ? '🤖' : f.icon, robot: c.robot && robotById[c.robot] };
+  if (c.robot) {
+    const def = robotById[c.robot];
+    fishing.catchBox.replaceChildren(createCard(myDef(def), { isNew: c.n === 1, reveal: true, n: c.n }));
+    celebrate('🎣 EN HAVSROBOT!', `Du fiskade upp ${def.name}!`, true);
+    fishStatus(`WOW! Du fiskade upp ${def.name}!`);
+  } else {
+    fishStatus(`${f.icon} Du fick ${f.name}!${c.coins ? ` +${c.coins} 🪙` : ''}${c.boxes ? ' En hel låda! 🎁' : ''}`);
+  }
 }
-byId('btn-fishing-back').addEventListener('click', () => { clearTimeout(fishing.timer); fishing.state = 'idle'; showHub(); });
+function stepFishing(dt) {
+  fishing.t += dt;
+  fishing.rod *= Math.exp(-dt * 4); // spöet fjädrar tillbaka
+  const bob = fishing.bob;
+  if (fishing.cast) {
+    const k = (fishing.cast.t += dt / 0.7);
+    fishing.rod = k < 0.3 ? -0.6 * (k / 0.3) : 0.35 * (1 - k);
+    if (k >= 1) {
+      fishing.cast = null;
+      bob.flying = false;
+      splash(bob.x, bob.y, 10);
+      if (fishing.state === 'casting') { fishing.state = 'wait'; setFishButton(); }
+    }
+  }
+  if (bob && !bob.flying) {
+    if (fishing.state === 'wait') {
+      // Små nafsar — det är inte på riktigt än!
+      fishing.nibbleT -= dt;
+      if (fishing.nibbleT <= 0) { bob.twitch = 0.25; fishing.nibbleT = rand(1.2, 3); fishing.ripples.push({ x: bob.x, y: bob.y, r: 3, a: 0.6 }); }
+    }
+    bob.twitch = Math.max(0, bob.twitch - dt);
+    const target = fishing.state === 'bite' ? 16 + Math.sin(fishing.t * 30) * 4 : bob.twitch > 0 ? 6 : 0;
+    bob.dip += (target - bob.dip) * Math.min(1, dt * 18);
+    if (fishing.state === 'bite') { fishing.rod = 0.18 + Math.sin(fishing.t * 25) * 0.05; if (Math.random() < dt * 10) splash(bob.x + rand(-8, 8), bob.y, 2); }
+  }
+  for (const r of fishing.ripples) { r.r += dt * 40; r.a -= dt * 0.7; }
+  fishing.ripples = fishing.ripples.filter((r) => r.a > 0);
+  for (const d of fishing.drops) { d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 600 * dt; d.a -= dt * 1.4; }
+  fishing.drops = fishing.drops.filter((d) => d.a > 0);
+  for (const s of fishing.shadows) {
+    s.t += dt;
+    s.x += s.vx * dt * (s.flee ? 2 : 1);
+    s.y += Math.sin(s.t * 0.7) * 6 * dt;
+    if (s.flee) s.flee -= dt;
+    if (s.x < 360 || s.x > FW + 40) s.vx *= -1;
+  }
+  fishing.shadows = fishing.shadows.filter((s) => s.flee === undefined || s.flee > 0);
+  const ca = fishing.catchAnim;
+  if (ca) {
+    ca.t += dt;
+    if (ca.t > (ca.miss ? 0.6 : 2.4)) {
+      fishing.catchAnim = null;
+      fishing.bob = null;
+      fishing.state = 'idle';
+      setFishButton();
+    }
+  }
+}
+function drawFishRobot(c, def, x, y) {
+  // Din robot på bryggan, lite förenklad, med spöet i handen.
+  const body = def.color;
+  c.fillStyle = 'rgba(0,0,0,0.35)';
+  c.beginPath(); c.ellipse(x, y + 4, 34, 8, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = shade(body, -40);
+  c.fillRect(x - 18, y - 40, 12, 40); // ben
+  c.fillRect(x + 6, y - 40, 12, 40);
+  c.fillStyle = body;
+  c.fillRect(x - 26, y - 100, 52, 62); // kropp
+  c.fillStyle = def.accent;
+  c.fillRect(x - 26, y - 70, 52, 8);
+  c.fillStyle = body;
+  c.fillRect(x - 20, y - 140, 40, 36); // huvud
+  c.fillStyle = def.eye;
+  c.shadowColor = def.eye;
+  c.shadowBlur = 12;
+  c.fillRect(x - 4, y - 128, 22, 9); // ögonen tittar ut mot sjön
+  c.shadowBlur = 0;
+  c.fillStyle = shade(body, -25);
+  c.fillRect(x + 20, y - 92, 26, 11); // armen mot spöet
+}
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v) => Math.max(0, Math.min(255, v + amt));
+  return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+}
+function drawFishing() {
+  const c = fishing.ctx;
+  const t = fishing.t;
+  const night = Shared.isNight(Date.now());
+  // Himlen och solen/månen.
+  const sky = c.createLinearGradient(0, 0, 0, HORIZON);
+  sky.addColorStop(0, night ? '#050a1e' : '#3a8ee8');
+  sky.addColorStop(1, night ? '#1a2350' : '#ffd9a0');
+  c.fillStyle = sky;
+  c.fillRect(0, 0, FW, HORIZON);
+  if (night) {
+    c.fillStyle = '#ffffff';
+    for (let i = 0; i < 60; i++) c.fillRect((i * 151) % FW, (i * 67) % (HORIZON - 30), 2, 2);
+    c.fillStyle = '#f4f1d0';
+    c.beginPath(); c.arc(720, 60, 26, 0, Math.PI * 2); c.fill();
+  } else {
+    c.fillStyle = 'rgba(255,240,180,0.9)';
+    c.shadowColor = '#ffd36b';
+    c.shadowBlur = 40;
+    c.beginPath(); c.arc(720, 70, 34, 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * 260 + t * 12) % (FW + 200)) - 100;
+      const cy = 40 + (i % 2) * 35;
+      for (const [dx, dy, r] of [[0, 0, 22], [22, -8, 26], [46, 0, 20], [24, 8, 22]]) { c.beginPath(); c.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); c.fill(); }
+    }
+  }
+  // Berg och skog på andra sidan sjön.
+  c.fillStyle = night ? '#141a33' : '#6b86a8';
+  c.beginPath(); c.moveTo(0, HORIZON);
+  for (let x = 0; x <= FW; x += 60) c.lineTo(x, HORIZON - 40 - Math.abs(Math.sin(x * 0.011)) * 55);
+  c.lineTo(FW, HORIZON); c.fill();
+  c.fillStyle = night ? '#0b1a14' : '#2d5a3a';
+  for (let x = 0; x < FW; x += 18) {
+    const h = 18 + ((x * 7) % 15);
+    c.beginPath(); c.moveTo(x, HORIZON); c.lineTo(x + 9, HORIZON - h); c.lineTo(x + 18, HORIZON); c.fill();
+  }
+  // Sjön.
+  const water = c.createLinearGradient(0, HORIZON, 0, FH);
+  water.addColorStop(0, night ? '#1c2a55' : '#5fa8d8');
+  water.addColorStop(1, night ? '#050a1a' : '#0e3a66');
+  c.fillStyle = water;
+  c.fillRect(0, HORIZON, FW, FH - HORIZON);
+  // Solens/månens spegling.
+  c.fillStyle = night ? 'rgba(244,241,208,0.25)' : 'rgba(255,230,160,0.35)';
+  for (let y = HORIZON + 6; y < 330; y += 10) {
+    const w = 14 + (y - HORIZON) * 0.25 + Math.sin(t * 2 + y) * 6;
+    c.fillRect(720 - w / 2 + Math.sin(t * 1.5 + y * 0.1) * 4, y, w, 3);
+  }
+  // Fiskskuggor under ytan.
+  for (const s of fishing.shadows) {
+    c.save();
+    c.translate(s.x, s.y);
+    c.scale(Math.sign(s.vx) * s.s, s.s);
+    c.fillStyle = 'rgba(0,15,35,0.35)';
+    c.beginPath(); c.ellipse(0, 0, 26, 9, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(-22, 0); c.lineTo(-38, -9 + Math.sin(s.t * 8) * 3); c.lineTo(-38, 9 + Math.sin(s.t * 8) * 3); c.fill();
+    c.restore();
+  }
+  // Vågor.
+  c.strokeStyle = night ? 'rgba(160,190,255,0.18)' : 'rgba(255,255,255,0.28)';
+  c.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const y = HORIZON + 12 + ((i * 37) % (FH - HORIZON - 20));
+    const x = ((i * 173 + t * (10 + (i % 4) * 5)) % (FW + 100)) - 50;
+    const w = 20 + (y - HORIZON) * 0.15;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 4, x + w, y); c.stroke();
+  }
+  // Ringar och stänk.
+  for (const r of fishing.ripples) {
+    c.strokeStyle = `rgba(255,255,255,${r.a * 0.7})`;
+    c.beginPath(); c.ellipse(r.x, r.y, r.r, r.r * 0.35, 0, 0, Math.PI * 2); c.stroke();
+  }
+  for (const d of fishing.drops) { c.fillStyle = `rgba(220,240,255,${d.a})`; c.fillRect(d.x, d.y, 3, 3); }
+  // Bryggan.
+  c.fillStyle = '#6b4a2e';
+  c.beginPath(); c.moveTo(0, 300); c.lineTo(250, 318); c.lineTo(300, FH); c.lineTo(0, FH); c.fill();
+  c.strokeStyle = '#4a311d';
+  c.lineWidth = 3;
+  for (let i = 1; i < 8; i++) { const y = 300 + i * 25; c.beginPath(); c.moveTo(0, y); c.lineTo(250 + i * 7, y + 18 - i * 2); c.stroke(); }
+  c.fillStyle = '#4a311d';
+  for (const x of [20, 240]) c.fillRect(x, 300, 12, 40);
+  // Roboten och spöet.
+  const def = myDef(robotById[game.selectedId]);
+  drawFishRobot(c, def, 150, 395);
+  const tip = rodTip();
+  c.strokeStyle = '#2b2b2b';
+  c.lineWidth = 5;
+  c.beginPath(); c.moveTo(ROD_BASE.x, ROD_BASE.y);
+  const bend = fishing.state === 'bite' ? 40 : 10;
+  c.quadraticCurveTo((ROD_BASE.x + tip.x) / 2 + 10, (ROD_BASE.y + tip.y) / 2 - bend * 0.2 + bend, tip.x, tip.y);
+  c.stroke();
+  c.fillStyle = '#c0c0c0';
+  c.beginPath(); c.arc(ROD_BASE.x + 14, ROD_BASE.y - 12, 7, 0, Math.PI * 2); c.fill(); // rullen
+  // Linan och flötet.
+  const bob = fishing.bob;
+  let bx = null;
+  let by = null;
+  if (fishing.cast) {
+    const k = Math.min(1, fishing.cast.t);
+    const { from, to } = fishing.cast;
+    bx = from.x + (to.x - from.x) * k;
+    by = from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * 120;
+  } else if (bob && !fishing.catchAnim) {
+    bx = bob.x;
+    by = bob.y + bob.dip;
+  } else if (fishing.catchAnim) {
+    const ca = fishing.catchAnim;
+    const k = Math.min(1, ca.t / 0.8);
+    bx = ca.from.x + (tip.x + 30 - ca.from.x) * k;
+    by = ca.from.y + (tip.y + 40 - ca.from.y) * k - Math.sin(k * Math.PI) * 140;
+  }
+  if (bx !== null) {
+    c.strokeStyle = 'rgba(255,255,255,0.7)';
+    c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(tip.x, tip.y);
+    const slack = fishing.state === 'bite' ? 0 : 40;
+    c.quadraticCurveTo((tip.x + bx) / 2, Math.max(tip.y, by) + slack, bx, by);
+    c.stroke();
+    const ca = fishing.catchAnim;
+    if (ca && !ca.miss) {
+      // Fångsten dinglar på kroken.
+      c.save();
+      c.translate(bx, by + 26);
+      c.rotate(Math.sin(t * 12) * 0.4);
+      c.font = `${ca.robot ? 56 : 46}px sans-serif`;
+      c.textAlign = 'center';
+      c.fillText(ca.icon, 0, 18);
+      c.restore();
+      if (ca.t > 0.8) {
+        c.font = 'bold 34px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.lineWidth = 6;
+        c.strokeStyle = 'rgba(0,0,0,0.6)';
+        c.fillStyle = ca.robot ? '#ffe066' : '#ffffff';
+        const txt = ca.robot ? `🤖 ${ca.robot.name.toUpperCase()}!` : 'FÅNGST!';
+        c.strokeText(txt, FW / 2, 120);
+        c.fillText(txt, FW / 2, 120);
+      }
+    } else {
+      // Flötet: rött och vitt, med glimt.
+      c.fillStyle = '#ffffff';
+      c.beginPath(); c.arc(bx, by, 8, 0, Math.PI); c.fill();
+      c.fillStyle = '#e8322b';
+      c.beginPath(); c.arc(bx, by, 8, Math.PI, Math.PI * 2); c.fill();
+      c.fillStyle = '#222';
+      c.fillRect(bx - 1, by - 16, 2, 8);
+    }
+  }
+  if (fishing.state === 'bite') {
+    c.font = 'bold 54px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.lineWidth = 8;
+    c.strokeStyle = '#7a0000';
+    c.fillStyle = '#ffdd33';
+    const s = 1 + Math.sin(t * 20) * 0.06;
+    c.save(); c.translate(bob.x, bob.y - 60); c.scale(s, s);
+    c.strokeText('NAPP!', 0, 0); c.fillText('NAPP!', 0, 0);
+    c.restore();
+  }
+}
+byId('btn-fishing-back').addEventListener('click', () => { clearTimeout(fishing.timer); cancelAnimationFrame(fishing.raf); fishing.state = 'idle'; showHub(); });
 
 // ---------- Hamnen: Undervattensvärlden ----------
 // Som Monstervärlden (samma gå-omkring-läge, se updateExplore), men på havets botten med
@@ -5480,7 +5793,7 @@ async function startDefenseGame() {
   cv.width = TD_W;
   cv.height = TD_H;
   box.append(bar, cv);
-  td = { cv, ctx: cv.getContext('2d'), info, picks, pick: 'laser', scrap: 120, gate: 20, wave: 0, cleared: 0, enemies: [], towers: [], shots: [], spawnLeft: 0, spawnT: 0, pause: 2, last: performance.now(), len: tdLen(), over: false };
+  td = { cv, ctx: cv.getContext('2d'), info, picks, pick: 'laser', scrap: 120, gate: 20, wave: 0, cleared: 0, enemies: [], towers: [], shots: [], spawnLeft: 0, spawnT: 0, pause: 6, last: performance.now(), len: tdLen(), over: false, parts: [], texts: [] };
   picks.firstChild.classList.add('active');
   cv.addEventListener('click', (e) => {
     const rect = cv.getBoundingClientRect();
@@ -5528,7 +5841,7 @@ function stepDefense(dt) {
     e.slowT = Math.max(0, e.slowT - dt);
     e.d += e.speed * (e.slowT > 0 ? 0.5 : 1) * dt;
     [e.x, e.y] = tdPos(e.d);
-    if (e.d >= td.len) { e.dead = true; td.gate -= e.boss ? 5 : 1; Sound.hit && Sound.hit(); }
+    if (e.d >= td.len) { e.dead = true; td.gate -= e.boss ? 5 : 1; td.gateHit = 0.4; Sound.hit && Sound.hit(); }
   }
   for (const t of td.towers) {
     const T = TD_TOWERS[t.type];
@@ -5537,71 +5850,190 @@ function stepDefense(dt) {
     const target = td.enemies.filter((e) => !e.dead && Math.hypot(e.x - t.x, e.y - t.y) < T.range).sort((a, b) => b.d - a.d)[0];
     if (!target) continue;
     t.cd = T.rate;
-    td.shots.push({ x0: t.x, y0: t.y, x1: target.x, y1: target.y, t: 0.12, color: T.color, splash: T.splash });
+    t.angle = Math.atan2(target.y - t.y, target.x - t.x);
+    t.kick = 0.12;
+    td.shots.push({ x0: t.x + Math.cos(t.angle) * 22, y0: t.y + Math.sin(t.angle) * 22, x1: target.x, y1: target.y, t: t.type === 'raket' ? 0.3 : 0.12, max: t.type === 'raket' ? 0.3 : 0.12, color: T.color, splash: T.splash, type: t.type });
+    if (T.splash) tdBoom(target.x, target.y, T.splash, '#ff9a2a');
     const hits = T.splash ? td.enemies.filter((e) => !e.dead && Math.hypot(e.x - target.x, e.y - target.y) < T.splash) : [target];
     for (const e of hits) {
       e.hp -= T.dmg;
       if (T.slow) e.slowT = 1.2;
-      if (e.hp <= 0 && !e.dead) { e.dead = true; td.scrap += e.scrap; }
+      if (e.hp <= 0 && !e.dead) { e.dead = true; td.scrap += e.scrap; tdBoom(e.x, e.y, e.boss ? 50 : 20, e.color); td.texts.push({ x: e.x, y: e.y - 20, s: `+${e.scrap} 🔩`, t: 1 }); }
     }
   }
   td.enemies = td.enemies.filter((e) => !e.dead);
   for (const s of td.shots) s.t -= dt;
+  for (const t of td.towers) t.kick = Math.max(0, (t.kick || 0) - dt);
+  for (const p of td.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92; p.t -= dt; }
+  td.parts = td.parts.filter((p) => p.t > 0);
+  for (const x of td.texts) { x.y -= 30 * dt; x.t -= dt; }
+  td.texts = td.texts.filter((x) => x.t > 0);
+  td.gateHit = Math.max(0, (td.gateHit || 0) - dt);
+  td.time = (td.time || 0) + dt;
   td.shots = td.shots.filter((s) => s.t > 0);
   if (td.gate <= 0) endDefense();
 }
+function tdBoom(x, y, r, color) {
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = rand(40, 40 + r * 4);
+    td.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: rand(0.3, 0.6), c: Math.random() < 0.5 ? color : '#ffe066' });
+  }
+}
+// Bakgrunden (gräs, blommor, vägen och slottet) ritas en gång till en egen duk.
+let tdBg = null;
+function tdBackground() {
+  if (tdBg) return tdBg;
+  const cv = document.createElement('canvas');
+  cv.width = TD_W;
+  cv.height = TD_H;
+  const c = cv.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, TD_H);
+  g.addColorStop(0, '#4d8a3a');
+  g.addColorStop(1, '#3a7030');
+  c.fillStyle = g;
+  c.fillRect(0, 0, TD_W, TD_H);
+  let seed = 3;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 900; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(90,150,60,0.6)' : 'rgba(40,90,30,0.5)'; c.fillRect(rnd() * TD_W, rnd() * TD_H, 2, 4); }
+  for (let i = 0; i < 40; i++) { c.fillStyle = ['#ffe066', '#ff8ac0', '#ffffff'][i % 3]; c.beginPath(); c.arc(rnd() * TD_W, rnd() * TD_H, 2.5, 0, Math.PI * 2); c.fill(); }
+  // Vägen: grus med kanter.
+  const path = () => { c.beginPath(); TD_PATH.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); };
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  c.strokeStyle = '#6b5233'; c.lineWidth = 44; path(); c.stroke();
+  c.strokeStyle = '#b8955e'; c.lineWidth = 36; path(); c.stroke();
+  c.strokeStyle = 'rgba(120,90,50,0.35)'; c.lineWidth = 2; c.setLineDash([3, 9]);
+  for (const off of [-8, 8]) { c.save(); c.translate(0, off); path(); c.stroke(); c.restore(); }
+  c.setLineDash([]);
+  // Träd i hörnen.
+  for (const [x, y] of [[860, 380], [880, 260], [40, 40], [260, 400], [560, 400], [380, 30]]) {
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(x + 4, y + 14, 16, 6, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#5a3d26'; c.fillRect(x - 3, y, 6, 14);
+    c.fillStyle = '#2f7a3a'; c.beginPath(); c.arc(x, y - 4, 15, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#3d9a4a'; c.beginPath(); c.arc(x - 4, y - 8, 9, 0, Math.PI * 2); c.fill();
+  }
+  // Slottet vid stadsporten.
+  c.fillStyle = '#8a8f9c';
+  c.fillRect(0, 240, 46, 120);
+  c.fillStyle = '#9aa0ad';
+  for (let x = 0; x < 46; x += 12) c.fillRect(x, 230, 8, 12);
+  c.fillStyle = '#5a3d26';
+  c.beginPath(); c.moveTo(14, 360); c.lineTo(14, 312); c.arc(28, 312, 14, Math.PI, 0); c.lineTo(42, 360); c.fill();
+  c.fillStyle = '#ff4d4d';
+  c.beginPath(); c.moveTo(22, 200); c.lineTo(22, 232); c.lineTo(24, 232); c.lineTo(24, 214); c.lineTo(40, 207); c.lineTo(24, 200); c.fill();
+  tdBg = cv;
+  return cv;
+}
+function drawTdEnemy(c, e) {
+  const r = e.boss ? 17 : 10;
+  const step = Math.sin(td.time * 14 + e.d * 0.1);
+  c.fillStyle = 'rgba(0,0,0,0.3)';
+  c.beginPath(); c.ellipse(e.x, e.y + r + 2, r, r * 0.35, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#2a2f3a';
+  c.fillRect(e.x - r * 0.6, e.y + r * 0.3 + step * 2, r * 0.45, r * 0.8);
+  c.fillRect(e.x + r * 0.15, e.y + r * 0.3 - step * 2, r * 0.45, r * 0.8);
+  c.fillStyle = e.color;
+  c.fillRect(e.x - r, e.y - r * 0.6, r * 2, r * 1.2);
+  c.fillRect(e.x - r * 0.7, e.y - r * 1.4, r * 1.4, r * 0.8);
+  c.fillStyle = e.slowT > 0 ? '#bfe8ff' : e.eye;
+  c.shadowColor = c.fillStyle;
+  c.shadowBlur = 6;
+  c.fillRect(e.x - r * 0.5, e.y - r * 1.15, r, r * 0.25);
+  c.shadowBlur = 0;
+  if (e.boss) { c.font = '16px sans-serif'; c.textAlign = 'center'; c.fillText('👑', e.x, e.y - r * 1.5); }
+  if (e.slowT > 0) { c.fillStyle = 'rgba(191,232,255,0.35)'; c.fillRect(e.x - r - 2, e.y - r * 1.5, r * 2 + 4, r * 2.4); }
+  c.fillStyle = '#300';
+  c.fillRect(e.x - r, e.y - r * 1.4 - 8, r * 2, 4);
+  c.fillStyle = e.hp > e.max * 0.5 ? '#5ad15a' : e.hp > e.max * 0.25 ? '#ffd93d' : '#ff4d4d';
+  c.fillRect(e.x - r, e.y - r * 1.4 - 8, (r * 2 * Math.max(0, e.hp)) / e.max, 4);
+}
+function drawTdTower(c, t) {
+  const T = TD_TOWERS[t.type];
+  const a = t.angle || -Math.PI / 2;
+  c.fillStyle = 'rgba(0,0,0,0.3)';
+  c.beginPath(); c.ellipse(t.x + 3, t.y + 6, 20, 9, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#6a7080';
+  c.beginPath(); c.arc(t.x, t.y, 19, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#8a909c';
+  c.beginPath(); c.arc(t.x, t.y, 15, 0, Math.PI * 2); c.fill();
+  c.save();
+  c.translate(t.x, t.y);
+  c.rotate(a);
+  const back = (t.kick || 0) * 30;
+  c.fillStyle = '#2a2f3a';
+  if (t.type === 'raket') { c.fillRect(2 - back, -8, 22, 6); c.fillRect(2 - back, 2, 22, 6); }
+  else c.fillRect(4 - back, -3, t.type === 'frys' ? 18 : 24, 6);
+  c.fillStyle = T.color;
+  c.beginPath(); c.arc(0, 0, 10, 0, Math.PI * 2); c.fill();
+  c.restore();
+  c.font = '12px sans-serif';
+  c.textAlign = 'center';
+  c.fillText(T.icon, t.x, t.y + 4);
+}
 function drawDefense() {
   const { ctx } = td;
-  ctx.fillStyle = '#0b1424';
-  ctx.fillRect(0, 0, TD_W, TD_H);
-  ctx.strokeStyle = '#3a4a6a';
-  ctx.lineWidth = 34;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  TD_PATH.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.stroke();
-  ctx.fillStyle = '#ffd93d';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('🏰', 22, 290);
+  ctx.drawImage(tdBackground(), 0, 0);
+  if (td.gateHit > 0) { ctx.fillStyle = `rgba(255,0,0,${td.gateHit * 0.6})`; ctx.fillRect(0, 220, 60, 150); }
+  // Lediga platser: stenplattor som lyser lite när man har råd med valt torn.
+  const afford = td.scrap >= TD_TOWERS[td.pick].cost;
   TD_SLOTS.forEach(([x, y], i) => {
     if (td.towers.some((t) => t.slot === i)) return;
-    ctx.strokeStyle = '#5a6a8a';
+    ctx.fillStyle = 'rgba(160,160,170,0.55)';
+    ctx.beginPath(); ctx.arc(x, y, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = afford ? `rgba(255,255,255,${0.5 + Math.sin(td.time * 4) * 0.3})` : 'rgba(80,80,90,0.8)';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x, y, 20, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(x, y, 21, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('+', x, y + 6);
   });
-  for (const t of td.towers) {
-    const T = TD_TOWERS[t.type];
-    ctx.fillStyle = T.color;
-    ctx.beginPath();
-    ctx.arc(t.x, t.y, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = '18px sans-serif';
-    ctx.fillText(T.icon, t.x, t.y + 6);
-  }
-  for (const e of td.enemies) {
-    const r = e.boss ? 18 : 11;
-    ctx.fillStyle = e.color;
-    ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2);
-    ctx.fillStyle = e.slowT > 0 ? '#bfe8ff' : e.eye;
-    ctx.fillRect(e.x - r * 0.6, e.y - r * 0.4, r * 1.2, r * 0.35);
-    ctx.fillStyle = '#300';
-    ctx.fillRect(e.x - r, e.y - r - 7, r * 2, 4);
-    ctx.fillStyle = '#ff4d4d';
-    ctx.fillRect(e.x - r, e.y - r - 7, (r * 2 * Math.max(0, e.hp)) / e.max, 4);
-  }
+  const sorted = [...td.enemies].sort((a, b) => a.y - b.y);
+  for (const e of sorted) drawTdEnemy(ctx, e);
+  for (const t of td.towers) drawTdTower(ctx, t);
   for (const s of td.shots) {
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(s.x0, s.y0);
-    ctx.lineTo(s.x1, s.y1);
-    ctx.stroke();
-    if (s.splash) { ctx.beginPath(); ctx.arc(s.x1, s.y1, s.splash * 0.5, 0, Math.PI * 2); ctx.stroke(); }
+    const k = 1 - s.t / s.max;
+    if (s.type === 'raket') {
+      const x = s.x0 + (s.x1 - s.x0) * k;
+      const y = s.y0 + (s.y1 - s.y0) * k - Math.sin(k * Math.PI) * 40;
+      ctx.fillStyle = '#ffcc66';
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(200,200,200,0.5)';
+      ctx.beginPath(); ctx.arc(x - (s.x1 - s.x0) * 0.05, y + 4, 4, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = s.type === 'frys' ? 5 : 3;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(s.x0, s.y0); ctx.lineTo(s.x1, s.y1); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
   }
-  td.info.textContent = `🌊 Våg ${td.wave}${td.bossDue && td.spawnLeft >= 0 && td.wave % 5 === 0 ? ' (BOSS!)' : ''} · 🏰 Porten ${Math.max(0, td.gate)} · 🔩 Skrot ${td.scrap}`;
+  for (const p of td.parts) { ctx.globalAlpha = Math.min(1, p.t * 3); ctx.fillStyle = p.c; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  ctx.globalAlpha = 1;
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const x of td.texts) { ctx.globalAlpha = Math.min(1, x.t * 2); ctx.fillStyle = '#ffe066'; ctx.fillText(x.s, x.x, x.y); }
+  ctx.globalAlpha = 1;
+  // Infopanel upptill.
+  ctx.fillStyle = 'rgba(10,15,30,0.7)';
+  ctx.fillRect(TD_W / 2 - 210, 6, 420, 30);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  const boss = td.wave % 5 === 0 && td.spawnLeft > 0;
+  ctx.fillText(`🌊 Våg ${td.wave}${boss ? ' — BOSS!' : ''}   🏰 ${Math.max(0, td.gate)}   🔩 ${td.scrap}`, TD_W / 2, 27);
+  if (td.pause > 0 && !td.enemies.length && !td.spawnLeft) {
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    const txt = td.wave ? `Våg ${td.wave + 1} kommer om ${Math.ceil(td.pause)}...` : `Bygg torn! Första vågen om ${Math.ceil(td.pause)}...`;
+    ctx.strokeText(txt, TD_W / 2, TD_H / 2);
+    ctx.fillText(txt, TD_W / 2, TD_H / 2);
+  }
+  td.info.textContent = `🌊 Våg ${td.wave} · 🏰 Porten ${Math.max(0, td.gate)} · 🔩 Skrot ${td.scrap}`;
 }
 async function endDefense() {
   if (!td || td.over) return;
@@ -5660,6 +6092,43 @@ async function digTreasure(i) {
 // ---------- Hamnen: Robotkortspelet ----------
 // Datorn lägger ett kort öppet, du svarar med ett av dina fem. Starkast (med typfördel) vinner
 // rundan, först till tre vinner spelet. Allt avgörs av servern (se startCards/playCard).
+// Kortduellen: båda korten flyger in mot varandra, styrkan räknas upp, vinnaren lyser och
+// förloraren skakar — sedan fortsätter spelet.
+let cardBusy = false;
+function showCardClash(round, score) {
+  return new Promise((done) => {
+    const me = robotById[round.me];
+    const them = robotById[round.ai];
+    const wrap = el('div', 'clash');
+    const side = (def, power, cls, label) => {
+      const s = el('div', `clash-side ${cls}`);
+      const num = el('div', 'clash-power', '⚡ 0');
+      s.append(el('div', 'clash-label', label), createCard(myDef(def), { compact: true }), num);
+      return { s, num, power };
+    };
+    const a = side(them, round.theirs, 'theirs', 'Datorn');
+    const b = side(me, round.mine, 'mine', 'Du');
+    wrap.append(a.s, el('div', 'clash-vs', 'VS'), b.s);
+    document.body.append(wrap);
+    Sound.swing && Sound.swing();
+    const t0 = performance.now();
+    const count = (now) => {
+      const k = Math.min(1, (now - t0 - 400) / 600);
+      if (k > 0) { a.num.textContent = `⚡ ${Math.round(a.power * k)}`; b.num.textContent = `⚡ ${Math.round(b.power * k)}`; }
+      if (k < 1) requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
+    setTimeout(() => {
+      wrap.classList.add('hit');
+      Sound.hit && Sound.hit();
+      if (round.winner === 0) { b.s.classList.add('win'); a.s.classList.add('lose'); }
+      else if (round.winner === 1) { a.s.classList.add('win'); b.s.classList.add('lose'); }
+      const msg = round.winner === 0 ? 'DU VANN RUNDAN!' : round.winner === 1 ? 'DATORN VANN RUNDAN' : 'OAVGJORT';
+      wrap.append(el('div', `clash-result ${round.winner === 0 ? 'good' : ''}`, `${msg}  ${score[0]}–${score[1]}`));
+    }, 1100);
+    setTimeout(() => { wrap.remove(); done(); }, 2400);
+  });
+}
 function cardBadge(def, other) {
   const p = Shared.cardPower(def);
   const mul = other ? Shared.typeMultiplier(def.types, other.types) : 1;
@@ -5707,8 +6176,12 @@ function renderCardGame(c, last) {
     wrap.append(createCard(myDef(def), { compact: true, locked: used }), el('span', 'card-power', used ? 'spelad' : cardBadge(def, ai)));
     if (!used) wrap.addEventListener('click', async () => {
       let r;
-      try { r = await net.cardsPlay(i); applyAcct(r.acct); } catch (e) { byId('cards-status').textContent = e.message; return; }
+      if (cardBusy) return;
+      cardBusy = true;
+      try { r = await net.cardsPlay(i); applyAcct(r.acct); } catch (e) { cardBusy = false; byId('cards-status').textContent = e.message; return; }
       const res = r.r;
+      await showCardClash(res.round, res.score);
+      cardBusy = false;
       if (res.over) {
         if (res.won) { celebrate('🃏 DU VANN KORTSPELET!', res.coins ? `+${res.coins} mynt!` : 'Bra spelat!', false); }
         renderCardGame(null);
