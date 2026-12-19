@@ -5247,7 +5247,7 @@ function showFishing(message) {
   showScreen('fishing');
   clearTimeout(fishing.timer);
   fishing.state = 'idle';
-  renderFishing(message || `Kasta ut och vänta på napp. När det står NAPP! — dra upp snabbt! Du kan fiska ${game.acct.fishLeft} gånger till i dag.`);
+  renderFishing(message || `Kasta ut och vänta på napp. När det står NAPP! — dra upp snabbt! Du kan fiska hur mycket du vill.`);
 }
 function renderFishing(message, catchEl) {
   byId('fishing-status').textContent = message || '';
@@ -5258,7 +5258,7 @@ function renderFishing(message, catchEl) {
   box.append(pond);
   if (catchEl) box.append(catchEl);
   const buttons = el('div', 'buttons');
-  if (fishing.state === 'idle') buttons.append(worldButton('🎣 Kasta ut', castLine, { disabled: game.acct.fishLeft <= 0 }));
+  if (fishing.state === 'idle') buttons.append(worldButton('🎣 Kasta ut', castLine));
   else {
     const reel = worldButton(fishing.state === 'bite' ? '🎣 NAPP! DRA UPP!' : '🎣 Dra upp', reelLine);
     if (fishing.state === 'bite') reel.classList.add('bite-btn');
@@ -5292,12 +5292,12 @@ async function reelLine() {
   if (c.robot) {
     const card = createCard(myDef(robotById[c.robot]), { isNew: c.n === 1, reveal: true, n: c.n });
     celebrate('🎣 EN HAVSROBOT!', `Du fiskade upp ${robotById[c.robot].name}!`, true);
-    renderFishing(`WOW! Du fiskade upp ${robotById[c.robot].name}! (${c.left} kast kvar i dag)`, card);
+    renderFishing(`WOW! Du fiskade upp ${robotById[c.robot].name}!`, card);
     return;
   }
   const what = `${f.icon} Du fick ${f.name}!${c.coins ? ` +${c.coins} 🪙` : ''}${c.boxes ? ' En hel låda! 🎁' : ''}`;
   if (c.coins || c.boxes) Sound.quest && Sound.quest();
-  renderFishing(`${what} (${c.left} kast kvar i dag)`);
+  renderFishing(what);
 }
 byId('btn-fishing-back').addEventListener('click', () => { clearTimeout(fishing.timer); fishing.state = 'idle'; showHub(); });
 

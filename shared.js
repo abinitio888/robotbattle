@@ -2591,8 +2591,9 @@
   // ---------- Fiskesjön ----------
   // Kasta ut (castFish), vänta på napp och dra upp i rätt ögonblick (reelFish). Servern bestämmer
   // när fisken nappar (acct.fish.bite) och man måste dra inom FISH_WINDOW_MS efter det. Högst
-  // FISH_MAX fångster per dag. Fångsten: skräp, fiskar (mynt), ibland en låda och sällan en havsrobot.
-  const FISH_MAX = 30;
+  // Man kan fiska hur mycket man vill. Fångsten: skräp, fiskar (mynt), ibland en låda och ganska
+  // ofta en havsrobot (ungefär var sjunde fångst).
+  const FISH_MAX = 1e6; // bara ett tak för räknaren fishN — ingen gräns per dag
   const FISH_WINDOW_MS = 1600;
   const FISH_TABLE = [
     { id: 'stovel', name: 'en gammal stövel', icon: '🥾', coins: 0, weight: 14 },
@@ -2601,14 +2602,13 @@
     { id: 'gadda', name: 'en stålgädda', icon: '🐠', coins: 15, weight: 18 },
     { id: 'lax', name: 'en glänsande kromlax', icon: '🐡', coins: 30, weight: 9 },
     { id: 'kista', name: 'en sjunken låda', icon: '🎁', boxes: 1, weight: 4 },
-    { id: 'guldfisken', robot: 'guldfisken', weight: 2.5 },
-    { id: 'blackfiskbot', robot: 'blackfiskbot', weight: 1.2 },
-    { id: 'hammarhajen', robot: 'hammarhajen', weight: 0.4 },
-    { id: 'havskejsaren', robot: 'havskejsaren', weight: 0.1 },
+    { id: 'guldfisken', robot: 'guldfisken', weight: 8 },
+    { id: 'blackfiskbot', robot: 'blackfiskbot', weight: 5 },
+    { id: 'hammarhajen', robot: 'hammarhajen', weight: 2 },
+    { id: 'havskejsaren', robot: 'havskejsaren', weight: 1 },
   ];
 
   function castFish(acct, now, rng, today) {
-    if (acct.fishDay === today && (acct.fishN || 0) >= FISH_MAX) return { error: `Du har fiskat ${FISH_MAX} gånger i dag — fiskarna vilar. Kom tillbaka i morgon!` };
     const wait = Math.round(1800 + rng() * 4200);
     acct.fish = { bite: now + wait };
     return { wait };
