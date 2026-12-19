@@ -781,6 +781,34 @@
       passive: { type: 'tidal', name: 'Djuphavets kraft', desc: 'Lagar sig själv lite hela tiden.' },
       special: { type: 'tide', name: 'Tsunami', dmg: 18, desc: 'Två vattenväggar sköljer över hela banan med bara en lucka var. Gå in i luckan!' },
     },
+    // ---- Väderrobotarna ----
+    // weatherBot → kommer bara ut i Robotstaden när det är rätt väder (se cityWeather och
+    // streetRobots). Slår man den får man den. Aldrig i lådor eller som slumpad motståndare.
+    {
+      id: 'regnmannen', name: 'Regnmannen', rarity: 'rare', weatherBot: 'rain', types: ['vatten'],
+      color: '#4a7aff', accent: '#bfe8ff', eye: '#ffffff', head: 'dome', extra: 'antenna',
+      scale: 1, hp: 110, speed: 235, punch: 8,
+      special: { type: 'spread', name: 'Skyfall', dmg: 9, desc: 'Fem regndroppar sprids framåt.' },
+    },
+    {
+      id: 'snoflingan', name: 'Snöflingan', rarity: 'epic', weatherBot: 'snow', types: ['is', 'fe'],
+      color: '#e8f4ff', accent: '#7ac8ff', eye: '#3ea8ff', head: 'crown', extra: 'none',
+      scale: 0.95, hp: 112, speed: 255, punch: 8,
+      special: { type: 'freeze', name: 'Snöstorm', dmg: 14, desc: 'En iskall vind som fryser fast motståndaren.' },
+    },
+    {
+      id: 'blixtjatten', name: 'Blixtjätten', rarity: 'legendary', weatherBot: 'thunder', types: ['elektrisk', 'stål'],
+      color: '#3a3a5a', accent: '#ffe066', eye: '#ffe066', head: 'horn', extra: 'spikes',
+      scale: 1.2, hp: 128, speed: 220, punch: 11,
+      special: { type: 'orbital', name: 'Åskvigg', dmg: 27, desc: 'Tre blixtar slår ner från himlen. Flytta dig!' },
+    },
+    {
+      id: 'solkungen', name: 'Solkungen', rarity: 'divine', weatherBot: 'sun', types: ['eld', 'fe'],
+      color: '#ffb02a', accent: '#fff2a8', eye: '#ffffff', head: 'crown', extra: 'cape',
+      scale: 1.15, hp: 136, speed: 255, punch: 11,
+      passive: { type: 'solar', name: 'Solkraft', desc: 'Energin laddas dubbelt så snabbt.' },
+      special: { type: 'meteor', name: 'Solstorm', dmg: 9, desc: 'Sju solklot faller där motståndaren står. En röd ring visar var — fortsätt röra på dig!' },
+    },
     // ---- Nattrobotarna ----
     // night: true → finns bara på natten (20–06 svensk tid), som stadsrobotar i Robotstaden (se
     // streetRobots). Aldrig i lådor, hos Handlaren eller som slumpad motståndare. Vinner man mot
@@ -2086,7 +2114,7 @@
   const DAILY_COINS = 120;
   const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
   function dailyChallenge(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.mimic && r.id !== 'wildcard' && (r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[hashName(`dag-${day}`) % pool.length].id;
   }
 
@@ -2163,7 +2191,7 @@
   const ALBUM_COINS = 250;
   const ALBUM_BOXES = 1;
   function albumPages() {
-    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && r.id !== 'wildcard');
+    const robots = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && r.id !== 'wildcard');
     return Object.keys(TYPES)
       .map((type) => ({ type, ids: robots.filter((r) => r.types.includes(type)).map((r) => r.id) }))
       .filter((page) => page.ids.length > 0);
@@ -2283,6 +2311,18 @@
         acct.quiz = { q: raw.quiz.q.slice(0, 200), options: raw.quiz.options.map((x) => x.slice(0, 60)), answer: raw.quiz.answer, robot: robotById[raw.quiz.robot] ? raw.quiz.robot : null };
       }
       if (raw.rocket === true) acct.rocket = true;
+      if (isDay(raw.wheelDay)) acct.wheelDay = raw.wheelDay;
+      if (raw.school && typeof raw.school === 'object') {
+        acct.school = {};
+        for (const [id, v] of Object.entries(raw.school)) {
+          if (!robotById[id] || !v || typeof v !== 'object') continue;
+          acct.school[id] = { str: clampInt(v.str, SCHOOL_MAX), spd: clampInt(v.spd, SCHOOL_MAX), hp: clampInt(v.hp, SCHOOL_MAX) };
+        }
+      }
+      if (raw.rooms && typeof raw.rooms === 'object') {
+        acct.rooms = {};
+        for (const r of SECRET_ROOMS) if (isDay(raw.rooms[r.id])) acct.rooms[r.id] = raw.rooms[r.id];
+      }
       if (Array.isArray(raw.codes)) acct.codes = raw.codes.filter((h) => CODES.some((c) => c.hash === h));
       if (raw.bank && typeof raw.bank === 'object') acct.bank = { coins: clampInt(raw.bank.coins, 1e9), day: isDay(raw.bank.day) ? raw.bank.day : '' };
       if (Array.isArray(raw.zoo)) acct.zoo = raw.zoo.filter((id) => typeof id === 'string' && robotById[id]).slice(0, ZOO_SIZE);
@@ -2456,7 +2496,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2494,7 +2534,7 @@
   const TRADE_VALUE = { common: 1, rare: 3, epic: 10, legendary: 100, divine: 500, boss: 150, mythic: 300 };
   // Robotbygget går inte att byta (varken ge eller få) — det är ens eget.
   const tradeValue = (id) => (robotById[id] && id !== 'bygge' ? TRADE_VALUE[robotById[id].rarity] || 0 : 0);
-  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !robotById[id].holiday && !robotById[id].night && !robotById[id].sea && !robotById[id].moon && tradeValue(id) > 0;
+  const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !robotById[id].holiday && !robotById[id].night && !robotById[id].sea && !robotById[id].moon && !robotById[id].weatherBot && tradeValue(id) > 0;
 
   // give: { robotId: antal }. Returnerar { got } eller { error }.
   function trade(acct, give, want) {
@@ -2531,7 +2571,7 @@
       pick -= RARITY[t].weight;
       if (pick <= 0) { tier = t; break; }
     }
-    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.monster && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => r.rarity === tier && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.monster && r.id !== 'wildcard');
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2540,7 +2580,7 @@
   function pickOpponent(robotId, stake, rng) {
     const def = robotById[robotId];
     const maxRank = rankOf(def) + (stake ? 0 : 1);
-    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.monster);
+    const pool = ROBOTS.filter((r) => r.id !== robotId && rankOf(r) <= maxRank && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.monster);
     return pool[Math.floor(rng() * pool.length)];
   }
 
@@ -2596,6 +2636,9 @@
       for (const r of night) { pick -= NIGHT_WEIGHTS[r.rarity]; if (pick <= 0) { n = r; break; } }
       gang.unshift({ id: n.id, elite: false, champion: false, minLevel: 1, night: true });
     }
+    // I regn, snö, åska och hetta kommer väderroboten ut (också först i listan).
+    const wb = weatherBotFor(slot * STREET_SLOT_MS);
+    if (wb) gang.unshift({ id: wb, elite: false, champion: false, minLevel: 1, weather: true });
     return gang;
   }
 
@@ -2658,6 +2701,109 @@
     if (prize.boxes) acct.boxes += prize.boxes;
     c.at += 1;
     return { prize: { coins: prize.coins || 0, boxes: prize.boxes || 0 } };
+  }
+
+  // ---------- Vädret i Robotstaden ----------
+  // Byts var WEATHER_SLOT_MS (samma för alla, även servern). Vid regn, snö, åska eller hetta går
+  // väderroboten för det vädret omkring bland stadsrobotarna (se streetRobots) — solens bara ibland.
+  const WEATHER_SLOT_MS = 20 * 60 * 1000;
+  const CITY_WEATHERS = [null, null, null, 'rain', 'rain', 'snow', 'thunder', 'sun'];
+  const WEATHER_BOT_CHANCE = { rain: 1, snow: 1, thunder: 0.7, sun: 0.35 };
+  function cityWeather(now) {
+    const slot = Math.floor(now / WEATHER_SLOT_MS);
+    return CITY_WEATHERS[hashName(`vader-${slot}`) % CITY_WEATHERS.length];
+  }
+  function weatherBotFor(now) {
+    const w = cityWeather(now);
+    if (!w) return null;
+    const slot = Math.floor(now / WEATHER_SLOT_MS);
+    if ((hashName(`vaderbot-${slot}`) % 1000) / 1000 >= WEATHER_BOT_CHANCE[w]) return null;
+    const bot = ROBOTS.find((r) => r.weatherBot === w);
+    return bot ? bot.id : null;
+  }
+
+  // ---------- Lyckohjulet ----------
+  // Ett snurr per dag. WHEEL är hjulets fält (i ordning runt hjulet) med hur ofta de kommer.
+  const WHEEL = [
+    { id: 'c20', icon: '🪙', name: '20 mynt', coins: 20, weight: 22 },
+    { id: 'box', icon: '🎁', name: 'En låda', boxes: 1, weight: 14 },
+    { id: 'c50', icon: '🪙', name: '50 mynt', coins: 50, weight: 20 },
+    { id: 'gold', icon: '🌟', name: 'Guldlåda', gold: 1, weight: 4 },
+    { id: 'c100', icon: '💰', name: '100 mynt', coins: 100, weight: 14 },
+    { id: 'box2', icon: '🎁', name: 'Två lådor', boxes: 2, weight: 8 },
+    { id: 'c250', icon: '💰', name: '250 mynt', coins: 250, weight: 6 },
+    { id: 'epic', icon: '🤖', name: 'Episk robot', robot: 'epic', weight: 5 },
+    { id: 'c500', icon: '👑', name: '500 mynt', coins: 500, weight: 2 },
+    { id: 'legend', icon: '⭐', name: 'Legendarisk robot', robot: 'legendary', weight: 1 },
+  ];
+  function spinWheel(acct, today, rng) {
+    if (!isDay(today)) return { error: 'Inget datum.' };
+    if (acct.wheelDay === today) return { error: 'Du har redan snurrat i dag. Kom tillbaka i morgon!' };
+    acct.wheelDay = today;
+    let pick = rng() * WHEEL.reduce((s, w) => s + w.weight, 0);
+    let i = WHEEL.length - 1;
+    for (let k = 0; k < WHEEL.length; k++) { pick -= WHEEL[k].weight; if (pick <= 0) { i = k; break; } }
+    const w = WHEEL[i];
+    const out = { i, id: w.id, robot: null };
+    if (w.coins) addCoins(acct, w.coins);
+    if (w.boxes) acct.boxes += w.boxes;
+    if (w.gold) { acct.boxes += 1; acct.goldBoxes = (acct.goldBoxes || 0) + 1; }
+    if (w.robot) {
+      let prize = rollBoxFrom(rng, w.robot);
+      for (let n = 0; n < 50 && (prize.id === 'wildcard' || prize.rarity !== w.robot); n++) prize = rollBoxFrom(rng, w.robot);
+      addRobot(acct, prize.id);
+      out.robot = prize.id;
+    }
+    return out;
+  }
+
+  // ---------- Robotskolan ----------
+  // Träna en robot i tre ämnen, SCHOOL_MAX nivåer var. Varje nivå gör roboten lite bättre (se
+  // schoolDef) och kostar mer än den förra. acct.school = { robotId: { str, spd, hp } }.
+  const SCHOOL_MAX = 5;
+  const SCHOOL_SUBJECTS = [
+    { id: 'str', icon: '💪', name: 'Styrka', desc: '+1 slagstyrka per nivå' },
+    { id: 'spd', icon: '👟', name: 'Fart', desc: '+8 fart per nivå' },
+    { id: 'hp', icon: '❤', name: 'Tålighet', desc: '+5 liv per nivå' },
+  ];
+  const schoolCost = (lv) => 60 * (lv + 1);
+  function trainRobot(acct, robotId, subject) {
+    if (!robotById[robotId] || !count(acct, robotId)) return { error: 'Du har inte den roboten.' };
+    if (!SCHOOL_SUBJECTS.some((s) => s.id === subject)) return { error: 'Det ämnet finns inte.' };
+    acct.school = acct.school || {};
+    const s = acct.school[robotId] || (acct.school[robotId] = { str: 0, spd: 0, hp: 0 });
+    if (s[subject] >= SCHOOL_MAX) return { error: 'Roboten är redan fullärd i det ämnet!' };
+    const cost = schoolCost(s[subject]);
+    if ((acct.coins || 0) < cost) return { error: `Lektionen kostar ${cost} mynt — du behöver ${cost - (acct.coins || 0)} till.` };
+    acct.coins -= cost;
+    s[subject] += 1;
+    return { level: s[subject] };
+  }
+  function schoolDef(def, s) {
+    if (!s) return def;
+    return { ...def, punch: def.punch + (s.str || 0), speed: def.speed + 8 * (s.spd || 0), hp: def.hp + 5 * (s.hp || 0) };
+  }
+
+  // ---------- Hemliga rum ----------
+  // Dolda dörrar i Robotstaden (x, z = där dörren är). Man ser dem bara när man står alldeles
+  // intill. Första gången man hittar ett rum får man en låda, sedan SECRET_COINS mynt per dag.
+  const SECRET_ROOMS = [
+    { id: 'verkstad', icon: '🔧', name: 'Uppfinnarens verkstad', x: 545, z: -220, text: 'Här byggdes de allra första robotarna! Det luktar olja och gamla kretskort.' },
+    { id: 'kammare', icon: '💎', name: 'Skattkammaren', x: 1715, z: 220, text: 'Högar av glittrande skrot och gamla mynt. Någon har glömt att låsa!' },
+    { id: 'museum', icon: '🏛', name: 'Robotmuseet', x: 2535, z: -220, text: 'Gamla trasiga robotar i glasskåp. En skylt säger: "Bolt, den allra första".' },
+    { id: 'tunnel', icon: '🕳', name: 'Den hemliga tunneln', x: 3370, z: 220, text: 'En mörk tunnel under Rymdhamnen. Det ekar när du går. Vad finns längre in?' },
+  ];
+  const SECRET_COINS = 40;
+  function enterSecretRoom(acct, id, today) {
+    const room = SECRET_ROOMS.find((r) => r.id === id);
+    if (!room) return { error: 'Den dörren finns inte.' };
+    acct.rooms = acct.rooms || {};
+    const first = !acct.rooms[id];
+    const out = { first, coins: 0, boxes: 0 };
+    if (first) { acct.boxes += 1; out.boxes = 1; }
+    if (acct.rooms[id] !== today) { out.coins = addCoins(acct, SECRET_COINS); }
+    acct.rooms[id] = today;
+    return out;
   }
 
   // ---------- Raketen och månen ----------
@@ -2906,7 +3052,7 @@
     // Datorns kort är ungefär lika starka som dina: bland de 12 som ligger närmast din
     // genomsnittliga kortstyrka väljs fem.
     const avg = hand.reduce((sum, id) => sum + cardPower(robotById[id]), 0) / hand.length;
-    const pool = ROBOTS.filter((r) => cardOk(r) && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.mimic && r.rarity !== 'super')
+    const pool = ROBOTS.filter((r) => cardOk(r) && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.mimic && r.rarity !== 'super')
       .sort((a, b) => Math.abs(cardPower(a) - avg) - Math.abs(cardPower(b) - avg)).slice(0, 12);
     const ai = shuffleWith(rng, pool).slice(0, CARD_HAND).map((r) => r.id);
     acct.cards = { hand, ai, used: [], aiUsed: [], score: [0, 0], log: [], next: Math.floor(rng() * CARD_HAND) };
@@ -2960,7 +3106,7 @@
     return a;
   };
   function quizQuestion(rng) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.mimic && r.id !== 'wildcard' && RARITY[r.rarity].weight > 0);
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.mimic && r.id !== 'wildcard' && RARITY[r.rarity].weight > 0);
     const r = pool[Math.floor(rng() * pool.length)];
     const others = (fn) => shuffleWith(rng, [...new Set(pool.map(fn).filter((v) => v !== fn(r)))]).slice(0, 3);
     const kinds = [
@@ -3065,6 +3211,8 @@
     { id: 'hund', icon: '🐕', name: 'Robothunden', price: 600, desc: 'Springer fram till motståndaren och biter den.' },
     { id: 'katt', icon: '🐈', name: 'Robotkatten', price: 600, desc: 'Supersnabb — klöser ofta men lite.' },
     { id: 'drakunge', icon: '🐲', name: 'Drakungen', price: 900, desc: 'Flyger bredvid dig och sprutar eldklot.' },
+    { id: 'pingvin', icon: '🐧', name: 'Robotpingvinen', price: 700, desc: 'Nafsar motståndaren så att den fryser fast en liten stund.' },
+    { id: 'uggla', icon: '🦉', name: 'Robotugglan', price: 800, desc: 'Flyger över dig och skjuter fjädrar. Ser skatter på långt håll!' },
   ];
   const petById = Object.fromEntries(PETS.map((d) => [d.id, d]));
   function setPet(acct, id) {
@@ -3090,7 +3238,7 @@
   const GRANDMASTER_COINS = 2000;
   const GRANDMASTER_BOXES = 5;
   function masterFor(type) {
-    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.mimic && !r.royal
+    const ok = (r) => r.types.includes(type) && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.mimic && !r.royal
       && r.id !== 'wildcard' && r.rarity !== 'super' && r.rarity !== 'divine';
     const pool = ROBOTS.filter(ok);
     pool.sort((a, b) => (b.types[0] === type) - (a.types[0] === type) || RARITY[b.rarity].rank - RARITY[a.rarity].rank || b.hp - a.hp);
@@ -3127,7 +3275,7 @@
   // Varje dag är en robot dagens hjälte (samma för alla). Spelar man med den blir den starkare
   // i matchen (game.js) och man får dubbel XP.
   function dailyHero(day) {
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.mimic && !r.royal && r.id !== 'wildcard');
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.mimic && !r.royal && r.id !== 'wildcard');
     return pool[hashName(`hjälte-${day}`) % pool.length].id;
   }
 
@@ -3193,6 +3341,7 @@
   const BOSSRUSH_TOP_BOXES = 3;
   const BOSSRUSH_MS = 8000;         // en boss tar minst så lång tid
   const MINIGAMES = [
+    { id: 'hinder', icon: '🧗', name: 'Hinderbanan', desc: 'En lång bana full av lava, sågar och studsmattor! Ramlar du i lavan börjar du om från senaste flaggan. Först i mål vinner.' },
     { id: 'sumo', icon: '🥋', name: 'Sumo', desc: 'Putta ner motståndaren från plattformen! Den som ramlar av förlorar.' },
     { id: 'soccer', icon: '⚽', name: 'Robotfotboll', desc: 'Tre mot tre på en stor plan! Slå in bollen i motståndarnas mål — och slåss! Den som dör kommer tillbaka. Först till 3 mål.' },
     { id: 'race', icon: '🏁', name: 'Robotrace', desc: 'Fyra robotar springer mot målet! Hoppa över lådor, studsa på trampoliner och undvik lavan. Knuffa de andra — först i mål vinner.' },
@@ -3218,7 +3367,7 @@
   const challengeRule = (week) => CHALLENGE_RULES[(hashName(`regel-${week}`) >>> 0) % CHALLENGE_RULES.length];
   function challengeOpponent(week) {
     const rule = challengeRule(week);
-    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.mimic && r.id !== 'wildcard'
+    const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot && !r.mimic && r.id !== 'wildcard'
       && (rule.id === 'common' ? r.rarity === 'common' : r.rarity === 'epic' || r.rarity === 'legendary'));
     return pool[(hashName(`utmaning-${week}`) >>> 0) % pool.length].id;
   }
@@ -3346,7 +3495,7 @@
 
   // Vilken gudomlig robot som är jättebossen den här gången.
   function eventBoss(id) {
-    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon);
+    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot);
     return pool[hashName(`jatte-${id}`) % pool.length].id;
   }
 
@@ -3414,7 +3563,7 @@
   const WORLDBOSS_BOXES = 2;
 
   function worldBossOf(week) {
-    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon);
+    const pool = ROBOTS.filter((r) => r.rarity === 'divine' && !r.monster && !r.boss && !r.secret && !r.holiday && !r.night && !r.sea && !r.moon && !r.weatherBot);
     return pool[hashName(`varldsboss-${week}`) % pool.length].id;
   }
 
@@ -3515,12 +3664,15 @@
     { id: 'leviatan', icon: '🌊', name: 'Havets hjälte', desc: 'Besegra Leviatan i undervattensvärlden.', check: (a) => a.stats.leviatan >= 1 },
     { id: 'fisher', icon: '🎣', name: 'Mästerfiskare', desc: 'Fiska upp en havsrobot.', check: (a) => ROBOTS.some((r) => r.sea && (a.inv[r.id] || 0) > 0) },
     { id: 'cards', icon: '🃏', name: 'Kortkung', desc: 'Vinn 10 omgångar i kortspelet.', check: (a) => a.stats.cardWins >= 10 },
+    { id: 'secrets', icon: '🚪', name: 'Hemlighetsjägare', desc: 'Hitta alla hemliga rum i Robotstaden.', check: (a) => SECRET_ROOMS.every((r) => a.rooms && a.rooms[r.id]) },
+    { id: 'weather', icon: '⛈', name: 'Vädergud', desc: 'Ha alla fyra väderrobotarna.', check: (a) => ROBOTS.filter((r) => r.weatherBot).every((r) => count(a, r.id) > 0) },
+    { id: 'school', icon: '🎓', name: 'Toppelev', desc: 'Träna en robot fullt i alla tre ämnen i Robotskolan.', check: (a) => Object.values(a.school || {}).some((s) => s.str >= SCHOOL_MAX && s.spd >= SCHOOL_MAX && s.hp >= SCHOOL_MAX) },
     { id: 'moon', icon: '🌙', name: 'Månfarare', desc: 'Besegra Månedraken på månen.', check: (a) => a.stats.moonBoss >= 1 },
     { id: 'olympics', icon: '🏅', name: 'Olympisk mästare', desc: 'Ta guld i Robotolympiaden.', check: (a) => a.stats.olympicGold >= 1 },
     { id: 'worldboss', icon: '🌋', name: 'Världsräddare', desc: 'Var med och fäll en världsboss.', check: (a) => a.stats.worldBosses >= 1 },
   ];
   const MEDAL_IDS = new Set(MEDALS.map((m) => m.id));
-  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold'];
+  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder'];
 
   function ensureStats(acct) {
     acct.medals = acct.medals || [];
@@ -4152,6 +4304,9 @@
       defenseBest: acct.defenseBest || 0,
       cards: acct.cards ? cardsView(acct.cards) : null,
       rocket: !!acct.rocket,
+      wheelDone: acct.wheelDay === today,
+      school: acct.school || {},
+      rooms: acct.rooms || {},
       olympics: acct.olympics ? { at: acct.olympics.at, points: acct.olympics.points, results: acct.olympics.results } : null,
       bank: acct.bank ? { coins: acct.bank.coins, lastInterest: acct.bank.lastInterest || 0 } : { coins: 0, lastInterest: 0 },
       zoo: acct.zoo || [],
@@ -4545,6 +4700,8 @@
     HPASS_LEVELS, HPASS_POINTS, addHpassPoints,
     isNight, CAVE_ROOMS, CAVE_FIGHT_COINS, CAVE_BOSS_COINS, CAVE_BOSS_BOXES, startCave, leaveCave, openCaveChest,
     QUIZ_COINS, QUIZ_MAX, quizQuestion, newQuiz, answerQuiz,
+    WEATHER_SLOT_MS, cityWeather, weatherBotFor, WHEEL, spinWheel, SCHOOL_MAX, SCHOOL_SUBJECTS, schoolCost, trainRobot, schoolDef,
+    SECRET_ROOMS, SECRET_COINS, enterSecretRoom,
     ROCKET_PRICE, MOON_ROBOT_CHANCE, MOON_BOSS_CHANCE, buildRocket, OLYMPICS, OLYMPIC_MEDALS, redeemCode,
     BANK_RATE, BANK_MAX_INTEREST, bankUpdate, bankMove, ZOO_SIZE, setZoo,
     FISH_TABLE, FISH_MAX, FISH_WINDOW_MS, castFish, reelFish,

@@ -217,6 +217,9 @@
     cardsStart() { return this.harbor((a) => S.startCards(a, Math.random)); }
     cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
     rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
+    spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
+    trainRobot(robot, subject) { return this.harbor((a) => S.trainRobot(a, robot, subject)); }
+    secretRoom(id) { return this.harbor((a) => S.enterSecretRoom(a, id, todayKey())); }
     redeemCode(code) { return this.harbor((a) => S.redeemCode(a, code, Math.random)); }
     bankMove(n) { return this.harbor((a) => S.bankMove(a, n, todayKey())); }
     zooSet(ids) { return this.harbor((a) => S.setZoo(a, ids)); }
@@ -435,6 +438,9 @@
     cardsStart() { return this.api('/api/cards-start', {}); }
     cardsPlay(i) { return this.api('/api/cards-play', { i }); }
     rocketBuild() { return this.api('/api/rocket-build', {}); }
+    spinWheel() { return this.api('/api/wheel-spin', {}); }
+    trainRobot(robot, subject) { return this.api('/api/school-train', { robot, subject }); }
+    secretRoom(id) { return this.api('/api/secret-room', { id }); }
     redeemCode(code) { return this.api('/api/code-redeem', { code }); }
     bankMove(n) { return this.api('/api/bank-move', { n }); }
     zooSet(ids) { return this.api('/api/zoo-set', { ids }); }
@@ -638,6 +644,9 @@
     cardsStart() { return this.harbor((a) => S.startCards(a, Math.random)); }
     cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
     rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
+    spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
+    trainRobot(robot, subject) { return this.harbor((a) => S.trainRobot(a, robot, subject)); }
+    secretRoom(id) { return this.harbor((a) => S.enterSecretRoom(a, id, todayKey())); }
     redeemCode(code) { return this.harbor((a) => S.redeemCode(a, code, Math.random)); }
     bankMove(n) { return this.harbor((a) => S.bankMove(a, n, todayKey())); }
     zooSet(ids) { return this.harbor((a) => S.setZoo(a, ids)); }

@@ -1201,3 +1201,5 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .code-input { display: block; margin: 8px auto; padding: 10px 14px; font-size: 18px; text-align: center; border-radius: 10px; border: 2px solid #3a4a6a; background: #0b1424; color: #fff; max-width: 260px; width: 100%; letter-spacing: 2px; }
 .zoo-picks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0 12px; }
 .olympic-list p { margin: 4px 0; }
+.wheel-canvas { display: block; margin: 6px auto; width: 100%; max-width: 360px; }
+.school-pick { display: block; margin: 8px auto; padding: 8px 12px; font-size: 16px; border-radius: 10px; background: #0b1424; color: #fff; border: 2px solid #3a4a6a; }

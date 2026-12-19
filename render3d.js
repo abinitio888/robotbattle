@@ -1934,7 +1934,7 @@
     // Husdjursrobotarna: en liten kropp med huvud och ben (hund och katt), drakungen med vingar.
     const petMeshes = {};
     function buildPet(id) {
-      const look = { hund: ['#c98a4b', '#6a4020'], katt: ['#9aa7c7', '#3a4256'], drakunge: ['#ff6b3d', '#ffd93d'] }[id];
+      const look = { hund: ['#c98a4b', '#6a4020'], katt: ['#9aa7c7', '#3a4256'], drakunge: ['#ff6b3d', '#ffd93d'], pingvin: ['#1c2233', '#f4f4f4'], uggla: ['#8a6a4a', '#e8d2a8'] }[id];
       const mat = new THREE.MeshStandardMaterial({ color: look[0], metalness: 0.4, roughness: 0.45 });
       const dark = new THREE.MeshStandardMaterial({ color: look[1], metalness: 0.3, roughness: 0.5 });
       const eyeMat = new THREE.MeshBasicMaterial({ color: id === 'drakunge' ? '#ffffff' : '#3ee8ff' });
@@ -1957,7 +1957,7 @@
         legs.push(leg);
       }
       const ears = [];
-      if (id !== 'drakunge') {
+      if (id === 'hund' || id === 'katt') {
         for (const z of [5, -5]) {
           const ear = new THREE.Mesh(id === 'katt' ? new THREE.ConeGeometry(3.5, 8, 4) : box(4, 8, 3), dark);
           ear.position.set(id === 'katt' ? 22 : 18, 44, z);
@@ -1966,7 +1966,7 @@
         }
       }
       const wings = [];
-      if (id === 'drakunge') {
+      if (id === 'drakunge' || id === 'uggla' || id === 'pingvin') {
         for (const side of [1, -1]) {
           const wing = new THREE.Mesh(box(20, 2, 22), dark);
           wing.position.set(-2, 32, side * 16);

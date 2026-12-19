@@ -226,6 +226,37 @@ module.exports = dispatch({
   'bank-move': { method: 'POST', handler: acctAction((acct, body) => S.bankMove(acct, body.n, clock().today)) },
   'zoo-set': { method: 'POST', handler: acctAction((acct, body) => S.setZoo(acct, body.ids)) },
   'olympics-quit': { method: 'POST', handler: acctAction((acct) => { acct.olympics = null; return {}; }) },
+  // Lyckohjulet, Robotskolan och de hemliga rummen (se shared.js).
+  'wheel-spin': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.spinWheel(session.user.acct, clock().today, randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'school-train': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.trainRobot(session.user.acct, typeof body.robot === 'string' ? body.robot : '', typeof body.subject === 'string' ? body.subject : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'secret-room': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.enterSecretRoom(session.user.acct, typeof body.id === 'string' ? body.id : '', clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'cards-start': {
     method: 'POST',
     async handler(req, res, body) {
