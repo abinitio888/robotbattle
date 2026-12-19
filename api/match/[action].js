@@ -1,11 +1,31 @@
 // Matcher mot AI: start och avslut, samlade i EN serverlös funktion (se dispatch() i
 // _lib.js) för att hålla sig inom Vercels gräns på 12 funktioner.
 const crypto = require('crypto');
-const { dispatch, requireSession, saveUser, acctView, randomFloat, redis, S, HttpError, clock } = require('../_lib.js');
+const { dispatch, requireSession, saveUser, acctView, randomFloat, redis, S, HttpError, clock, getUser } = require('../_lib.js');
 
 const MATCH_TTL_SECONDS = 30 * 60; // en övergiven match glöms bort efter 30 minuter
 const MIN_MATCH_MS = 5000;
 const CLAN_BONUS_COINS = 3;       // extra mynt per vinst för den som är med i en klan         // en match som "tog" kortare än så kan inte ha spelats på riktigt
+
+// Raid: en match mot en kompis försvarare (kompisens valda robot, med nivå, evolution och
+// skola). Bara mot någon på ens vänlista, en gång per kompis och dag, högst S.RAID_MAX per dag.
+const raidDay = () => clock().today;
+async function raidMatch(session, robot, target) {
+  const key = typeof target === 'string' && /^[A-Za-z0-9_]{3,16}$/.test(target) ? target.toLowerCase() : null;
+  if (!key || !(await redis.sismember(`friends:${session.key}`, key))) return { error: 'Du kan bara raida någon på din vänlista.' };
+  const friend = await getUser(key);
+  if (!friend || !friend.acct) return { error: 'Det finns ingen spelare som heter så.' };
+  const day = raidDay();
+  if (await redis.get(`raid:${session.key}:${key}:${day}`)) return { error: `Du har redan raidat ${friend.name} i dag. Försök igen i morgon!` };
+  if ((Number(await redis.get(`raids:${session.key}:${day}`)) || 0) >= S.RAID_MAX) return { error: `Du har raidat ${S.RAID_MAX} gånger i dag — det räcker för i dag!` };
+  const acct = session.user.acct;
+  if (!acct.inv || !acct.inv[robot]) return { error: 'Du har inte den roboten.' };
+  const fa = friend.acct;
+  const opp = fa.selected && S.robotById[fa.selected] && !S.robotById[fa.selected].monster ? fa.selected : Object.keys(fa.inv || { bolt: 1 })[0];
+  acct.selected = robot;
+  const oppMods = { lv: (fa.robotLv && fa.robotLv[opp]) || 1, evo: (fa.evo && fa.evo[opp]) || 0, school: (fa.school && fa.school[opp]) || null };
+  return { robot, stake: false, opp, raid: key, raidName: friend.name, oppMods };
+}
 
 module.exports = dispatch({
   start: {
@@ -18,7 +38,7 @@ module.exports = dispatch({
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
         : typeof body.target === 'string' ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
-      const match = S.startMatch(acct, robot, wantMode, randomFloat, target);
+      const match = mode === 'raid' ? await raidMatch(session, robot, body.target) : S.startMatch(acct, robot, wantMode, randomFloat, target);
       if (match.error) throw new HttpError(400, match.error);
       if (match.worldboss && (Number(await redis.get(`wb:${match.worldboss}:dmg`)) || 0) >= S.WORLDBOSS_HP) {
         throw new HttpError(400, 'Veckans världsboss har redan fallit! En ny kommer på måndag.');
@@ -68,6 +88,25 @@ module.exports = dispatch({
         result.clanPoints = points;
       }
       const name = session.user.name;
+      // Raid: vinst ger mynt; kompisen får se vem som raidade (raidlog), men förlorar ingenting.
+      if (entry.match.raid) {
+        const day = raidDay();
+        const fk = entry.match.raid;
+        await redis.set(`raid:${session.key}:${fk}:${day}`, 1, { ex: 2 * 24 * 3600 });
+        await redis.incr(`raids:${session.key}:${day}`);
+        await redis.expire(`raids:${session.key}:${day}`, 2 * 24 * 3600);
+        if (result.won) {
+          session.user.acct.coins = (session.user.acct.coins || 0) + S.RAID_COINS;
+          result.coins = (result.coins || 0) + S.RAID_COINS;
+          session.user.acct.stats = session.user.acct.stats || {};
+          session.user.acct.stats.raids = (session.user.acct.stats.raids || 0) + 1;
+          if (!session.user.acct.medals.includes('raider') && session.user.acct.stats.raids >= 10) { session.user.acct.medals.push('raider'); result.medals = [...(result.medals || []), 'raider']; }
+        }
+        result.raid = { name: entry.match.raidName, won: result.won, coins: result.won ? S.RAID_COINS : 0 };
+        await redis.lpush(`raidlog:${fk}`, JSON.stringify({ by: name, won: result.won, robot: entry.match.robot, at: Date.now() }));
+        await redis.ltrim(`raidlog:${fk}`, 0, 9);
+        await redis.expire(`raidlog:${fk}`, 14 * 24 * 3600);
+      }
       // Världsbossen: skadan dras från det gemensamma livet (bara så länge den lever).
       if (entry.match.worldboss && result.wbDmg > 0) {
         const wk = entry.match.worldboss;

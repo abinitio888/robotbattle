@@ -257,6 +257,47 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  // Evolution, smedjan och labyrinten (se shared.js).
+  'evolve': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.evolveRobot(session.user.acct, typeof body.robot === 'string' ? body.robot : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'forge': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.forgeItem(session.user.acct, typeof body.id === 'string' ? body.id : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'melt': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.meltRobot(session.user.acct, typeof body.robot === 'string' ? body.robot : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'maze-claim': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.claimMaze(session.user.acct, clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'cards-start': {
     method: 'POST',
     async handler(req, res, body) {

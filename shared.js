@@ -2312,6 +2312,13 @@
       }
       if (raw.rocket === true) acct.rocket = true;
       if (isDay(raw.wheelDay)) acct.wheelDay = raw.wheelDay;
+      if (isDay(raw.mazeDay)) acct.mazeDay = raw.mazeDay;
+      if (raw.scrap) acct.scrap = clampInt(raw.scrap, 1e6);
+      if (raw.forged === true) acct.forged = true;
+      if (raw.evo && typeof raw.evo === 'object') {
+        acct.evo = {};
+        for (const [id, v] of Object.entries(raw.evo)) if (canEvolve(robotById[id])) acct.evo[id] = clampInt(v, EVO_STAGES.length - 1);
+      }
       if (raw.school && typeof raw.school === 'object') {
         acct.school = {};
         for (const [id, v] of Object.entries(raw.school)) {
@@ -2703,6 +2710,135 @@
     return { prize: { coins: prize.coins || 0, boxes: prize.boxes || 0 } };
   }
 
+  // ---------- Robotevolutionen ----------
+  // Tre likadana robotar blir en starkare form: två kopior går åt, och den som är kvar blir
+  // Super- och sedan Mega-. Evolutionen syns (guldkant, nya ögon, mantel) och gör roboten och
+  // dess specialattack starkare. acct.evo = { robotId: steg (1 eller 2) }.
+  const EVO_STAGES = [
+    null,
+    { prefix: 'Super', mul: 1.12, scale: 1.06, coins: 150 },
+    { prefix: 'Mega', mul: 1.25, scale: 1.12, coins: 400 },
+  ];
+  const EVO_COPIES = 3;
+  const canEvolve = (def) => def && !def.monster && !['wildcard', 'mimik', 'bygge'].includes(def.id);
+  function evolveRobot(acct, id) {
+    const def = robotById[id];
+    if (!canEvolve(def)) return { error: 'Den roboten kan inte utvecklas.' };
+    acct.evo = acct.evo || {};
+    const stage = acct.evo[id] || 0;
+    if (stage >= EVO_STAGES.length - 1) return { error: 'Roboten är redan i sin mäktigaste form!' };
+    const next = EVO_STAGES[stage + 1];
+    if (count(acct, id) < EVO_COPIES) return { error: `Du behöver ${EVO_COPIES} likadana robotar — du har ${count(acct, id)}.` };
+    if ((acct.coins || 0) < next.coins) return { error: `Evolutionen kostar ${next.coins} mynt — du behöver ${next.coins - (acct.coins || 0)} till.` };
+    acct.coins -= next.coins;
+    removeRobot(acct, id);
+    removeRobot(acct, id);
+    acct.evo[id] = stage + 1;
+    return { stage: stage + 1 };
+  }
+  function evoDef(def, stage) {
+    const s = EVO_STAGES[stage];
+    if (!s) return def;
+    const out = {
+      ...def, evo: stage, name: `${s.prefix}-${def.name}`,
+      hp: Math.round(def.hp * s.mul), punch: Math.round(def.punch * s.mul * 10) / 10, speed: Math.round(def.speed * (1 + (s.mul - 1) / 2)),
+      scale: def.scale * s.scale, accent: '#ffd93d',
+      special: def.special ? { ...def.special, name: `${s.prefix}-${def.special.name}`, dmg: Math.round(def.special.dmg * s.mul) } : def.special,
+    };
+    if (stage >= 2) { out.eye = '#ff3ee8'; out.extra = 'cape'; }
+    return out;
+  }
+  // En kompis robot som den är hos kompisen (nivå, evolution och skola), t.ex. i en raid.
+  function friendDef(def, mods) {
+    if (!mods) return def;
+    return schoolDef(evoDef(levelUpDef(def, mods.lv || 1), mods.evo || 0), mods.school);
+  }
+
+  // ---------- Robotsmedjan ----------
+  // Skrot (acct.scrap) hittar man när man fiskar, försvarar staden och gräver skatter — eller
+  // smälter ner en dubblett. I smedjan smider man utrustning av skrotet (FORGE).
+  const MELT_SCRAP = { common: 5, rare: 10, epic: 20, legendary: 40, divine: 80 };
+  const forgeCost = (e) => {
+    const st = e.stat || {};
+    const base = 25 + (st.hp || 0) * 2 + (st.punch || 0) * 10 + (st.speed || 0) * 1.2;
+    return Math.round((e.royal ? base * 2 : base) / 5) * 5;
+  };
+  const FORGE = EQUIPMENT.filter((e) => !e.shop && !e.pieces).map((e) => ({ id: e.id, cost: forgeCost(e) }));
+  function forgeItem(acct, id) {
+    const f = FORGE.find((x) => x.id === id);
+    if (!f) return { error: 'Det kan man inte smida.' };
+    if ((acct.scrap || 0) < f.cost) return { error: `Du behöver ${f.cost - (acct.scrap || 0)} skrot till.` };
+    acct.scrap -= f.cost;
+    addEquipment(acct, id);
+    acct.forged = true;
+    return { id };
+  }
+  function meltRobot(acct, id) {
+    const def = robotById[id];
+    if (!def || def.monster || !MELT_SCRAP[def.rarity]) return { error: 'Den roboten går inte att smälta.' };
+    if (count(acct, id) < 2) return { error: 'Du kan bara smälta dubbletter — den sista behåller du.' };
+    removeRobot(acct, id);
+    const add = MELT_SCRAP[def.rarity];
+    acct.scrap = (acct.scrap || 0) + add;
+    return { scrap: add };
+  }
+  const addScrap = (acct, n) => { acct.scrap = (acct.scrap || 0) + n; return n; };
+
+  // ---------- Labyrinten ----------
+  // En ny labyrint varje dag (mazeFor), samma för alla. Spelet sker i webbläsaren; når man
+  // skatten i mitten får man MAZE_COINS mynt och en låda en gång per dag.
+  const MAZE_COINS = 80;
+  const MAZE_W = 17;
+  const MAZE_H = 13;
+  function mazeFor(today) {
+    let s = hashName(`labyrint-${today}`) >>> 0;
+    const rng = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // Rutnät: 1 = vägg, 0 = gång. Gångarna grävs ut från (1,1) med en slumpad djupsökning.
+    const g = Array.from({ length: MAZE_H }, () => Array(MAZE_W).fill(1));
+    const stack = [[1, 1]];
+    g[1][1] = 0;
+    while (stack.length) {
+      const [x, y] = stack[stack.length - 1];
+      const dirs = [[2, 0], [-2, 0], [0, 2], [0, -2]].filter(([dx, dy]) => {
+        const nx = x + dx;
+        const ny = y + dy;
+        return nx > 0 && ny > 0 && nx < MAZE_W - 1 && ny < MAZE_H - 1 && g[ny][nx] === 1;
+      });
+      if (!dirs.length) { stack.pop(); continue; }
+      const [dx, dy] = dirs[Math.floor(rng() * dirs.length)];
+      g[y + dy / 2][x + dx / 2] = 0;
+      g[y + dy][x + dx] = 0;
+      stack.push([x + dx, y + dy]);
+    }
+    // Några extra hål så att det finns flera vägar.
+    for (let i = 0; i < 12; i++) {
+      const x = 1 + Math.floor(rng() * (MAZE_W - 2));
+      const y = 1 + Math.floor(rng() * (MAZE_H - 2));
+      if ((x + y) % 2 === 1) g[y][x] = 0;
+    }
+    const cells = [];
+    for (let y = 1; y < MAZE_H - 1; y++) for (let x = 1; x < MAZE_W - 1; x++) if (!g[y][x] && (x > 4 || y > 4)) cells.push([x, y]);
+    const pick = () => cells.splice(Math.floor(rng() * cells.length), 1)[0];
+    const center = [Math.floor(MAZE_W / 2) | 1, Math.floor(MAZE_H / 2) | 1];
+    g[center[1]][center[0]] = 0;
+    return { grid: g, start: [1, 1], treasure: center, keys: [pick(), pick()], coins: Array.from({ length: 6 }, pick) };
+  }
+  function claimMaze(acct, today) {
+    if (!isDay(today)) return { error: 'Inget datum.' };
+    if (acct.mazeDay === today) return { error: 'Du har redan tagit dagens skatt i labyrinten. En ny labyrint kommer i morgon!' };
+    acct.mazeDay = today;
+    addCoins(acct, MAZE_COINS);
+    acct.boxes += 1;
+    return { coins: MAZE_COINS, boxes: 1 };
+  }
+
+  // ---------- Raid mot kompisar ----------
+  // Utmana en kompis försvarare (den robot kompisen har vald) även när kompisen inte är inne.
+  // Vinst ger RAID_COINS mynt, en gång per kompis och dag och högst RAID_MAX per dag. Kompisen
+  // förlorar ingenting men får se vem som raidade (se api/match och api/world).
+  const RAID_COINS = 40;
+  const RAID_MAX = 5;
+
   // ---------- Vädret i Robotstaden ----------
   // Byts var WEATHER_SLOT_MS (samma för alla, även servern). Vid regn, snö, åska eller hetta går
   // väderroboten för det vädret omkring bland stadsrobotarna (se streetRobots) — solens bara ibland.
@@ -2970,7 +3106,7 @@
     let pick = rng() * FISH_TABLE.reduce((s, x) => s + x.weight, 0);
     let c = FISH_TABLE[0];
     for (const x of FISH_TABLE) { pick -= x.weight; if (pick <= 0) { c = x; break; } }
-    const out = { catch: c.id, coins: 0, boxes: 0, robot: null, left: FISH_MAX - acct.fishN };
+    const out = { catch: c.id, coins: 0, boxes: 0, robot: null, left: FISH_MAX - acct.fishN, scrap: addScrap(acct, c.id === 'stovel' ? 4 : c.id === 'skruv' ? 6 : 1) };
     if (c.coins) out.coins = addCoins(acct, c.coins);
     if (c.boxes) { acct.boxes += c.boxes; out.boxes = c.boxes; }
     if (c.robot) { addRobot(acct, c.robot); out.robot = c.robot; out.n = count(acct, c.robot); }
@@ -2999,7 +3135,8 @@
     acct.boxes += boxes;
     const best = w > (acct.defenseBest || 0);
     if (best) acct.defenseBest = w;
-    return { waves: w, coins, boxes, best };
+    const scrap = addScrap(acct, w * 4);
+    return { waves: w, coins, boxes, best, scrap };
   }
 
   // ---------- Skattjakten ----------
@@ -3010,13 +3147,13 @@
   const TREASURE_COINS = 50;
   const TREASURE_PLACES = [
     { x: 150, z: -200, clue: 'bakom Garaget i Hemma' }, { x: 450, z: 200, clue: 'framför Mitt hem' },
-    { x: 50, z: 0, clue: 'allra längst bort åt vänster i staden' }, { x: 700, z: 0, clue: 'mitt under porten till Arenan' },
+    { x: 50, z: -200, clue: 'allra längst bort åt vänster i staden' }, { x: 700, z: 0, clue: 'mitt under porten till Arenan' },
     { x: 1000, z: -200, clue: 'bakom Turneringen på Arenan' }, { x: 1300, z: 200, clue: 'framför Bossrush på Arenan' },
     { x: 1600, z: 0, clue: 'mitt under porten till Torget' }, { x: 1900, z: -200, clue: 'bakom Handlaren på Torget' },
     { x: 2050, z: 200, clue: 'framför Kodmaskinen på Torget' }, { x: 2300, z: 0, clue: 'mitt under porten till Äventyr' },
     { x: 2600, z: -200, clue: 'bakom Mystiska robotar i Äventyr' }, { x: 2750, z: 200, clue: 'framför Världsbossen i Äventyr' },
     { x: 3450, z: -200, clue: 'bakom Kortspelet på Nöjesfältet' }, { x: 3150, z: 200, clue: 'framför Banbyggaren på Nöjesfältet' },
-    { x: 3850, z: -200, clue: 'bakom Stadsförsvaret i Hamnen' }, { x: 4100, z: 0, clue: 'allra längst bort i Hamnen' },
+    { x: 3850, z: -200, clue: 'bakom Stadsförsvaret i Hamnen' }, { x: 4110, z: -200, clue: 'allra längst bort i Hamnen' },
   ];
   function treasureSpots(today) {
     const idx = TREASURE_PLACES.map((_, i) => i).sort((a, b) => hashName(`skatt-${today}-${a}`) - hashName(`skatt-${today}-${b}`));
@@ -3028,6 +3165,7 @@
     if (acct.treasure.found.includes(i)) return { error: 'Den kistan har du redan grävt upp i dag.' };
     acct.treasure.found.push(i);
     const coins = addCoins(acct, TREASURE_COINS);
+    addScrap(acct, 8);
     const all = acct.treasure.found.length === TREASURE_COUNT;
     if (all) acct.boxes += 1;
     return { coins, all };
@@ -3664,6 +3802,9 @@
     { id: 'leviatan', icon: '🌊', name: 'Havets hjälte', desc: 'Besegra Leviatan i undervattensvärlden.', check: (a) => a.stats.leviatan >= 1 },
     { id: 'fisher', icon: '🎣', name: 'Mästerfiskare', desc: 'Fiska upp en havsrobot.', check: (a) => ROBOTS.some((r) => r.sea && (a.inv[r.id] || 0) > 0) },
     { id: 'cards', icon: '🃏', name: 'Kortkung', desc: 'Vinn 10 omgångar i kortspelet.', check: (a) => a.stats.cardWins >= 10 },
+    { id: 'evolve', icon: '🧬', name: 'Mega!', desc: 'Utveckla en robot till Mega-form.', check: (a) => Object.values(a.evo || {}).some((s) => s >= 2) },
+    { id: 'smith', icon: '⚒', name: 'Smed', desc: 'Smid något i Robotsmedjan.', check: (a) => !!a.forged },
+    { id: 'raider', icon: '⚔', name: 'Raidkung', desc: 'Vinn 10 raider mot kompisar.', check: (a) => a.stats.raids >= 10 },
     { id: 'secrets', icon: '🚪', name: 'Hemlighetsjägare', desc: 'Hitta alla hemliga rum i Robotstaden.', check: (a) => SECRET_ROOMS.every((r) => a.rooms && a.rooms[r.id]) },
     { id: 'weather', icon: '⛈', name: 'Vädergud', desc: 'Ha alla fyra väderrobotarna.', check: (a) => ROBOTS.filter((r) => r.weatherBot).every((r) => count(a, r.id) > 0) },
     { id: 'school', icon: '🎓', name: 'Toppelev', desc: 'Träna en robot fullt i alla tre ämnen i Robotskolan.', check: (a) => Object.values(a.school || {}).some((s) => s.str >= SCHOOL_MAX && s.spd >= SCHOOL_MAX && s.hp >= SCHOOL_MAX) },
@@ -3672,7 +3813,7 @@
     { id: 'worldboss', icon: '🌋', name: 'Världsräddare', desc: 'Var med och fäll en världsboss.', check: (a) => a.stats.worldBosses >= 1 },
   ];
   const MEDAL_IDS = new Set(MEDALS.map((m) => m.id));
-  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder'];
+  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder', 'raids'];
 
   function ensureStats(acct) {
     acct.medals = acct.medals || [];
@@ -3781,6 +3922,7 @@
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: pickOpponent(robotId, false, rng).id, survival: true };
     }
+    if (mode === 'raid') return { error: 'Logga in för att raida kompisar.' };
     if (mode === 'olympics') {
       if (!acct.olympics) acct.olympics = { at: 0, points: 0, results: [] };
       const at = acct.olympics.at;
@@ -4305,6 +4447,9 @@
       cards: acct.cards ? cardsView(acct.cards) : null,
       rocket: !!acct.rocket,
       wheelDone: acct.wheelDay === today,
+      mazeDone: acct.mazeDay === today,
+      scrap: acct.scrap || 0,
+      evo: acct.evo || {},
       school: acct.school || {},
       rooms: acct.rooms || {},
       olympics: acct.olympics ? { at: acct.olympics.at, points: acct.olympics.points, results: acct.olympics.results } : null,
@@ -4700,6 +4845,8 @@
     HPASS_LEVELS, HPASS_POINTS, addHpassPoints,
     isNight, CAVE_ROOMS, CAVE_FIGHT_COINS, CAVE_BOSS_COINS, CAVE_BOSS_BOXES, startCave, leaveCave, openCaveChest,
     QUIZ_COINS, QUIZ_MAX, quizQuestion, newQuiz, answerQuiz,
+    EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
+    MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     WEATHER_SLOT_MS, cityWeather, weatherBotFor, WHEEL, spinWheel, SCHOOL_MAX, SCHOOL_SUBJECTS, schoolCost, trainRobot, schoolDef,
     SECRET_ROOMS, SECRET_COINS, enterSecretRoom,
     ROCKET_PRICE, MOON_ROBOT_CHANCE, MOON_BOSS_CHANCE, buildRocket, OLYMPICS, OLYMPIC_MEDALS, redeemCode,

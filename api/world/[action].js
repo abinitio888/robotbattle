@@ -265,6 +265,15 @@ module.exports = dispatch({
       return { stars };
     },
   },
+  // Raidloggen: vem som raidat ens försvarare den senaste tiden (se api/match).
+  raidlog: {
+    method: 'GET',
+    async handler(req) {
+      const session = await requireSession(req);
+      const raw = (await redis.lrange(`raidlog:${session.key}`, 0, 9)) || [];
+      return { log: raw.map((x) => (typeof x === 'string' ? JSON.parse(x) : x)) };
+    },
+  },
   'friend-add': {
     method: 'POST',
     async handler(req, res, body) {

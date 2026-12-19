@@ -218,6 +218,11 @@
     cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
     rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
     spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
+    evolve(robot) { return this.harbor((a) => S.evolveRobot(a, robot)); }
+    forge(id) { return this.harbor((a) => S.forgeItem(a, id)); }
+    melt(robot) { return this.harbor((a) => S.meltRobot(a, robot)); }
+    mazeClaim() { return this.harbor((a) => S.claimMaze(a, todayKey())); }
+    async raidLog() { return { log: [] }; }
     trainRobot(robot, subject) { return this.harbor((a) => S.trainRobot(a, robot, subject)); }
     secretRoom(id) { return this.harbor((a) => S.enterSecretRoom(a, id, todayKey())); }
     redeemCode(code) { return this.harbor((a) => S.redeemCode(a, code, Math.random)); }
@@ -439,6 +444,11 @@
     cardsPlay(i) { return this.api('/api/cards-play', { i }); }
     rocketBuild() { return this.api('/api/rocket-build', {}); }
     spinWheel() { return this.api('/api/wheel-spin', {}); }
+    evolve(robot) { return this.api('/api/evolve', { robot }); }
+    forge(id) { return this.api('/api/forge', { id }); }
+    melt(robot) { return this.api('/api/melt', { robot }); }
+    mazeClaim() { return this.api('/api/maze-claim', {}); }
+    raidLog() { return this.api('/api/world/raidlog'); }
     trainRobot(robot, subject) { return this.api('/api/school-train', { robot, subject }); }
     secretRoom(id) { return this.api('/api/secret-room', { id }); }
     redeemCode(code) { return this.api('/api/code-redeem', { code }); }
@@ -645,6 +655,11 @@
     cardsPlay(i) { return this.harbor((a) => S.playCard(a, i, Math.random, todayKey())); }
     rocketBuild() { return this.harbor((a) => S.buildRocket(a)); }
     spinWheel() { return this.harbor((a) => S.spinWheel(a, todayKey(), Math.random)); }
+    evolve(robot) { return this.harbor((a) => S.evolveRobot(a, robot)); }
+    forge(id) { return this.harbor((a) => S.forgeItem(a, id)); }
+    melt(robot) { return this.harbor((a) => S.meltRobot(a, robot)); }
+    mazeClaim() { return this.harbor((a) => S.claimMaze(a, todayKey())); }
+    async raidLog() { return { log: [] }; }
     trainRobot(robot, subject) { return this.harbor((a) => S.trainRobot(a, robot, subject)); }
     secretRoom(id) { return this.harbor((a) => S.enterSecretRoom(a, id, todayKey())); }
     redeemCode(code) { return this.harbor((a) => S.redeemCode(a, code, Math.random)); }

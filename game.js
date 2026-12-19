@@ -2487,6 +2487,10 @@ const screens = {
   wheel: document.getElementById('screen-wheel'),
   school: document.getElementById('screen-school'),
   secret: document.getElementById('screen-secret'),
+  evolab: document.getElementById('screen-evolab'),
+  forge: document.getElementById('screen-forge'),
+  metro: document.getElementById('screen-metro'),
+  maze: document.getElementById('screen-maze'),
   questboard: document.getElementById('screen-questboard'),
   tower: document.getElementById('screen-tower'),
   team: document.getElementById('screen-team'),
@@ -2689,7 +2693,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   // Dagens hjälte: starkare i matchen (och dubbel XP, se Shared.finishMatch).
   game.hero = game.acct.hero === started.match.robot;
   if (game.hero) pDef = { ...pDef, hp: Math.round(pDef.hp * 1.2), punch: pDef.punch * 1.2 };
-  const oppDef = robotById[started.match.opp]; // en eventuell AI-joker är alltid namnlös, får förvalet
+  game.raid = started.match.raid ? started.match.raidName : null;
+  const oppDef = started.match.oppMods ? Shared.friendDef(robotById[started.match.opp], started.match.oppMods) : robotById[started.match.opp]; // en eventuell AI-joker är alltid namnlös, får förvalet
   game.elite = !!started.match.elite;
   game.champion = !!started.match.champion;
   game.tower = started.match.tower || 0;
@@ -2735,6 +2740,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   hud.namePlayer.textContent = `${game.hero ? '⭐ ' : ''}DU (nivå ${game.acct.level}) · ${displayName(pDef, true)}${game.stake ? ' (insats)' : ''}`;
   hud.nameAi.textContent = game.event ? `👹 JÄTTEBOSSEN · ${aDef.name}`
     : game.worldboss ? `🌋 VÄRLDSBOSSEN · ${aDef.name}`
+    : game.raid ? `⚔ RAID · ${game.raid}s ${aDef.name}`
     : game.moonFight ? (oppDef.moonBoss ? `🌙 MÅNENS BOSS · ${aDef.name}` : `🌙 MÅNMONSTER · ${aDef.name}`)
     : game.oceanFight ? (oppDef.oceanBoss ? `🌊 HAVETS BOSS · ${aDef.name}` : `🌊 HAVSMONSTER · ${aDef.name}`)
     : game.cave ? (game.cave.room === 'boss' ? `💀 GROTTBOSSEN · ${aDef.name}` : `🕳 GROTTAN RUM ${game.cave.at + 1}/${Shared.CAVE_ROOMS} · ${aDef.name}`)
@@ -3964,7 +3970,9 @@ function endMatch() {
 
 // "Kämpa igen": efter en tornmatch blir det nästa (eller samma) våning, annars en vanlig match.
 function fightAgain() {
-  if (game.moonFight) {
+  if (game.raid) {
+    showFriends();
+  } else if (game.moonFight) {
     showMoon();
   } else if (game.olympics) {
     showOlympics();
@@ -4061,6 +4069,7 @@ function myDef(def) {
   // Robotens nivå (uppgraderad med dubbletter) och skin (valt i Garaget).
   const lv = acct && acct.robotLv ? acct.robotLv[def.id] || 1 : 1;
   out = Shared.levelUpDef(out, lv);
+  out = Shared.evoDef(out, acct && acct.evo ? acct.evo[def.id] || 0 : 0); // Evolutionen
   out = Shared.schoolDef(out, acct && acct.school && acct.school[def.id]); // Robotskolan
   const skin = acct && acct.robotSkin && Shared.skinById[acct.robotSkin[def.id]];
   if (skin) out = { ...out, color: skin.color, accent: skin.accent, eye: skin.eye, skin: { id: skin.id, mat: skin.mat } };
@@ -5459,7 +5468,7 @@ async function reelLine() {
     celebrate('🎣 EN HAVSROBOT!', `Du fiskade upp ${def.name}!`, true);
     fishStatus(`WOW! Du fiskade upp ${def.name}!`);
   } else {
-    fishStatus(`${f.icon} Du fick ${f.name}!${c.coins ? ` +${c.coins} 🪙` : ''}${c.boxes ? ' En hel låda! 🎁' : ''}`);
+    fishStatus(`${f.icon} Du fick ${f.name}!${c.coins ? ` +${c.coins} 🪙` : ''}${c.boxes ? ' En hel låda! 🎁' : ''}${c.scrap ? ` +${c.scrap} 🔩` : ''}`);
   }
 }
 function stepFishing(dt) {
@@ -6045,7 +6054,7 @@ async function endDefense() {
   try { r = await net.defenseFinish(waves); applyAcct(r.acct); } catch (e) { showDefense(e.message); return; }
   const res = r.r;
   if (res.best && res.waves >= 5) celebrate('🛡 NYTT REKORD!', `${res.waves} vågor!`, res.waves >= 15);
-  showDefense(`Försvaret är slut! Du klarade ${res.waves} ${res.waves === 1 ? 'våg' : 'vågor'} och fick ${res.coins} mynt${res.boxes ? ` och ${res.boxes} ${res.boxes === 1 ? 'låda' : 'lådor'}` : ''}.${res.best ? ' Nytt rekord!' : ''}`);
+  showDefense(`Försvaret är slut! Du klarade ${res.waves} ${res.waves === 1 ? 'våg' : 'vågor'} och fick ${res.coins} mynt${res.scrap ? ` och ${res.scrap} skrot` : ''}${res.boxes ? ` och ${res.boxes} ${res.boxes === 1 ? 'låda' : 'lådor'}` : ''}.${res.best ? ' Nytt rekord!' : ''}`);
 }
 byId('btn-defense-back').addEventListener('click', () => { if (td) endDefense(); showHub(); });
 
@@ -6600,6 +6609,359 @@ async function enterSecret(room) {
 }
 byId('btn-secret-back').addEventListener('click', showHub);
 
+// ---------- Evolutionslabbet ----------
+// Tre likadana robotar → Super-form → Mega-form (Shared.evolveRobot). Visar före och efter.
+function showEvolab(message) {
+  if (!game.acct) return;
+  game.phase = 'evolab';
+  showScreen('evolab');
+  byId('evolab-status').textContent = message || '';
+  const box = byId('evolab-body');
+  box.replaceChildren(el('p', 'hint', `Har du ${Shared.EVO_COPIES} likadana robotar? Slå ihop dem! Två kopior går åt och den sista blir en starkare form med nytt utseende och en kraftigare specialattack: först Super-, sedan Mega-.`));
+  const list = el('div', 'evo-list');
+  let any = false;
+  for (const def of ROBOTS) {
+    if (!Shared.canEvolve(def) || !invCount(def.id)) continue;
+    const stage = (game.acct.evo || {})[def.id] || 0;
+    if (stage === 0 && invCount(def.id) < 2) continue; // visa bara de man kan (eller nästan kan) utveckla
+    any = true;
+    const row = el('div', `evo-row${stage >= 2 ? ' maxed' : ''}`);
+    const now = myDef(def);
+    row.append(createCard(now, { compact: true }));
+    if (stage < 2) {
+      const nextDef = applyNextEvo(def, stage + 1);
+      const next = Shared.EVO_STAGES[stage + 1];
+      row.append(el('div', 'evo-arrow', '➜'), createCard(nextDef, { compact: true }));
+      const info = el('div', 'evo-info');
+      info.append(
+        el('div', 'name', nextDef.name),
+        el('div', 'stats', `❤ ${now.hp} → ${nextDef.hp} · 👊 ${now.punch} → ${nextDef.punch} · ✨ ${now.special.name}: ${now.special.dmg} → ${nextDef.special.dmg}`),
+        el('div', 'stats', `Du har ${invCount(def.id)} st · kostar ${Shared.EVO_COPIES - 1} kopior + ${next.coins} 🪙`),
+      );
+      info.append(worldButton(`🧬 Utveckla!`, () => doEvolve(def), { disabled: invCount(def.id) < Shared.EVO_COPIES || (game.acct.coins || 0) < next.coins }));
+      row.append(info);
+    } else row.append(el('div', 'evo-info', '👑 Mäktigaste formen!'));
+    list.append(row);
+  }
+  if (!any) list.append(el('p', 'hint', 'Du har inga dubbletter än. Öppna lådor och vinn robotar — när du har 3 likadana kan du utveckla dem!'));
+  box.append(list);
+}
+function applyNextEvo(def, stage) {
+  const acct = game.acct;
+  const lv = acct.robotLv ? acct.robotLv[def.id] || 1 : 1;
+  return Shared.schoolDef(Shared.evoDef(Shared.levelUpDef(def, lv), stage), acct.school && acct.school[def.id]);
+}
+async function doEvolve(def) {
+  let r;
+  try { r = await net.evolve(def.id); applyAcct(r.acct); } catch (e) { showEvolab(e.message); return; }
+  const now = myDef(def);
+  // Evolutionsljuset: kortet blinkar vitt och växer.
+  const flash = el('div', 'evo-flash');
+  flash.append(createCard(now, { reveal: true }));
+  document.body.append(flash);
+  Sound.fanfare && Sound.fanfare(true);
+  setTimeout(() => flash.remove(), 2600);
+  celebrate('🧬 EVOLUTION!', `${def.name} blev ${now.name}!`, true);
+  showEvolab(`🧬 ${def.name} utvecklades till ${now.name}!`);
+}
+byId('btn-evolab-back').addEventListener('click', showHub);
+
+// ---------- Robotsmedjan ----------
+function showForge(message) {
+  if (!game.acct) return;
+  game.phase = 'forge';
+  showScreen('forge');
+  byId('forge-status').textContent = message || '';
+  const box = byId('forge-body');
+  box.replaceChildren();
+  box.append(el('p', 'xmas-count', `🔩 Du har ${game.acct.scrap} skrot`));
+  box.append(el('p', 'hint', 'Skrot hittar du när du fiskar (stövlar och skruvar ger mest), försvarar staden och gräver upp skatter. Du kan också smälta ner dubbletter av robotar.'));
+  box.append(el('p', 'quests-title', '⚒ Smid utrustning'));
+  const list = el('div', 'shop-list');
+  for (const f of Shared.FORGE) {
+    const e = Shared.EQUIPMENT.find((x) => x.id === f.id);
+    const have = (game.acct.equipmentInv || {})[f.id] || 0;
+    const row = el('div', `shop-item${e.royal ? ' royal' : ''}`);
+    const info = el('div', 'shop-info');
+    info.append(el('div', 'name', `${e.royal ? '👑 ' : '⚒ '}${e.name}${have ? ` (har ${have})` : ''}`), el('div', 'stats', e.desc));
+    row.append(info, worldButton(`Smid · ${f.cost} 🔩`, async () => {
+      let r;
+      try { r = await net.forge(f.id); applyAcct(r.acct); } catch (err) { showForge(err.message); return; }
+      forgeSparks();
+      showForge(`⚒ Klang! Du smidde ${e.name}! Sätt på den under Utrustning.`);
+    }, { disabled: game.acct.scrap < f.cost }));
+    list.append(row);
+  }
+  box.append(list);
+  box.append(el('p', 'quests-title', '🔥 Smält ner dubbletter'));
+  const melt = el('div', 'zoo-picks');
+  for (const def of ROBOTS) {
+    if (def.monster || invCount(def.id) < 2 || !Shared.MELT_SCRAP[def.rarity]) continue;
+    const b = el('button', 'gf-chip', `${def.name} ×${invCount(def.id)} → +${Shared.MELT_SCRAP[def.rarity]} 🔩`);
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      let r;
+      try { r = await net.melt(def.id); applyAcct(r.acct); } catch (err) { showForge(err.message); return; }
+      forgeSparks();
+      showForge(`🔥 En ${def.name} smältes ner till ${r.r.scrap} skrot.`);
+    });
+    melt.append(b);
+  }
+  if (!melt.children.length) melt.append(el('p', 'hint', 'Inga dubbletter att smälta just nu.'));
+  box.append(melt);
+}
+function forgeSparks() {
+  Sound.hit && Sound.hit();
+  const s = el('div', 'forge-sparks', '⚒💥');
+  document.body.append(s);
+  setTimeout(() => s.remove(), 900);
+}
+byId('btn-forge-back').addEventListener('click', showHub);
+
+// ---------- Tunnelbanan ----------
+// En station i varje kvarter. Välj kvarter, så åker tåget genom tunneln och du kliver av där.
+function showMetro() {
+  if (!game.acct) return;
+  game.phase = 'metro';
+  showScreen('metro');
+  byId('metro-status').textContent = '';
+  const box = byId('metro-body');
+  box.replaceChildren(el('p', 'hint', 'Vart vill du åka? Tåget går direkt!'));
+  const here = DISTRICTS.find((d) => game.hub.player.x >= d.from && game.hub.player.x < d.to);
+  const buttons = el('div', 'metro-lines');
+  for (const d of DISTRICTS) {
+    const b = worldButton(`🚇 ${d.name}${d === here ? ' (du är här)' : ''}`, () => rideMetro(d), { secondary: true, disabled: d === here });
+    b.style.borderColor = d.color;
+    b.title = d.desc;
+    buttons.append(b);
+  }
+  box.append(buttons);
+}
+function rideMetro(dest) {
+  const box = byId('metro-body');
+  box.replaceChildren();
+  const cv = el('canvas', 'metro-canvas');
+  cv.width = 800;
+  cv.height = 360;
+  box.append(cv);
+  const c = cv.getContext('2d');
+  const t0 = performance.now();
+  const DUR = 3200;
+  Sound.dash && Sound.dash();
+  const frame = (now) => {
+    if (game.phase !== 'metro') return;
+    const k = (now - t0) / DUR;
+    // Fart: accelererar, susar, bromsar in.
+    const speed = k < 0.25 ? k / 0.25 : k > 0.75 ? (1 - k) / 0.25 : 1;
+    const pos = (now - t0) * 0.9 * (0.3 + speed);
+    // Tunneln utanför fönstren: väggen, kablar, lampor och pelare som susar förbi.
+    const wall = c.createLinearGradient(0, 40, 0, 290);
+    wall.addColorStop(0, '#1a1f2c');
+    wall.addColorStop(0.5, '#2a3042');
+    wall.addColorStop(1, '#0c0f16');
+    c.fillStyle = wall;
+    c.fillRect(0, 0, 800, 360);
+    c.fillStyle = '#05070b';
+    for (const y of [120, 132, 140]) c.fillRect(0, y, 800, 3);
+    for (let i = 0; i < 10; i++) {
+      const x = ((i * 220 - pos) % 2200 + 2200) % 2200 - 200;
+      c.fillStyle = `rgba(255,214,130,${0.6 + speed * 0.4})`;
+      c.shadowColor = '#ffd682';
+      c.shadowBlur = 18;
+      c.fillRect(x, 80, 30 + speed * 140, 7);
+      c.shadowBlur = 0;
+      const px = ((i * 220 + 110 - pos * 1.6) % 2200 + 2200) % 2200 - 200; // pelare närmast, de rör sig snabbast
+      c.fillStyle = 'rgba(6,8,12,0.85)';
+      c.fillRect(px, 40, 26 + speed * 30, 250);
+    }
+    // Tågets egna strålkastare lyser på rälsen.
+    c.fillStyle = 'rgba(120,160,255,0.12)';
+    c.fillRect(0, 230, 800, 60);
+    // Reflex i fönsterglaset.
+    c.fillStyle = 'rgba(255,255,255,0.06)';
+    c.beginPath(); c.moveTo(60, 40); c.lineTo(160, 40); c.lineTo(40, 290); c.lineTo(0, 290); c.closePath(); c.fill();
+    // Inne i vagnen: fönsterram, stolpar och skylt.
+    c.fillStyle = '#c8ccd6';
+    c.fillRect(0, 0, 800, 40);
+    c.fillRect(0, 290, 800, 70);
+    for (const x of [0, 260, 520, 780]) c.fillRect(x, 40, 20, 250);
+    c.fillStyle = '#ffd93d';
+    for (const x of [130, 390, 650]) c.fillRect(x, 40, 6, 250);
+    c.fillStyle = '#1b2a4a';
+    c.fillRect(250, 300, 300, 46);
+    c.fillStyle = dest.color;
+    c.font = 'bold 24px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.fillText(k < 0.8 ? `Nästa: ${dest.name}` : `${dest.name} — kliv av!`, 400, 332);
+    c.globalAlpha = Math.max(0, 1 - k * 5) + Math.max(0, (k - 0.9) * 10);
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, 800, 360);
+    c.globalAlpha = 1;
+    if (k < 1) requestAnimationFrame(frame);
+    else arriveMetro(dest);
+  };
+  requestAnimationFrame(frame);
+}
+function arriveMetro(dest) {
+  const st = hubStations().find((s) => s.id === 'metro' && s.x >= dest.from && s.x < dest.to);
+  const p = game.hub.player;
+  p.x = st ? st.x : dest.x;
+  p.z = 70;
+  sparks(p.x, p.y - p.h / 2, dest.color, 30, p.z);
+  showHub();
+  celebrate(`🚇 ${dest.name}`, `Här finns ${dest.desc}.`, false);
+}
+byId('btn-metro-back').addEventListener('click', showHub);
+
+// ---------- Labyrinten ----------
+// Dagens labyrint (Shared.mazeFor): ta båda nycklarna för att öppna dörrarna kring skatten i
+// mitten. Mynten på vägen är bara för poängen. Gå med WASD eller pilarna.
+const MZ = 40;
+let maze = null;
+function showMaze(message) {
+  if (!game.acct) return;
+  game.phase = 'maze';
+  showScreen('maze');
+  byId('maze-status').textContent = message || '';
+  const m = Shared.mazeFor(todayStr());
+  const box = byId('maze-body');
+  box.replaceChildren();
+  const cv = el('canvas', 'maze-canvas');
+  cv.width = Shared.MAZE_W * MZ;
+  cv.height = Shared.MAZE_H * MZ + 36;
+  box.append(cv);
+  box.append(el('p', 'hint', game.acct.mazeDone ? 'Du har redan tagit dagens skatt — men du kan springa igen för skojs skull!' : `Hitta båda 🔑 nycklarna — då öppnas dörrarna till skatten i mitten! Skatten ger ${Shared.MAZE_COINS} mynt och en låda.`));
+  cancelAnimationFrame(maze && maze.raf);
+  maze = { m, cv, c: cv.getContext('2d'), x: m.start[0], y: m.start[1], px: m.start[0], py: m.start[1], keys: 0, keyLeft: m.keys.map((k) => [...k]), coinsLeft: m.coins.map((k) => [...k]), coins: 0, t0: performance.now(), done: false, moveT: 0, fx: [] };
+  let last = performance.now();
+  const loop = (now) => {
+    if (game.phase !== 'maze' || !maze) return;
+    stepMaze(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    drawMaze();
+    maze.raf = requestAnimationFrame(loop);
+  };
+  maze.raf = requestAnimationFrame(loop);
+}
+function todayStr() { return new Date(Date.now() + 3600 * 1000).toISOString().slice(0, 10); }
+const mazeDoor = (x, y) => {
+  const [cx, cy] = maze.m.treasure;
+  return Math.abs(x - cx) + Math.abs(y - cy) === 1;
+};
+function stepMaze(dt) {
+  const z = maze;
+  z.px += (z.x - z.px) * Math.min(1, dt * 16);
+  z.py += (z.y - z.py) * Math.min(1, dt * 16);
+  for (const f of z.fx) f.t -= dt;
+  z.fx = z.fx.filter((f) => f.t > 0);
+  if (z.done) return;
+  z.moveT -= dt;
+  // Labyrinten ses uppifrån: tangenterna betyder alltid upp/ner/vänster/höger på skärmen.
+  const dx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const dy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  if ((!dx && !dy) || z.moveT > 0) return;
+  const nx = z.x + (dx || 0);
+  const ny = dx ? z.y : z.y + dy;
+  if (z.m.grid[ny][nx]) return;
+  if (mazeDoor(nx, ny) && z.keys < 2) { byId('maze-status').textContent = `🔒 Dörren är låst! Du behöver ${2 - z.keys} ${2 - z.keys === 1 ? 'nyckel' : 'nycklar'} till.`; z.moveT = 0.3; return; }
+  z.x = nx;
+  z.y = ny;
+  z.moveT = 0.11;
+  const hit = (list) => list.findIndex(([a, b]) => a === nx && b === ny);
+  let i = hit(z.keyLeft);
+  if (i >= 0) { z.keyLeft.splice(i, 1); z.keys += 1; Sound.quest && Sound.quest(); z.fx.push({ x: nx, y: ny, s: '🔑', t: 1 }); byId('maze-status').textContent = z.keys === 2 ? '🔓 Båda nycklarna! Spring till skatten i mitten!' : '🔑 En nyckel! En till...'; }
+  i = hit(z.coinsLeft);
+  if (i >= 0) { z.coinsLeft.splice(i, 1); z.coins += 1; z.fx.push({ x: nx, y: ny, s: '+🪙', t: 0.8 }); }
+  if (nx === z.m.treasure[0] && ny === z.m.treasure[1]) finishMaze();
+}
+async function finishMaze() {
+  const z = maze;
+  z.done = true;
+  const secs = Math.round((performance.now() - z.t0) / 1000);
+  if (game.acct.mazeDone) { byId('maze-status').textContent = `🏆 I mål på ${secs} sekunder! (Dagens skatt har du redan tagit.)`; return; }
+  try {
+    const r = await net.mazeClaim();
+    applyAcct(r.acct);
+    celebrate('🌀 LABYRINTEN KLARAD!', `${secs} sekunder! +${r.r.coins} mynt och en låda!`, true);
+    byId('maze-status').textContent = `🏆 Du hittade skatten på ${secs} sekunder! +${r.r.coins} 🪙 och en låda.`;
+  } catch (e) { byId('maze-status').textContent = e.message; }
+}
+function drawMaze() {
+  const z = maze;
+  const c = z.c;
+  const g = z.m.grid;
+  c.fillStyle = '#10141f';
+  c.fillRect(0, 0, z.cv.width, z.cv.height);
+  for (let y = 0; y < g.length; y++) {
+    for (let x = 0; x < g[0].length; x++) {
+      const px = x * MZ;
+      const py = y * MZ + 36;
+      if (g[y][x]) {
+        c.fillStyle = '#3a2f5a';
+        c.fillRect(px, py, MZ, MZ);
+        c.fillStyle = '#5a4a8a';
+        c.fillRect(px, py, MZ, 6);
+        c.fillStyle = 'rgba(0,0,0,0.25)';
+        c.fillRect(px, py + MZ - 4, MZ, 4);
+      } else {
+        c.fillStyle = (x + y) % 2 ? '#1c2233' : '#202740';
+        c.fillRect(px, py, MZ, MZ);
+        if (mazeDoor(x, y) && z.keys < 2) { c.fillStyle = '#8a5a2a'; c.fillRect(px + 4, py + 4, MZ - 8, MZ - 8); c.font = '18px sans-serif'; c.textAlign = 'center'; c.fillText('🔒', px + MZ / 2, py + MZ / 2 + 6); }
+      }
+    }
+  }
+  c.font = '24px sans-serif';
+  c.textAlign = 'center';
+  const t = performance.now() / 1000;
+  for (const [x, y] of z.coinsLeft) c.fillText('🪙', x * MZ + MZ / 2, y * MZ + 36 + MZ / 2 + 8 + Math.sin(t * 4 + x) * 2);
+  for (const [x, y] of z.keyLeft) c.fillText('🔑', x * MZ + MZ / 2, y * MZ + 36 + MZ / 2 + 8 + Math.sin(t * 3 + y) * 3);
+  const [tx, ty] = z.m.treasure;
+  c.shadowColor = '#ffd93d';
+  c.shadowBlur = 20;
+  c.font = '30px sans-serif';
+  c.fillText(z.done ? '✨' : '💰', tx * MZ + MZ / 2, ty * MZ + 36 + MZ / 2 + 10);
+  c.shadowBlur = 0;
+  // Roboten: ett litet huvud i din robots färger.
+  const def = myDef(robotById[game.selectedId]);
+  const rx = z.px * MZ + 8;
+  const ry = z.py * MZ + 36 + 8;
+  c.fillStyle = def.color;
+  c.fillRect(rx, ry, MZ - 16, MZ - 16);
+  c.fillStyle = def.eye;
+  c.shadowColor = def.eye;
+  c.shadowBlur = 8;
+  c.fillRect(rx + 4, ry + 8, MZ - 24, 5);
+  c.shadowBlur = 0;
+  for (const f of z.fx) { c.globalAlpha = f.t; c.font = 'bold 18px sans-serif'; c.fillText(f.s, f.x * MZ + MZ / 2, f.y * MZ + 36 - (1 - f.t) * 30); }
+  c.globalAlpha = 1;
+  c.fillStyle = '#ffffff';
+  c.font = 'bold 18px system-ui, sans-serif';
+  c.textAlign = 'left';
+  const secs = Math.floor(((z.done ? z.endT || (z.endT = performance.now()) : performance.now()) - z.t0) / 1000);
+  c.fillText(`🔑 ${z.keys}/2    🪙 ${z.coins}/${z.m.coins.length}    ⏱ ${secs} s`, 10, 25);
+}
+byId('btn-maze-back').addEventListener('click', () => { if (maze) cancelAnimationFrame(maze.raf); maze = null; showHub(); });
+
+// ---------- Årstider ----------
+// Robotstaden byter utseende efter årstiden (svensk tid): snö och julljus på vintern, blommor på
+// våren, sol på sommaren och färgade löv på hösten (se ensureHubDeco i render3d.js).
+function seasonNow() {
+  const m = new Date(Date.now() + 3600 * 1000).getUTCMonth();
+  return m === 11 || m <= 1 ? 'winter' : m <= 4 ? 'spring' : m <= 7 ? 'summer' : 'autumn';
+}
+const SEASON_FALL = {
+  winter: { color: '#ffffff', size: 4, speed: 35 },
+  spring: { color: '#ffb3d9', size: 5, speed: 30 },
+  autumn: { color: '#ff9a3a', size: 6, speed: 45 },
+};
+const SEASON_TEXT = { winter: ' ❄ Det är vinter i Robotstaden.', spring: ' 🌸 Det är vår i Robotstaden.', summer: ' ☀ Det är sommar i Robotstaden.', autumn: ' 🍂 Det är höst i Robotstaden.' };
+
+// ---------- Raid ----------
+async function raidFriend(name) {
+  Sound.challenge && Sound.challenge();
+  await startMatch('raid', name);
+}
+
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
 // höga väggar och pelare går man runt, studsmattor skjuter en högt och lava bränner. Slag gör
@@ -6892,6 +7254,14 @@ function renderFriends(friends) {
   box.append(add);
   if (!friends.length) { box.append(el('p', 'hint', 'Du har inga kompisar i listan än. Skriv en kompis användarnamn ovanför!')); return; }
   const online = friends.filter((f) => f.online).length;
+  box.append(el('p', 'hint', `🏴 Raida en kompis: slåss mot kompisens försvarare (roboten kompisen har vald) även när kompisen inte är inne. Vinst ger ${Shared.RAID_COINS} mynt — en gång per kompis och dag. Kompisen förlorar ingenting.`));
+  const log = el('div', 'raid-log');
+  box.append(log);
+  net.raidLog().then((r) => {
+    if (!r.log.length) return;
+    log.append(el('p', 'quests-title', '🛡 Senaste raiderna mot dig'));
+    for (const x of r.log.slice(0, 5)) log.append(el('p', 'hint', x.won ? `⚔ ${x.by} besegrade din försvarare med ${(robotById[x.robot] || {}).name || x.robot}` : `🛡 Din försvarare stoppade ${x.by}!`));
+  }).catch(() => {});
   box.append(el('p', 'quests-title', `👫 Dina kompisar (${online} inne just nu)`));
   for (const f of friends) {
     const row = el('div', 'friend-row');
@@ -6899,6 +7269,7 @@ function renderFriends(friends) {
     row.append(el('span', `friend-dot${f.online ? ' on' : ''}`), el('b', '', f.name), el('span', 'hint', f.online ? `inne nu · nivå ${f.level}` : ago === null ? `nivå ${f.level}` : `sågs för ${ago < 60 ? `${ago} min` : ago < 1440 ? `${Math.round(ago / 60)} tim` : `${Math.round(ago / 1440)} dagar`} sedan · nivå ${f.level}`));
     const acts = el('span', 'friend-acts');
     if (f.online && roomCap) acts.append(worldButton('⚔ Utmana', () => inviteFriend(f.name)));
+    acts.append(worldButton('🏴 Raida', () => raidFriend(f.name), { secondary: true }));
     acts.append(worldButton('✖', async () => {
       try { const r = await net.friendRemove(f.name); renderFriends(r.friends); } catch (e) { byId('friends-status').textContent = e.message; }
     }, { secondary: true }));
@@ -7350,6 +7721,12 @@ const STATIONS = [
   { id: 'defense', name: 'Stadsförsvaret', emoji: '🛡', color: '#ff9a2a', x: 3850, z: -120 },
   { id: 'treasure', name: 'Skattkartan', emoji: '🗺', color: '#e8d27a', x: 3850, z: 120 },
   { id: 'rocket', name: 'Raketen', emoji: '🚀', color: '#dfe6ff', x: 4000, z: -120 },
+  // Nya platser.
+  { id: 'evolab', name: 'Evolutionslabbet', emoji: '🧬', color: '#7dff8a', x: 2900, z: 120 },
+  { id: 'forge', name: 'Robotsmedjan', emoji: '⚒', color: '#ff7a1a', x: 4000, z: 120 },
+  { id: 'maze', name: 'Labyrinten', emoji: '🌀', color: '#b388ff', x: 3450, z: 120 },
+  // Tunnelbanan: en station i slutet av varje kvarter.
+  ...[610, 1510, 2210, 2910, 3460, 4060].map((x) => ({ id: 'metro', name: 'Tunnelbanan', emoji: '🚇', color: '#4a7aff', x, z: 0 })),
 ];
 function hubStations() {
   const h = holidayNow();
@@ -7398,6 +7775,10 @@ const STATION_HINT = {
   cards: 'kortspel med dina robotar mot datorn',
   rocket: 'bygg en raket och flyg till månen',
   wheel: 'snurra en gång om dagen och vinn priser',
+  evolab: 'slå ihop tre likadana robotar till en starkare form',
+  forge: 'smid utrustning av skrot och smält ner dubbletter',
+  maze: 'dagens labyrint — hitta nycklarna och skatten',
+  metro: 'åk tunnelbana till ett annat kvarter',
   school: 'träna dina robotar så de blir bättre',
   olympics: 'fyra grenar i rad — ta guld, silver eller brons',
   zoo: 'ställ ut dina robotar — kompisar kan ge stjärnor',
@@ -7457,7 +7838,7 @@ function hubHint() {
     : ` 👹 Jättebossen kommer om ${min(ev.startsInMs)} min.`;
   const night = Shared.isNight(Date.now()) ? ' 🌙 Det är natt — en nattrobot går omkring i staden. Hitta och besegra den!' : '';
   const pet = game.hub && game.hub.pet && game.hub.pet.sniff ? ' 🐾 Ditt husdjur nosar — det finns en skatt här i närheten!' : '';
-  return HUB_HINT + event + night + weatherHint() + pet;
+  return HUB_HINT + event + night + weatherHint() + SEASON_TEXT[seasonNow()] + pet;
 }
 
 function syncWalkers(hub) {
@@ -7617,6 +7998,10 @@ function enterStation(id) {
     case 'cards': showCards(); break;
     case 'rocket': showRocket(); break;
     case 'wheel': showWheel(); break;
+    case 'evolab': showEvolab(); break;
+    case 'forge': showForge(); break;
+    case 'maze': showMaze(); break;
+    case 'metro': showMetro(); break;
     case 'school': showSchool(); break;
     case 'olympics': showOlympics(); break;
     case 'zoo': showZoo(); break;
@@ -7709,7 +8094,7 @@ function showTravel() {
     const here = p.x >= d.from && p.x < d.to;
     group.append(el('p', 'quests-title', `${d.name}${here ? ' — du är här' : ''}`), el('p', 'hint', d.desc));
     const buttons = el('div', 'buttons');
-    for (const st of hubStations().filter((x) => x.x >= d.from && x.x < d.to)) {
+    for (const st of hubStations().filter((x) => x.x >= d.from && x.x < d.to && x.id !== 'metro')) {
       const b = worldButton(`${st.emoji} ${st.name}`, () => travelTo(st), { secondary: true });
       b.style.borderColor = st.color;
       b.title = STATION_HINT[st.id] || '';
@@ -7773,7 +8158,7 @@ function drawHub() {
     const fighters = hub.walkers.map((w) => ({ f: w.f, pose: { ...fighterPose(w.f), ready: w.elite } }));
     if (hub.giant) fighters.push({ f: hub.giant.f, pose: { ...fighterPose(hub.giant.f, hub.player), ready: true } });
     fighters.push({ f: hub.player, pose: walkerPose(hub.player), isPlayer: true });
-    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, hub: { districts: DISTRICTS, stations: hubStations(), width: HUB_W }, night: Shared.isNight(Date.now()) || Shared.cityWeather(Date.now()) === 'thunder', pet: hub.pet, fall: CITY_WEATHER_FALL[Shared.cityWeather(Date.now())] || (holidayNow() && holidayNow().fall), lookAt: following() ? headingTarget(hub.player) : null });
+    r3d.render({ arena: game.arena, shake: 0, fighters, focus: [{ f: hub.player }], stations, hub: { districts: DISTRICTS, stations: hubStations(), width: HUB_W, season: seasonNow() }, night: Shared.isNight(Date.now()) || Shared.cityWeather(Date.now()) === 'thunder', pet: hub.pet, fall: CITY_WEATHER_FALL[Shared.cityWeather(Date.now())] || (holidayNow() && holidayNow().fall) || SEASON_FALL[seasonNow()], lookAt: following() ? headingTarget(hub.player) : null });
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     // Kvarterens och portalernas namn står på skyltar i 3D (se ensureHubDeco i render3d.js).
@@ -8290,6 +8675,9 @@ function showResult() {
     } else {
       text = 'Den mystiska roboten var för stark den här gången. Den väntar kvar — försök igen.';
     }
+  } else if (game.raid) {
+    text = r.won ? `⚔ Du raidade ${game.raid} och besegrade försvararen ${game.ai.def.name}! +${Shared.RAID_COINS} mynt.` : `⚔ ${game.raid}s ${game.ai.def.name} försvarade sig. Försök med en annan kompis!`;
+    if (r.won) celebrate('⚔ RAIDEN LYCKADES!', `+${Shared.RAID_COINS} mynt`, false);
   } else if (game.moonFight) {
     const opp = game.ai.def;
     if (r.won) {
@@ -8491,7 +8879,7 @@ function showResult() {
   const floor = game.acct.tower;
   const wf = weeklyFloorNow();
   const tr = game.acct.tourney;
-  byId('btn-again').textContent = game.moonFight ? '🌙 Tillbaka till månen (Enter)' : game.olympics ? '🏅 Tillbaka till olympiaden (Enter)' : game.oceanFight ? '🌊 Tillbaka till havet (Enter)' : game.event ? '👹 Tillbaka till staden (Enter)'
+  byId('btn-again').textContent = game.raid ? '👫 Tillbaka till vänlistan (Enter)' : game.moonFight ? '🌙 Tillbaka till månen (Enter)' : game.olympics ? '🏅 Tillbaka till olympiaden (Enter)' : game.oceanFight ? '🌊 Tillbaka till havet (Enter)' : game.event ? '👹 Tillbaka till staden (Enter)'
     : game.story ? ((game.acct.story || 1) > Shared.STORY_TOP ? '🏆 Tillbaka till staden (Enter)' : r.story ? `📚 Till kapitel ${game.acct.story} (Enter)` : '📚 Försök igen (Enter)')
     : game.master ? '🥋 Till mästarna (Enter)'
     : game.survival ? '🌊 Försök igen (Enter)'
@@ -9812,7 +10200,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);

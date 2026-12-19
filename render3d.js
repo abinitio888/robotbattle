@@ -17,11 +17,12 @@
   // ---------- Robotmodellen ----------
   // Byggs ur samma def som 2D-roboten: färger, huvudform, extra. Framåt är +X lokalt, upp är +Y,
   // fötterna står på Y = 0. Måtten är samma "pixlar" som i 2D-ritningen.
+  let ENV_TEX = null;
   function makeMaterials(def) {
     // Ett skin (se SKINS i shared.js) ändrar hur ytan ser ut: blank metall, neonkanter, kristall.
     const sk = (def.skin && def.skin.mat) || {};
     const std = (color) => new THREE.MeshStandardMaterial({
-      color, metalness: sk.metalness !== undefined ? sk.metalness : 0.45, roughness: sk.roughness !== undefined ? sk.roughness : 0.38,
+      color, metalness: sk.metalness !== undefined ? sk.metalness : 0.55, roughness: sk.roughness !== undefined ? sk.roughness : 0.3, envMap: ENV_TEX, envMapIntensity: 0.8,
     });
     const additive = (opacity) => new THREE.MeshBasicMaterial({
       color: def.eye, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -1135,6 +1136,15 @@
       default:
     }
 
+    // Evolution: en svävande guldring över huvudet (Super), två ringar och en mantel (Mega).
+    if (def.evo) {
+      for (let k = 0; k < def.evo; k++) {
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(16 + k * 7, 1.6, 6, 32), new THREE.MeshBasicMaterial({ color: k ? '#ff3ee8' : '#ffd93d' }));
+        halo.rotation.x = Math.PI / 2;
+        halo.position.set(0, 140 + k * 8, 0);
+        upper.add(halo);
+      }
+    }
     let cape = null;
     if (def.extra === 'cape') {
       cape = new THREE.Group();
@@ -1728,6 +1738,27 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
+    // Speglingar: en liten "fotostudio" med lysande skärmar i neonfärger bakas till en
+    // omgivningskarta, så att robotarnas metall och banornas golv glänser och speglar ljus.
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const studio = new THREE.Scene();
+      studio.background = new THREE.Color('#0a0e1a');
+      const panel = (color, w, h, x, y, z, ry, rx) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+        m.position.set(x, y, z);
+        m.rotation.set(rx || 0, ry || 0, 0);
+        studio.add(m);
+      };
+      panel('#ffffff', 6, 2, 0, 6, 0, 0, Math.PI / 2); // taklampa
+      panel('#3ee8ff', 4, 6, -6, 1, 0, Math.PI / 2);
+      panel('#ff3ee8', 4, 6, 6, 1, 0, -Math.PI / 2);
+      panel('#ffd9a0', 8, 3, 0, 1, -6, 0);
+      panel('#7b5cff', 8, 3, 0, 1, 6, Math.PI);
+      panel('#20283a', 20, 20, 0, -3, 0, 0, Math.PI / 2); // golv
+      ENV_TEX = pmrem.fromScene(studio, 0.03).texture; // bara robotarna speglar (se makeMaterials)
+      pmrem.dispose();
+    } catch (e) { /* utan speglingar går det också */ }
     const FOV = 34;
     const camera = new THREE.PerspectiveCamera(FOV, W / H, 10, 6000);
     // Kameran följer kämparna: den siktar mitt emellan dem och går närmare ju närmare de står
@@ -1882,7 +1913,16 @@
         if (motePos[i * 3 + 1] > 440) motePos[i * 3 + 1] = 0;
       }
       moteGeo.attributes.position.needsUpdate = true;
+      // Banans strålkastare sveper fram och tillbaka.
+      sweepT += dt;
+      sweepA.position.set(Math.sin(sweepT * 0.6) * 420, 260, Math.cos(sweepT * 0.9) * 160);
+      sweepB.position.set(Math.sin(sweepT * 0.6 + Math.PI) * 420, 260, Math.cos(sweepT * 0.7 + 1) * 160);
     }
+    // Två färgade strålkastare som sveper över banan (banans egna färger).
+    let sweepT = 0;
+    const sweepA = new THREE.PointLight('#ffffff', 0.9, 900, 1.6);
+    const sweepB = new THREE.PointLight('#ffffff', 0.9, 900, 1.6);
+    scene.add(sweepA, sweepB);
 
     const arenas = {};
     let currentArena = null;
@@ -1900,6 +1940,9 @@
       scene.fog = a.fog;
       lights.hemi.groundColor.set(arena.line);
       moteMat.color.set(arena.line);
+      sweepA.color.set(arena.line);
+      sweepB.color.set(arena.accent || arena.sky || '#7b5cff');
+      sweepA.visible = sweepB.visible = !arena.width; // inte i den stora staden
       currentArena = arena.id;
     }
 
@@ -1930,7 +1973,7 @@
     }
     let hubDeco = null;
     function ensureHubDeco(info) {
-      const key = JSON.stringify([info.districts.map((d) => d.name + d.from), info.stations.map((s) => s.id + s.name + s.x + s.z)]);
+      const key = JSON.stringify([info.season, info.districts.map((d) => d.name + d.from), info.stations.map((s) => s.id + s.name + s.x + s.z)]);
       if (hubDeco && hubDeco.key === key) return;
       const parent = arenas.hub.group;
       if (hubDeco) parent.remove(hubDeco.group);
@@ -1950,7 +1993,8 @@
         dash.position.set(x0 + x, 1.2, 0);
         g.add(dash);
       }
-      const walkMat = new THREE.MeshStandardMaterial({ color: '#545a66', roughness: 0.8 });
+      const winter = info.season === 'winter';
+      const walkMat = new THREE.MeshStandardMaterial({ color: winter ? '#8e9aae' : '#545a66', roughness: 0.8 }); // snö på trottoarerna på vintern
       const curbMat = new THREE.MeshStandardMaterial({ color: '#8a909c', roughness: 0.7 });
       for (const side of [-1, 1]) {
         const walk = new THREE.Mesh(box(width + 200, 3, 60), walkMat);
@@ -2017,10 +2061,24 @@
           pool.rotation.x = -Math.PI / 2;
           pool.position.set(x0 + x, 1.6, z - side * 40);
           g.add(pole, arm, lamp, halo, pool);
+          // Vinter: en slinga med julljus längs stolpen.
+          if (winter) {
+            for (let k = 0; k < 6; k++) {
+              const bulb = new THREE.Mesh(new THREE.SphereGeometry(2.4, 6, 4), new THREE.MeshBasicMaterial({ color: ['#ff3b3b', '#3ddc84', '#ffd93d', '#3ea8ff'][(k + x) % 4] }));
+              bulb.position.set(x0 + x + Math.cos(k * 1.3) * 4.5, 20 + k * 22, z + Math.sin(k * 1.3) * 4.5);
+              g.add(bulb);
+            }
+          }
         }
       }
       const trunkMat = new THREE.MeshStandardMaterial({ color: '#5a3d26', roughness: 0.9 });
-      const leafMats = ['#2f8a4a', '#3aa15a', '#25763e'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+      const LEAVES = {
+        winter: ['#eef4ff', '#dfe8f5', '#ffffff'],
+        spring: ['#ffb3d9', '#3aa15a', '#ff8ac0'],
+        summer: ['#2f8a4a', '#3aa15a', '#25763e'],
+        autumn: ['#e8742a', '#d9452b', '#f2b134'],
+      };
+      const leafMats = (LEAVES[info.season] || LEAVES.summer).map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
       let k = 0;
       for (let x = 190; x < width; x += 225) {
         if (info.districts.some((d) => Math.abs(d.from - x) < 50)) continue; // inte mitt i en port
