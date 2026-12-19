@@ -222,7 +222,7 @@ function hurt(target, dmg, dirX, knock, source) {
     knock = (knock + 180) * (1 + target.sumoPct / 45);
     dmg = 0;
   } else if (game.mini === 'soccer' && target === game.ballF) dmg = 0;
-  else if (game.mini === 'flag' && dmg > 0) dropFlag(target);
+  else if (game.mini === 'flag' && dmg > 0) hitFlagCarrier(target);
   else if (game.mini === 'race') dmg = 0; // racet: slag knuffar bara
   if (game.training && target === game.ai) trainingHit(dmg);
   if (game.training && target === game.player) game.training.taken += dmg;
@@ -3440,12 +3440,15 @@ function updateSumo() {
 }
 
 // Fånga flaggan: ditt lags (blå) flagga står till vänster, motståndarnas (röda) till höger. Ta den
-// röda och spring hem till din bas med den. Blir man träffad tappar man flaggan (den åker hem).
-// Först till 3.
+// röda och spring hem till din bas med den. Blir man träffad FLAG_HITS gånger tappar man flaggan där man står: en
+// lagkamrat kan plocka upp den och springa vidare, och rör försvararna den åker den hem (annars
+// efter FLAG_RETURN sekunder). Först till 3 — eller flest poäng när klockan (FLAG_SECONDS) är slut.
 const FLAG_BASE = [90, MINI_W - 90];
 const FLAG_TOP = 3;
+const FLAG_SECONDS = 150;
+const FLAG_RETURN = 8;
 const FLAG_ARENA = {
-  id: 'flag', name: 'Flaggfältet', hint: 'Ta den röda flaggan och spring hem till vänster med den! Tre mot tre, först till 3.', width: MINI_W,
+  id: 'flag', name: 'Flaggfältet', hint: 'Ta den röda flaggan och spring hem till vänster med den! Tre mot tre, först till 3 — eller flest poäng när tiden är slut.', width: MINI_W,
   gravityMul: 1, speedMul: 1, dmgMul: 1, sky: '#14102a', ground: '#0a0816', line: '#ffd93d',
   obstacles: [
     { x: MINI_W * 0.35, z: -90, w: 50, d: 50, h: 55, kind: 'crate' },
@@ -3456,33 +3459,67 @@ const FLAG_ARENA = {
 };
 function setupFlag() {
   game.score = [0, 0];
+  game.flagT = FLAG_SECONDS;
   game.flags = [
     { side: 'A', base: FLAG_BASE[0], x: FLAG_BASE[0], z: 0, y: FLOOR, carrier: null, color: '#35d0ff' },
     { side: 'B', base: FLAG_BASE[1], x: FLAG_BASE[1], z: 0, y: FLOOR, carrier: null, color: '#ff4d4d' },
   ];
-  hud.namePlayer.textContent = 'DITT LAG · 🚩 0';
-  hud.nameAi.textContent = '🚩 0 · MOTSTÅNDARNA';
+  flagHud();
+}
+function flagHud() {
+  const t = Math.max(0, Math.ceil(game.flagT));
+  const clock = `⏱ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  hud.namePlayer.textContent = `DITT LAG · 🚩 ${game.score[0]} · ${clock}`;
+  hud.nameAi.textContent = `🚩 ${game.score[1]} · MOTSTÅNDARNA`;
 }
 function flagHome(fl) {
   fl.carrier = null;
+  fl.dropT = 0;
   fl.x = fl.base;
   fl.z = 0;
   fl.y = FLOOR;
 }
+// Den som bär en flagga tål FLAG_HITS träffar innan den tappar den.
+const FLAG_HITS = 3;
+function hitFlagCarrier(f) {
+  if (!(game.flags || []).some((fl) => fl.carrier === f)) return;
+  f.flagHits = (f.flagHits || 0) + 1;
+  if (f.flagHits >= FLAG_HITS) dropFlag(f);
+  else if (f === game.player) game.superBanner = { name: `🚩 Akta! ${FLAG_HITS - f.flagHits} ${FLAG_HITS - f.flagHits === 1 ? 'träff' : 'träffar'} till så tappar du flaggan`, t: 1, mine: false };
+}
 function dropFlag(f) {
   for (const fl of game.flags || []) {
     if (fl.carrier !== f) continue;
-    flagHome(fl);
+    // Flaggan blir liggande där bäraren tappade den.
+    fl.carrier = null;
+    fl.x = Math.max(40, Math.min(MINI_W - 40, f.x));
+    fl.z = f.z;
+    fl.y = FLOOR;
+    fl.dropT = FLAG_RETURN;
+    fl.grabCd = 0.6; // så att samma robot inte plockar upp den direkt igen
     sparks(f.x, f.y - f.h, fl.color, 16, f.z);
     if (f === game.player) game.superBanner = { name: 'Du tappade flaggan!', t: 1.2, mine: false };
     else if (f.side === 'B') game.superBanner = { name: '🚩 Motståndarna tappade din flagga!', t: 1.2, mine: true };
   }
 }
-function updateFlag() {
+function updateFlag(dt) {
+  const before = Math.ceil(game.flagT);
+  game.flagT -= dt;
+  const left = Math.ceil(game.flagT);
+  if (left !== before) {
+    flagHud();
+    if (left === 30 || left === 10) game.superBanner = { name: `⏱ ${left} sekunder kvar!`, t: 1.4, mine: true };
+  }
+  if (game.flagT <= 0 && !game.miniOver) {
+    const [a, b] = game.score;
+    game.miniOver = a > b ? 'A' : b > a ? 'B' : 'tie';
+    game.superBanner = { name: a === b ? `⏱ Tiden är slut — oavgjort ${a}–${b}!` : `⏱ Tiden är slut! ${a}–${b}`, t: 2, mine: a > b };
+    return;
+  }
   for (const fl of game.flags) {
     if (fl.carrier) {
       const c = fl.carrier;
-      if (c.dead) { flagHome(fl); continue; }
+      if (c.dead) { dropFlag(c); continue; }
       fl.x = c.x - c.facing * 18;
       fl.z = c.z;
       fl.y = c.y - c.h * 0.4;
@@ -3490,8 +3527,23 @@ function updateFlag() {
       if (Math.abs(c.x - home) < 60 && Math.abs(c.z) < 80) flagScore(c.side === 'A' ? 0 : 1, fl, c);
       continue;
     }
-    const thief = miniFighters().find((f) => !f.dead && f.side !== fl.side && Math.abs(f.x - fl.x) < f.w / 2 + 22 && Math.abs(f.z - fl.z) < f.d / 2 + 22);
+    const touching = (f) => !f.dead && Math.abs(f.x - fl.x) < f.w / 2 + 22 && Math.abs(f.z - fl.z) < f.d / 2 + 22;
+    if (fl.dropT > 0) {
+      // En tappad flagga: försvararna skickar hem den genom att röra den, annars åker den hem av sig själv.
+      fl.dropT -= dt;
+      fl.grabCd = Math.max(0, (fl.grabCd || 0) - dt);
+      const saver = miniFighters().find((f) => f.side === fl.side && touching(f));
+      if (saver || fl.dropT <= 0) {
+        flagHome(fl);
+        if (saver) game.superBanner = { name: fl.side === 'A' ? '🚩 Er flagga är räddad!' : '🚩 Motståndarna räddade sin flagga!', t: 1.2, mine: fl.side === 'A' };
+        continue;
+      }
+      if (fl.grabCd > 0) continue;
+    }
+    const thief = miniFighters().find((f) => f.side !== fl.side && touching(f));
     if (!thief) continue;
+    fl.dropT = 0;
+    thief.flagHits = 0;
     fl.carrier = thief;
     game.superBanner = {
       name: thief === game.player ? '🚩 Du har flaggan — spring hem!' : thief.side === 'A' ? `🚩 ${thief.def.name} har flaggan!` : '🚩 Motståndarna tog er flagga!',
@@ -3504,8 +3556,7 @@ function flagScore(who, fl, carrier) {
   game.score[who] += 1;
   flagHome(fl);
   const [a, c] = game.score;
-  hud.namePlayer.textContent = `DITT LAG · 🚩 ${a}`;
-  hud.nameAi.textContent = `🚩 ${c} · MOTSTÅNDARNA`;
+  flagHud();
   game.shake = 0.5;
   game.superBanner = { name: who === 0 ? `🚩 POÄNG${carrier === game.player ? '' : ` (${carrier.def.name})`}! ${a}–${c}` : `Motståndarna tog poäng. ${a}–${c}`, t: 1.6, mine: who === 0 };
   if (who === 0) Sound.fanfare(false); else Sound.lose();
@@ -3518,6 +3569,19 @@ function flagInput(f, enemy, dt) {
   const mine = game.flags.find((fl) => fl.side === f.side);
   const theirs = game.flags.find((fl) => fl.side !== f.side);
   if (mine.carrier) f.target = mine.carrier; // jaga den som har vår flagga
+  // En tappad flagga: närmaste i laget springer dit (vår egen för att rädda den, deras för att ta den).
+  const loose = [mine, theirs].find((fl) => !fl.carrier && fl.dropT > 0);
+  if (loose && !theirs.carrier) {
+    const team = miniFighters().filter((x) => x.side === f.side && !x.dead && x !== game.player);
+    const closest = team.sort((p, q) => Math.abs(p.x - loose.x) - Math.abs(q.x - loose.x))[0];
+    if (closest === f) {
+      const input = aiInput(f, enemy, brain, dt);
+      const sp = brain.skill.speed;
+      input.dir = Math.abs(loose.x - f.x) > 12 ? Math.sign(loose.x - f.x) * sp : 0;
+      input.depth = Math.abs(loose.z - f.z) > 12 ? Math.sign(loose.z - f.z) * sp : 0;
+      return input;
+    }
+  }
   const input = aiInput(f, f.target || enemy, brain, dt);
   if (!isRunner(f) && theirs.carrier !== f) return input;
   const home = f.side === 'A' ? FLAG_BASE[0] : FLAG_BASE[1];
@@ -7448,7 +7512,8 @@ function showResult() {
   } else if (game.mini) {
     const m = Shared.MINIGAMES.find((x) => x.id === game.mini);
     const score = (game.mini === 'soccer' || game.mini === 'flag') && game.score ? ` (${game.score[0]}–${game.score[1]})` : '';
-    text = game.mini === 'race' ? (r.won ? '🏁 Du kom först i mål!' : `🏁 Du kom på plats ${game.racePlace || 2}. Försök igen!`)
+    text = game.mini === 'flag' && game.miniOver === 'tie' ? `${m.icon} Oavgjort i ${m.name}${score} när tiden tog slut. Försök igen!`
+      : game.mini === 'race' ? (r.won ? '🏁 Du kom först i mål!' : `🏁 Du kom på plats ${game.racePlace || 2}. Försök igen!`)
       : r.won ? `${m.icon} Du vann ${m.name}${score}!` : `${m.icon} Du förlorade ${m.name}${score} den här gången. Försök igen!`;
     text += olympicsText(r);
     if (r.won) celebrate(`${m.icon} DU VANN!`, m.name, false);
@@ -8976,7 +9041,7 @@ function update(dt) {
       updateDrone(dt);
       if (game.mini === 'sumo') updateSumo();
       if (game.mini === 'soccer') updateSoccer(dt);
-      if (game.flags) updateFlag();
+      if (game.flags) updateFlag(dt);
     }
 
     const lost = allies.length ? player.hp <= 0 && allies.every((a) => a.f.hp <= 0) : player.hp <= 0;
@@ -9604,7 +9669,7 @@ function draw() {
 
   if (game.phase === 'intro') drawBanner(String(Math.ceil(game.introT / 0.8)), 120);
   else if (game.banner > 0) drawBanner('KÄMPA!', 84);
-  else if (game.phase === 'over') drawBanner(game.miniOver ? (game.miniOver === 'A' ? 'SEGER!' : 'FÖRLUST') : 'K.O.', 96);
+  else if (game.phase === 'over') drawBanner(game.miniOver ? (game.miniOver === 'A' ? 'SEGER!' : game.miniOver === 'tie' ? 'OAVGJORT' : 'FÖRLUST') : 'K.O.', 96);
   if (game.superBanner && game.phase === 'fight') {
     const b = game.superBanner;
     ctx.save();
