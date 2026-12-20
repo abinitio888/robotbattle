@@ -1302,3 +1302,13 @@ button.linklike, button.linklike:hover:not(:disabled) {
 @keyframes ghost-fly { from { transform: translateX(-60vw); } to { transform: translateX(40vw); } }
 #hall-body { width: min(920px, 100%); }
 .travel-room { font-size: 0.85em; opacity: 0.85; }
+#football-body, #police-body, #garden-body, #space-body, #detective-body { width: min(920px, 100%); }
+.mini-canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 60vh; width: auto; height: auto; border-radius: 12px; border: 2px solid #2a3a5a; }
+.garden-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.garden-plot { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 12px; border-radius: 14px; background: linear-gradient(180deg, #2a4a1a, #4a2e14 60%); border: 2px solid #6a4a2a; text-align: center; }
+.garden-plant { font-size: 58px; line-height: 1.1; }
+.garden-plant.ready { animation: egg-wobble 0.8s ease-in-out infinite; filter: drop-shadow(0 0 12px #ffe066); }
+.clue-list { display: flex; flex-direction: column; gap: 6px; }
+.clue { text-align: left; padding: 10px 14px; border-radius: 10px; border: 2px dashed #c8a86a; background: rgba(200,168,106,0.12); color: inherit; font: inherit; cursor: pointer; }
+.clue.open { border-style: solid; background: #e8d6a8; color: #3a2a08; font-family: Georgia, serif; cursor: default; }
+.suspects .card.culprit { outline: 4px solid #ff3b3b; box-shadow: 0 0 24px #ff3b3b; }

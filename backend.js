@@ -225,6 +225,9 @@
     hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    gardenPlant(plot, seed) { return this.harbor((a) => S.plantSeed(a, Date.now(), plot, seed)); }
+    gardenHarvest(plot) { return this.harbor((a) => S.harvestPlot(a, Date.now(), plot, Math.random)); }
+    detectiveGuess(id) { return this.harbor((a) => S.detectiveGuess(a, todayKey(), id)); }
     potionSet(id) { return this.harbor((a) => S.setPotion(a, id)); }
     heliChest(i) { return this.harbor((a) => S.heliChest(a, todayKey(), i)); }
     dig(x, y) { return this.harbor((a) => S.digIsland(a, todayKey(), x, y)); }
@@ -469,6 +472,9 @@
     hatchClaim() { return this.api('/api/hatch-claim', {}); }
     scoreGame(id, score) { return this.api('/api/score-game', { id, score }); }
     potionBrew(id) { return this.api('/api/potion-brew', { id }); }
+    gardenPlant(plot, seed) { return this.api('/api/garden-plant', { plot, seed }); }
+    gardenHarvest(plot) { return this.api('/api/garden-harvest', { plot }); }
+    detectiveGuess(id) { return this.api('/api/detective-guess', { id }); }
     potionSet(id) { return this.api('/api/potion-set', { id }); }
     heliChest(i) { return this.api('/api/heli-chest', { i }); }
     dig(x, y) { return this.api('/api/dig', { x, y }); }
@@ -697,6 +703,9 @@
     hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    gardenPlant(plot, seed) { return this.harbor((a) => S.plantSeed(a, Date.now(), plot, seed)); }
+    gardenHarvest(plot) { return this.harbor((a) => S.harvestPlot(a, Date.now(), plot, Math.random)); }
+    detectiveGuess(id) { return this.harbor((a) => S.detectiveGuess(a, todayKey(), id)); }
     potionSet(id) { return this.harbor((a) => S.setPotion(a, id)); }
     heliChest(i) { return this.harbor((a) => S.heliChest(a, todayKey(), i)); }
     dig(x, y) { return this.harbor((a) => S.digIsland(a, todayKey(), x, y)); }

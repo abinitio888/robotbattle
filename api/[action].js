@@ -349,6 +349,36 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  'garden-plant': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.plantSeed(session.user.acct, Date.now(), Math.floor(Number(body.plot)), typeof body.seed === 'string' ? body.seed : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'garden-harvest': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.harvestPlot(session.user.acct, Date.now(), Math.floor(Number(body.plot)), randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'detective-guess': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.detectiveGuess(session.user.acct, clock().today, typeof body.id === 'string' ? body.id : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'potion-brew': {
     method: 'POST',
     async handler(req, res, body) {
