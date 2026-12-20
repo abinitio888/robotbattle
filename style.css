@@ -1300,3 +1300,5 @@ button.linklike, button.linklike:hover:not(:disabled) {
 #haunt-overlay { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: radial-gradient(circle at 50% 55%, rgba(20,0,40,0.55) 0%, rgba(0,0,0,0.95) 45%); }
 #haunt-overlay::after { content: '👻'; position: absolute; top: 30%; left: 50%; font-size: 90px; animation: ghost-fly 1.6s ease-in-out; opacity: 0.8; }
 @keyframes ghost-fly { from { transform: translateX(-60vw); } to { transform: translateX(40vw); } }
+#hall-body { width: min(920px, 100%); }
+.travel-room { font-size: 0.85em; opacity: 0.85; }

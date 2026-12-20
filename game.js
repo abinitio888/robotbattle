@@ -2496,6 +2496,7 @@ const screens = {
   secret: document.getElementById('screen-secret'),
   evolab: document.getElementById('screen-evolab'),
   portal: document.getElementById('screen-portal'),
+  hall: document.getElementById('screen-hall'),
   island: document.getElementById('screen-island'),
   hatchery: document.getElementById('screen-hatchery'),
   circus: document.getElementById('screen-circus'),
@@ -8271,6 +8272,36 @@ function showNightMarket(message) {
 }
 byId('btn-nightmarket-back').addEventListener('click', showHub);
 
+// ---------- Husen i staden ----------
+// Ett hus samlar flera stationer: man går in och väljer rum.
+function showHall(id) {
+  const hall = STATIONS.find((x) => x.id === id);
+  game.phase = 'hall';
+  showScreen('hall');
+  byId('hall-title').textContent = `${hall.emoji} ${hall.name}`;
+  byId('hall-msg').textContent = 'Välj ett rum!';
+  const box = byId('hall-body');
+  box.replaceChildren();
+  const grid = el('div', 'portal-grid');
+  for (const room of STATIONS.filter((x) => x.hall === id)) {
+    const card = el('button', 'portal-card');
+    card.type = 'button';
+    card.style.background = `linear-gradient(160deg, ${shade(room.color, -90)}, ${shade(room.color, -30)})`;
+    card.append(el('div', 'portal-icon', room.emoji), el('div', 'portal-name', room.name), el('div', 'portal-desc', STATION_HINT[room.id] || ''));
+    card.addEventListener('click', () => {
+      game.phase = 'hub';
+      showScreen(null);
+      byId('explore-bar').hidden = false;
+      enterStation(room.id);
+      // Låst rum (t.ex. tornet på för låg nivå): enterStation gömmer aldrig raden då, så stanna i huset.
+      if (!byId('explore-bar').hidden) { showHall(id); byId('hall-msg').textContent = byId('explore-hint').textContent; }
+    });
+    grid.append(card);
+  }
+  box.append(grid);
+}
+byId('btn-hall-back').addEventListener('click', () => { game.phase = 'hub'; byId('explore-bar').hidden = false; showScreen(null); });
+
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
 // höga väggar och pelare går man runt, studsmattor skjuter en högt och lava bränner. Slag gör
@@ -8984,67 +9015,75 @@ const STATIONS = [
   // 🏠 Hemma
   { id: 'garage', name: 'Garaget', emoji: '🤖', color: '#9fd8ff', x: 150, z: -120 },
   { id: 'boxes', name: 'Lådor', emoji: '🎁', color: '#ff8ac0', x: 150, z: 120 },
-  { id: 'equipment', name: 'Utrustning', emoji: '🎒', color: '#5fd0ff', x: 300, z: -120 },
-  { id: 'album', name: 'Samlaralbum', emoji: '📖', color: '#ffd93d', x: 300, z: 120 },
-  { id: 'quests', name: 'Uppdragstavlan', emoji: '📜', color: '#e8d27a', x: 450, z: -120 },
+  { id: 'equipment', name: 'Utrustning', emoji: '🎒', color: '#5fd0ff', x: 300, z: -120, hall: 'hall-mine' },
+  { id: 'album', name: 'Samlaralbum', emoji: '📖', color: '#ffd93d', x: 300, z: 120, hall: 'hall-mine' },
+  { id: 'quests', name: 'Uppdragstavlan', emoji: '📜', color: '#e8d27a', x: 450, z: -120, hall: 'hall-mine' },
   { id: 'home', name: 'Mitt hem', emoji: '🏠', color: '#ffb86b', x: 450, z: 120 },
-  { id: 'school', name: 'Robotskolan', emoji: '🎓', color: '#7ac8ff', x: 600, z: -120 },
-  { id: 'friends', name: 'Vänlistan', emoji: '👫', color: '#7ee2a8', x: 600, z: 120 },
+  { id: 'school', name: 'Robotskolan', emoji: '🎓', color: '#7ac8ff', x: 600, z: -120, hall: 'hall-mine' },
+  { id: 'friends', name: 'Vänlistan', emoji: '👫', color: '#7ee2a8', x: 600, z: 120, hall: 'hall-mine' },
   // ⚔ Arenan
-  { id: 'arena', name: 'Arenan', emoji: '⚔', color: '#35d0ff', x: 850, z: -120 },
-  { id: 'friend', name: 'Vänmatch', emoji: '🤝', color: '#7ee2a8', x: 850, z: 120 },
-  { id: 'tourney', name: 'Turneringen', emoji: '🏆', color: '#ffd93d', x: 1000, z: -120 },
-  { id: 'tops', name: 'Topplistor', emoji: '📊', color: '#3ee8ff', x: 1000, z: 120 },
-  { id: 'tower', name: 'Utmaningstornet', emoji: '🗼', color: '#ff5ad1', x: 1150, z: -120 },
-  { id: 'daily', name: 'Dagens utmaning', emoji: '📅', color: '#ff7ad9', x: 1150, z: 120 },
-  { id: 'masters', name: 'Typmästarna', emoji: '🥋', color: '#ff9a2a', x: 1300, z: -120 },
-  { id: 'bossrush', name: 'Bossrush', emoji: '💀', color: '#ff3b3b', x: 1300, z: 120 },
-  { id: 'survival', name: 'Överlevnad', emoji: '🌊', color: '#3ea8ff', x: 1450, z: -120 },
-  { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1450, z: 120 },
+  { id: 'arena', name: 'Arenan', emoji: '⚔', color: '#35d0ff', x: 900, z: -120 },
+  { id: 'friend', name: 'Vänmatch', emoji: '🤝', color: '#7ee2a8', x: 850, z: 120, hall: 'hall-compete' },
+  { id: 'tourney', name: 'Turneringen', emoji: '🏆', color: '#ffd93d', x: 1000, z: -120, hall: 'hall-compete' },
+  { id: 'tops', name: 'Topplistor', emoji: '📊', color: '#3ee8ff', x: 1000, z: 120, hall: 'hall-compete' },
+  { id: 'tower', name: 'Utmaningstornet', emoji: '🗼', color: '#ff5ad1', x: 1150, z: -120, hall: 'hall-challenge' },
+  { id: 'daily', name: 'Dagens utmaning', emoji: '📅', color: '#ff7ad9', x: 1150, z: 120, hall: 'hall-compete' },
+  { id: 'masters', name: 'Typmästarna', emoji: '🥋', color: '#ff9a2a', x: 1300, z: -120, hall: 'hall-challenge' },
+  { id: 'bossrush', name: 'Bossrush', emoji: '💀', color: '#ff3b3b', x: 1300, z: 120, hall: 'hall-challenge' },
+  { id: 'survival', name: 'Överlevnad', emoji: '🌊', color: '#3ea8ff', x: 1450, z: -120, hall: 'hall-challenge' },
+  { id: 'wchallenge', name: 'Veckans utmaning', emoji: '🎯', color: '#ff4f7a', x: 1450, z: 120, hall: 'hall-compete' },
   // 🛒 Torget
   { id: 'shop', name: 'Butiken', emoji: '🛒', color: '#9be15d', x: 1750, z: -120 },
-  { id: 'clan', name: 'Klanhuset', emoji: '🛡', color: '#a07bff', x: 1750, z: 120 },
-  { id: 'trade', name: 'Handlaren', emoji: '🔁', color: '#ff9a2a', x: 1900, z: -120 },
-  { id: 'holiday', name: 'Event', emoji: '🎉', color: '#3ddc84', x: 1900, z: 120, holiday: true },
-  { id: 'wheel', name: 'Lyckohjulet', emoji: '🎡', color: '#ff5ad1', x: 2050, z: -120 },
-  { id: 'codes', name: 'Kodmaskinen', emoji: '🔑', color: '#ff7a1a', x: 2050, z: 120 },
-  { id: 'bank', name: 'Robotbanken', emoji: '🏦', color: '#3ee8a0', x: 2200, z: -120 },
-  { id: 'quiz', name: 'Robotquizet', emoji: '🧠', color: '#c49bff', x: 2200, z: 120 },
+  { id: 'clan', name: 'Klanhuset', emoji: '🛡', color: '#a07bff', x: 1750, z: 120, hall: 'hall-mine' },
+  { id: 'trade', name: 'Handlaren', emoji: '🔁', color: '#ff9a2a', x: 1900, z: -120, hall: 'hall-market' },
+  { id: 'holiday', name: 'Event', emoji: '🎉', color: '#3ddc84', x: 1750, z: 120, holiday: true },
+  { id: 'wheel', name: 'Lyckohjulet', emoji: '🎡', color: '#ff5ad1', x: 2050, z: -120, hall: 'hall-market' },
+  { id: 'codes', name: 'Kodmaskinen', emoji: '🔑', color: '#ff7a1a', x: 2050, z: 120, hall: 'hall-market' },
+  { id: 'bank', name: 'Robotbanken', emoji: '🏦', color: '#3ee8a0', x: 2200, z: -120, hall: 'hall-market' },
+  { id: 'quiz', name: 'Robotquizet', emoji: '🧠', color: '#c49bff', x: 2200, z: 120, hall: 'hall-market' },
   // 👾 Äventyr
-  { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2450, z: 120 },
-  { id: 'boss', name: 'Mystiska robotar', emoji: '❓', color: '#ff1744', x: 2600, z: -120 },
-  { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2600, z: 120 },
-  { id: 'worldboss', name: 'Världsbossen', emoji: '🌋', color: '#ff5a1f', x: 2750, z: 120 },
-  { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 2900, z: -120 },
+  { id: 'royals', name: 'Kungastrider', emoji: '👑', color: '#ffd93d', x: 2450, z: 120, hall: 'hall-challenge' },
+  { id: 'boss', name: 'Mystiska robotar', emoji: '❓', color: '#ff1744', x: 2600, z: -120, hall: 'hall-challenge' },
+  { id: 'world', name: 'Världskartan', emoji: '🌍', color: '#3ddc84', x: 2600, z: 120, hall: 'hall-adventure' },
+  { id: 'worldboss', name: 'Världsbossen', emoji: '🌋', color: '#ff5a1f', x: 2450, z: 120 },
+  { id: 'story', name: 'Berättelsen', emoji: '📚', color: '#ffb347', x: 2900, z: -120, hall: 'hall-adventure' },
   // 🎪 Nöjesfältet
-  { id: 'minigames', name: 'Minispel', emoji: '🎮', color: '#ffd93d', x: 3150, z: -120 },
-  { id: 'editor', name: 'Banbyggaren', emoji: '🧱', color: '#ffb347', x: 3150, z: 120 },
-  { id: 'olympics', name: 'Olympiaden', emoji: '🏅', color: '#ffd93d', x: 3300, z: -120 },
+  { id: 'minigames', name: 'Minispel', emoji: '🎮', color: '#ffd93d', x: 3150, z: -120, hall: 'hall-games' },
+  { id: 'editor', name: 'Banbyggaren', emoji: '🧱', color: '#ffb347', x: 3150, z: 120, hall: 'hall-games' },
+  { id: 'olympics', name: 'Olympiaden', emoji: '🏅', color: '#ffd93d', x: 3300, z: -120, hall: 'hall-games' },
   { id: 'zoo', name: 'Robotzoot', emoji: '🦁', color: '#7fd94a', x: 3300, z: 120 },
-  { id: 'cards', name: 'Kortspelet', emoji: '🃏', color: '#ff5ad1', x: 3450, z: -120 },
+  { id: 'cards', name: 'Kortspelet', emoji: '🃏', color: '#ff5ad1', x: 3450, z: -120, hall: 'hall-games' },
   // ⚓ Hamnen
   { id: 'fishing', name: 'Fiskesjön', emoji: '🎣', color: '#4da3ff', x: 3700, z: -120 },
-  { id: 'defense', name: 'Stadsförsvaret', emoji: '🛡', color: '#ff9a2a', x: 3850, z: -120 },
-  { id: 'treasure', name: 'Skattkartan', emoji: '🗺', color: '#e8d27a', x: 3850, z: 120 },
+  { id: 'defense', name: 'Stadsförsvaret', emoji: '🛡', color: '#ff9a2a', x: 3700, z: 120 },
+  { id: 'treasure', name: 'Skattkartan', emoji: '🗺', color: '#e8d27a', x: 3850, z: 120, hall: 'hall-adventure' },
   // Nya platser.
   // Världsporten: alla världar man reser till (Monstervärlden, Grottan, havet, månen, Vulkanön,
   // Spökslottet och Skattön) samlade på ett ställe.
   { id: 'portal', name: 'Världsporten', emoji: '🌀', color: '#b388ff', x: 2450, z: -120 },
-  { id: 'hatchery', name: 'Kläckeriet', emoji: '🥚', color: '#ffe066', x: 2750, z: -120 },
+  { id: 'hatchery', name: 'Kläckeriet', emoji: '🥚', color: '#ffe066', x: 2750, z: -120, hall: 'hall-workshop' },
   { id: 'circus', name: 'Robotcirkusen', emoji: '🎪', color: '#ff3b5a', x: 3075, z: 0 },
-  { id: 'lab', name: 'Robotlabbet', emoji: '🧪', color: '#7dff8a', x: 3700, z: 120 },
+  { id: 'lab', name: 'Robotlabbet', emoji: '🧪', color: '#7dff8a', x: 3700, z: 120, hall: 'hall-workshop' },
   { id: 'heli', name: 'Helikoptern', emoji: '🚁', color: '#9ad0ff', x: 4000, z: -120 },
   { id: 'nightmarket', name: 'Nattmarknaden', emoji: '🏮', color: '#ff9a3a', x: 3925, z: 0 },
   { id: 'pethome', name: 'Husdjurshagen', emoji: '🐾', color: '#ffb3d9', x: 225, z: 0 },
   { id: 'champ', name: 'Helgmästerskapet', emoji: '🏆', color: '#ffd93d', x: 1825, z: 0 },
-  { id: 'saga', name: 'Äventyrsboken', emoji: '📖', color: '#c89bff', x: 2675, z: 0 },
+  { id: 'saga', name: 'Äventyrsboken', emoji: '📖', color: '#c89bff', x: 2675, z: 0, hall: 'hall-adventure' },
   { id: 'racetrack', name: 'Racerbanan', emoji: '🏎', color: '#ff3b3b', x: 3225, z: 0 },
   { id: 'waterpark', name: 'Vattenlandet', emoji: '🌊', color: '#3aa0ff', x: 3375, z: 0 },
-  { id: 'evolab', name: 'Evolutionslabbet', emoji: '🧬', color: '#7dff8a', x: 2900, z: 120 },
-  { id: 'forge', name: 'Robotsmedjan', emoji: '⚒', color: '#ff7a1a', x: 4000, z: 120 },
-  { id: 'maze', name: 'Labyrinten', emoji: '🌀', color: '#b388ff', x: 3450, z: 120 },
+  { id: 'evolab', name: 'Evolutionslabbet', emoji: '🧬', color: '#7dff8a', x: 2900, z: 120, hall: 'hall-workshop' },
+  { id: 'forge', name: 'Robotsmedjan', emoji: '⚒', color: '#ff7a1a', x: 4000, z: 120, hall: 'hall-workshop' },
+  { id: 'maze', name: 'Labyrinten', emoji: '🌀', color: '#b388ff', x: 3450, z: 120, hall: 'hall-games' },
   // Tunnelbanan: en station i slutet av varje kvarter.
   ...[610, 1510, 2210, 2910, 3460, 4060].map((x) => ({ id: 'metro', name: 'Tunnelbanan', emoji: '🚇', color: '#4a7aff', x, z: 0 })),
+  // Husen: flera stationer samlade under ett tak, så att staden inte blir full av portaler.
+  { id: 'hall-mine', name: 'Mina saker', emoji: '📋', color: '#ffb347', x: 450, z: -120 },
+  { id: 'hall-compete', name: 'Tävlingshallen', emoji: '🏆', color: '#ffd93d', x: 900, z: 120 },
+  { id: 'hall-challenge', name: 'Utmaningshallen', emoji: '🗼', color: '#ff5a5a', x: 1300, z: -120 },
+  { id: 'hall-market', name: 'Torghallen', emoji: '🛍', color: '#7dff8a', x: 2050, z: -120 },
+  { id: 'hall-adventure', name: 'Äventyrshuset', emoji: '📚', color: '#b388ff', x: 2750, z: -120 },
+  { id: 'hall-workshop', name: 'Robotverkstan', emoji: '🧬', color: '#3ee8ff', x: 2750, z: 120 },
+  { id: 'hall-games', name: 'Spelhallen', emoji: '🎮', color: '#ff3ee8', x: 3300, z: -120 },
 ];
 function hubStations() {
   const h = holidayNow();
@@ -9053,9 +9092,16 @@ function hubStations() {
     Object.assign(st, { name: h.place, emoji: h.emoji, color: h.color });
     STATION_HINT.holiday = `${h.gifts} och ${robotById[h.boss].name}`;
   }
-  return [...STATIONS.filter((x) => !x.holiday || h), ...ufoStations(), ...eggStations()];
+  return [...STATIONS.filter((x) => (!x.holiday || h) && !x.hall), ...ufoStations(), ...eggStations()];
 }
 const STATION_HINT = {
+  'hall-mine': 'utrustning, samlaralbum, uppdrag, robotskolan, vänner och klanen',
+  'hall-compete': 'vänmatch, turneringen, dagens och veckans utmaning, topplistor',
+  'hall-challenge': 'utmaningstornet, typmästarna, bossrush, överlevnad, kungastrider, mystiska robotar',
+  'hall-market': 'handlaren, lyckohjulet, kodmaskinen, robotbanken och quizet',
+  'hall-adventure': 'berättelsen, äventyrsboken, världskartan och skattkartan',
+  'hall-workshop': 'evolutionslabbet, smedjan, kläckeriet och robotlabbet',
+  'hall-games': 'minispel, kortspelet, labyrinten, banbyggaren och olympiaden',
   arena: 'vanlig match, insatsmatch, lagstrid eller träning',
   garage: 'välj vilken robot du spelar med',
   boxes: 'öppna lådor och hämta den dagliga',
@@ -9307,6 +9353,7 @@ function enterStation(id) {
   }
   if (id === 'tower' && game.acct.tower > Shared.TOWER_TOP) { blocked('🗼 Du har klarat hela Utmaningstornet! 🏆'); return; }
   byId('explore-bar').hidden = true;
+  if (id.startsWith('hall-')) { showHall(id); return; }
   switch (id) {
     case 'arena': showArenaPick(); break;
     case 'boss': startMatch('boss'); break;
@@ -9452,6 +9499,13 @@ function showTravel() {
       b.title = STATION_HINT[st.id] || '';
       buttons.append(b);
       items.push({ b, group, text: `${st.name} ${STATION_HINT[st.id] || ''} ${d.name}`.toLowerCase() });
+      for (const room of STATIONS.filter((x) => x.hall === st.id)) {
+        const rb = worldButton(`${room.emoji} ${room.name}`, () => { travelTo(st); enterStation(room.id); }, { secondary: true });
+        rb.classList.add('travel-room');
+        rb.title = `i ${st.name}: ${STATION_HINT[room.id] || ''}`;
+        buttons.append(rb);
+        items.push({ b: rb, group, text: `${room.name} ${STATION_HINT[room.id] || ''} ${st.name} ${d.name}`.toLowerCase() });
+      }
     }
     group.append(buttons);
     box.append(group);
@@ -11576,7 +11630,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
