@@ -2339,6 +2339,7 @@ function walkerPose(p) {
   const pose = fighterPose(p);
   if (following()) { pose.aimX = Math.cos(heading); pose.aimZ = Math.sin(heading); }
   pose.car = !!p.car; // robotbilen i staden
+  if (p.car && game.hub && p === game.hub.player) pose.carColor = carUp().color; // lacken från Bilverkstaden
   return pose;
 }
 
@@ -2497,6 +2498,7 @@ const screens = {
   evolab: document.getElementById('screen-evolab'),
   portal: document.getElementById('screen-portal'),
   hall: document.getElementById('screen-hall'),
+  carshop: document.getElementById('screen-carshop'),
   football: document.getElementById('screen-football'),
   police: document.getElementById('screen-police'),
   garden: document.getElementById('screen-garden'),
@@ -2656,6 +2658,8 @@ function showScreen(name) {
   overlay.hidden = !name;
   const haunt = document.getElementById('haunt-overlay');
   if (haunt && name) haunt.hidden = true; // spökmörkret bara mitt i striden
+  const hideBar = document.getElementById('hide-bar');
+  if (hideBar && name) hideBar.hidden = true; // kurragömma-raden syns bara i staden
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
 }
 
@@ -2663,6 +2667,7 @@ function showScreen(name) {
 // + monsterId. Annars avgörs läget av de vanliga match/insats-knapparna.
 // forceAi: alltid mot AI, även när tillräckligt många spelar för riktiga motståndare.
 async function startMatch(modeOverride, monsterId, forceAi) {
+  byId('hide-bar').hidden = true;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   // När tillräckligt många spelar möter en vanlig match en riktig spelare i stället för AI.
   // Insatsmatcher, bossar och monster är alltid mot AI.
@@ -2748,12 +2753,12 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss || oppDef.pastBoss || oppDef.futureBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event || game.worldboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
-  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!oppDef.volcanoBoss || !!oppDef.hauntedBoss || !!oppDef.pirateBoss || !!oppDef.jungleBoss || (game.saga && !!Shared.SAGA[game.saga.ch - 1].boss) || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!oppDef.volcanoBoss || !!oppDef.hauntedBoss || !!oppDef.pirateBoss || !!oppDef.jungleBoss || !!oppDef.pastBoss || !!oppDef.futureBoss || (game.saga && !!Shared.SAGA[game.saga.ch - 1].boss) || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -4090,7 +4095,7 @@ const byId = (id) => document.getElementById(id);
 const holidayNow = () => (game.acct && game.acct.holiday) || null;
 // Vad som faller från himlen (snö, blomblad, löv...) under eventet, eller i en snöstorm.
 const EMBERS = { color: '#ff7a1a', size: 5, speed: -45 }; // glöd som stiger på Vulkanön
-const fallNow = () => (game.arena && game.arena.id === 'vulkanon' ? EMBERS : game.arena && game.arena.id === 'spokslottet' ? EXPLORE_WORLDS.haunted.fall : game.arena && game.arena.id === 'djungeln' ? EXPLORE_WORLDS.jungle.fall : game.weather === 'snow' ? { color: '#ffffff', size: 6, speed: 50 } : (holidayNow() && holidayNow().fall) || null);
+const fallNow = () => (game.arena && game.arena.id === 'vulkanon' ? EMBERS : game.arena && game.arena.id === 'spokslottet' ? EXPLORE_WORLDS.haunted.fall : game.arena && Object.values(EXPLORE_WORLDS).some((w) => w.arena === game.arena.id && w.fall) ? Object.values(EXPLORE_WORLDS).find((w) => w.arena === game.arena.id).fall : game.weather === 'snow' ? { color: '#ffffff', size: 6, speed: 50 } : (holidayNow() && holidayNow().fall) || null);
 
 // Jokerroboten heter "???" tills man döper den själv — och då bara för EN:s egen samling, inte
 // för en motståndares likadana robot (vars namn man inte känner till).
@@ -7216,7 +7221,7 @@ function showCarRace(message) {
   byId('carRace-status').textContent = message || '';
   const box = byId('carRace-body');
   box.replaceChildren();
-  box.append(el('p', 'hint', `Tre varv! Styr med A/D eller ←/→, gasa med W/↑ och bromsa med S/↓. Orange ramper = hopp, blå pilar = turbo. ${game.acct.carDone ? 'Dagens mynt har du redan fått — kör för rekordet!' : `Första racet i dag ger mynt: ${Shared.CAR_COINS.join(' / ')} beroende på plats.`}${game.acct.carBest ? ` Ditt rekord: ${game.acct.carBest} s.` : ''}`));
+  box.append(el('p', 'hint', `Tre varv! Styr med A/D eller ←/→, gasa med W/↑ och bromsa med S/↓. Orange ramper = hopp, blå pilar = turbo${carUp().nitro ? ', MELLANSLAG = nitro' : ''}. Trimma bilen i 🔧 Bilverkstaden! ${game.acct.carDone ? 'Dagens mynt har du redan fått — kör för rekordet!' : `Första racet i dag ger mynt: ${Shared.CAR_COINS.join(' / ')} beroende på plats.`}${game.acct.carBest ? ` Ditt rekord: ${game.acct.carBest} s.` : ''}`));
   const cv = el('canvas', 'carRace-canvas');
   cv.width = CAR_W;
   cv.height = CAR_H;
@@ -7231,6 +7236,8 @@ function showCarRace(message) {
     return { def, ai, x: start[0] - Math.cos(a0) * back + ox, y: start[1] - Math.sin(a0) * back + oy, a: a0, v: 0, idx: 0, lap: 0, prog: 0, jump: 0, boost: 0, lane: k, top: ai ? 182 + Math.random() * 26 : 0, done: 0 };
   };
   const cars = [mk(me, -20, 40, false), ...rivals.map((d, i) => mk(d, [20, -20, 20][i], [40, 80, 80][i], true))];
+  cars[0].nitro = [0, 2, 4][carUp().nitro]; // nitro från Bilverkstaden
+  cars[0].nitroHeld = true;
   cancelAnimationFrame(carRace && carRace.raf);
   carRace = { cv, c: cv.getContext('2d'), cars, me: cars[0], t: -3, fx: [], over: false, skids: [] };
   let last = performance.now();
@@ -7269,15 +7276,19 @@ function stepCarRace(dt) {
       const steer = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
       const gas = keys.KeyW || keys.ArrowUp;
       const brake = keys.KeyS || keys.ArrowDown;
-      if (!car.jump) car.a += steer * dt * (2.2 + 1.2 * Math.min(1, car.v / 200));
-      const top = car.boost ? 300 : 225;
+      const up = carUp();
+      if (!car.jump) car.a += steer * dt * (2.2 + 0.25 * up.tires + 1.2 * Math.min(1, car.v / 200));
+      const nitroKey = keys.Space || keys.KeyJ;
+      if (nitroKey && !car.nitroHeld && car.nitro > 0 && !car.boost) { car.nitro -= 1; car.boost = 1.4; R.fx.push({ x: car.x, y: car.y - 20, s: '🔥 NITRO!', t: 0.9, c: '#ff9a1a' }); Sound.dash && Sound.dash(); }
+      car.nitroHeld = nitroKey;
+      const top = (car.boost ? 300 : 225) * (1 + 0.07 * up.engine);
       if (gas) car.v += (top - car.v) * Math.min(1, dt * 1.6);
       else if (brake) car.v = Math.max(-60, car.v - 300 * dt);
       else car.v *= 1 - dt * 0.8;
       if (steer && car.v > 160 && !car.jump && Math.random() < 0.5) R.skids.push({ x: car.x, y: car.y, t: 2 });
     }
     // Utanför vägen: gräset bromsar (men inte i luften).
-    if (!car.jump && near.d > CAR_HALF + 6) car.v *= 1 - dt * 3;
+    if (!car.jump && near.d > CAR_HALF + 6) car.v *= 1 - dt * (car.ai ? 3 : 3 - 0.6 * carUp().tires);
     car.x += Math.cos(car.a) * car.v * dt;
     car.y += Math.sin(car.a) * car.v * dt;
     car.x = clamp(car.x, 10, CAR_W - 10);
@@ -7385,7 +7396,7 @@ function drawCarRace() {
   c.fillStyle = '#5a6478'; c.fillRect(0, 0, CAR_W, 14);
   for (let x = 4; x < CAR_W; x += 9) { c.fillStyle = ['#ff5ad1', '#ffd93d', '#3ee8ff', '#ffffff'][(x * 7) % 4]; c.fillRect(x, 3 + ((x + Math.floor(performance.now() / 200)) % 3), 5, 5); }
   // Bilarna (de i luften ritas sist, ovanpå).
-  for (const car of [...R.cars].sort((a, b) => a.jump - b.jump)) drawCarTop(c, car, car.def.color, car.def.accent, car.def.eye);
+  for (const car of [...R.cars].sort((a, b) => a.jump - b.jump)) drawCarTop(c, car, car.ai ? car.def.color : carUp().color || car.def.color, car.def.accent, car.def.eye);
   for (const f of R.fx) { c.globalAlpha = Math.min(1, f.t * 2); c.fillStyle = f.c; c.font = 'bold 22px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(f.s, f.x, f.y - (1 - f.t) * 20); }
   c.globalAlpha = 1;
   // Placering, varv och tid.
@@ -7396,7 +7407,7 @@ function drawCarRace() {
   c.fillStyle = '#fff';
   c.font = 'bold 20px system-ui, sans-serif';
   c.textAlign = 'center';
-  c.fillText(`Plats ${pos}/4   Varv ${Math.min(CAR_LAPS, Math.max(1, R.me.lap + 1))}/${CAR_LAPS}   ⏱ ${Math.max(0, R.me.done || R.t).toFixed(1)} s`, CAR_W / 2, 43);
+  c.fillText(`Plats ${pos}/4   Varv ${Math.min(CAR_LAPS, Math.max(1, R.me.lap + 1))}/${CAR_LAPS}   ⏱ ${Math.max(0, R.me.done || R.t).toFixed(1)} s${R.me.nitro ? `   🔥×${R.me.nitro}` : ''}`, CAR_W / 2, 43);
   if (R.t < 0) { c.fillStyle = '#ffd93d'; c.font = 'bold 110px system-ui, sans-serif'; c.fillText(String(Math.ceil(-R.t)), CAR_W / 2, CAR_H / 2 + 40); }
   else if (R.t < 0.8) { c.fillStyle = '#7dff8a'; c.font = 'bold 110px system-ui, sans-serif'; c.fillText('KÖR!', CAR_W / 2, CAR_H / 2 + 40); }
 }
@@ -7656,6 +7667,7 @@ const WORLD_LIST = [
   { id: 'volcano', name: 'Vulkanön', icon: '🌋', bg: 'linear-gradient(135deg,#3a0a04,#ff5a1a)', desc: 'Lavamonster, eldstormar och Vulkandraken.', flag: 'volcano', go: () => showVolcano() },
   { id: 'haunted', name: 'Spökslottet', icon: '👻', bg: 'linear-gradient(135deg,#0a0612,#9a6aff)', desc: 'Spöken släcker ljuset. Spökkungen väntar!', flag: 'haunted', go: () => showHaunted(), isNew: true },
   { id: 'jungle', name: 'Dinodjungeln', icon: '🦖', bg: 'linear-gradient(135deg,#0e2a14,#6ac83a)', desc: 'Dinosaurierobotar bland jätteträden — och T-Rexus!', flag: 'jungle', go: () => showExploreWorld('jungle'), isNew: true },
+  { id: 'time', name: 'Tidsmaskinen', icon: '⏳', bg: 'linear-gradient(135deg,#2a1a3a,#3ee8ff)', desc: 'Res till riddartiden eller till framtiden!', go: () => showTimeMachine(), isNew: true },
   { id: 'island', name: 'Skattön', icon: '🏝', bg: 'linear-gradient(135deg,#1a6a8a,#e8c870)', desc: 'Piratkarta, skattgrävning och Kapten Järnskägg.', flag: 'pirate', go: () => showIsland(), isNew: true },
 ];
 function showPortal() {
@@ -7686,6 +7698,8 @@ const EXPLORE_WORLDS = {
   volcano: { arena: 'vulkanon', monster: 'volcanoMonster', boss: 'volcanoBoss', icon: '🌋', intro: 'Välkommen till Vulkanön! Marken är het. Vulkandraken väntar längst in.', fall: { color: '#ff7a1a', size: 5, speed: -45 } },
   haunted: { arena: 'spokslottet', monster: 'hauntedMonster', boss: 'hauntedBoss', icon: '👻', intro: 'Dörren slår igen bakom dig ... Välkommen till Spökslottet. Spökkungen sitter på sin tron längst in.', fall: { color: '#b388ff', size: 4, speed: 25 } },
   jungle: { arena: 'djungeln', monster: 'jungleMonster', boss: 'jungleBoss', icon: '🦖', intro: 'Marken skakar ... Välkommen till Dinodjungeln! T-Rexus väntar längst in bland jätteträden.', fall: { color: '#7dff8a', size: 5, speed: 30 } },
+  past: { arena: 'riddarborgen', monster: 'pastMonster', boss: 'pastBoss', icon: '🏰', intro: 'Tidsmaskinen landar med en smäll ... Du är i Riddartiden! Svarta riddaren väntar längst in i borgen.', fall: { color: '#ffd93d', size: 3, speed: 20 } },
+  future: { arena: 'framtidsstaden', monster: 'futureMonster', boss: 'futureBoss', icon: '🌆', intro: 'Bzzzt! Välkommen till Framtidsstaden. Omega-AI styr allt härifrån — stoppa den!', fall: { color: '#3ee8ff', size: 3, speed: -60 } },
   pirate: { arena: 'skatton', monster: 'pirateMonster', boss: 'pirateBoss', icon: '🏴‍☠️', intro: 'Piraterna har sett dig! Besegra dem — Kapten Järnskägg väntar vid sitt skepp.', fall: null },
 };
 const worldOf = (def) => Object.keys(EXPLORE_WORLDS).find((k) => def && def[EXPLORE_WORLDS[k].monster]) || null;
@@ -7805,6 +7819,7 @@ function eggStations() {
   return Shared.eggsFor(todayStr()).filter((i) => !found.includes(i)).map((i) => ({ id: 'egg', egg: i, name: 'Drakägg!', emoji: '🥚', color: '#ffe066', x: Shared.EGG_SPOTS[i][0], z: Shared.EGG_SPOTS[i][1], noPortal: true }));
 }
 async function takeEgg() {
+  byId('explore-bar').hidden = false;
   const p = game.hub.player;
   const st = eggStations().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   if (!st) return;
@@ -8299,9 +8314,10 @@ function showHall(id) {
       game.phase = 'hub';
       showScreen(null);
       byId('explore-bar').hidden = false;
+      game.stationBlocked = false;
       enterStation(room.id);
-      // Låst rum (t.ex. tornet på för låg nivå): enterStation gömmer aldrig raden då, så stanna i huset.
-      if (!byId('explore-bar').hidden) { showHall(id); byId('hall-msg').textContent = byId('explore-hint').textContent; }
+      // Låst rum (t.ex. tornet på för låg nivå): stanna i huset och visa varför.
+      if (game.stationBlocked) { showHall(id); byId('hall-msg').textContent = byId('explore-hint').textContent; }
     });
     grid.append(card);
   }
@@ -8963,6 +8979,146 @@ function showDetective(message) {
   if (d.solved) box.append(el('p', 'xmas-count', '✅ Dagens fall är löst! Nytt mysterium i morgon.'));
 }
 byId('btn-detective-back').addEventListener('click', showHub);
+
+// ---------- Bilverkstaden ----------
+const carUp = () => (game.acct && game.acct.car) || { engine: 0, tires: 0, nitro: 0, color: null };
+function showCarShop(message) {
+  if (!game.acct) return;
+  game.phase = 'carshop';
+  showScreen('carshop');
+  byId('carshop-status').textContent = message || '';
+  const box = byId('carshop-body');
+  box.replaceChildren();
+  const def = myDef(robotById[game.selectedId]);
+  const car = carUp();
+  // Bilen uppifrån, stor, i sin lack.
+  const cv = el('canvas', 'carshop-canvas');
+  cv.width = 360;
+  cv.height = 180;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#2a2e36'; c.fillRect(0, 0, 360, 180);
+  c.strokeStyle = 'rgba(255,217,61,0.5)'; c.setLineDash([14, 10]); c.lineWidth = 3; c.strokeRect(40, 30, 280, 120); c.setLineDash([]);
+  c.save(); c.translate(180, 90); c.scale(4, 4);
+  drawCarTop(c, { x: 0, y: 0, a: 0, jump: 0, boost: car.nitro ? 1 : 0 }, car.color || def.color, def.accent, def.eye);
+  c.restore();
+  box.append(cv);
+  box.append(el('p', 'hint', 'Trimma bilen så går den fortare på Racerbanan! Lacken syns också när du kör bil i staden (B).'));
+  const list = el('div', 'shop-list');
+  for (const part of Shared.CAR_PARTS) {
+    const lvl = car[part.id];
+    const max = part.costs.length;
+    const row = el('div', `shop-item${lvl >= max ? ' owned' : ''}`);
+    const info = el('div', 'shop-info');
+    info.append(el('div', 'name', `${part.icon} ${part.name}  ${'■'.repeat(lvl)}${'□'.repeat(max - lvl)}`), el('div', 'stats', part.desc));
+    row.append(info, worldButton(lvl >= max ? '✅ Max' : `Uppgradera · ${part.costs[lvl]} 🪙`, async () => {
+      try { applyAcct((await net.carPart(part.id)).acct); Sound.quest && Sound.quest(); showCarShop(`🔧 ${part.name} nivå ${lvl + 1}! Brum brum!`); } catch (e) { showCarShop(e.message); }
+    }, { disabled: lvl >= max || (game.acct.coins || 0) < part.costs[lvl] }));
+    list.append(row);
+  }
+  box.append(list);
+  box.append(el('p', 'quests-title', `🎨 Lacka om (${Shared.CAR_PAINT_COST} 🪙)`));
+  const swatches = el('div', 'swatches');
+  for (const color of Shared.CAR_COLORS) {
+    const b = el('button', `swatch${car.color === color ? ' on' : ''}`);
+    b.type = 'button';
+    b.style.background = color;
+    b.title = color;
+    b.disabled = car.color === color || (game.acct.coins || 0) < Shared.CAR_PAINT_COST;
+    b.addEventListener('click', async () => {
+      try { applyAcct((await net.carPaint(color)).acct); Sound.coin && Sound.coin(); showCarShop('🎨 Ny lack — snyggt!'); } catch (e) { showCarShop(e.message); }
+    });
+    swatches.append(b);
+  }
+  box.append(swatches);
+  box.append(worldButton('🏎 Provkör på Racerbanan', () => showCarRace()));
+}
+byId('btn-carshop-back').addEventListener('click', showHub);
+
+// ---------- Kurragömma ----------
+// Sex robotar gömmer sig bakom buskar runt om i staden. Hitta dem (gå fram och tryck MELLANSLAG)
+// innan tiden tar slut. Varmt/kallt visar hur nära den närmaste är.
+const HIDE_N = 6;
+const HIDE_SECS = 120;
+function startHide() {
+  if (!game.hub) return;
+  const pool = ROBOTS.filter((r) => !Shared.isLimited(r) && !r.monster && r.rarity !== 'divine');
+  const spots = [];
+  while (spots.length < HIDE_N) {
+    const x = 120 + Math.random() * (HUB_W - 240);
+    const z = (Math.random() < 0.5 ? -1 : 1) * (185 + Math.random() * 30);
+    if (spots.some((s) => Math.abs(s.x - x) < 300)) continue;
+    if (Math.abs(x - game.hub.player.x) < 400) continue;
+    spots.push({ id: 'hider', hider: spots.length, name: 'Någon gömmer sig här ...', emoji: '👀', color: '#7dff8a', x, z, noPortal: true, def: pool[Math.floor(Math.random() * pool.length)], found: false });
+  }
+  game.hide = { spots, t: HIDE_SECS, found: 0, over: false };
+  game.phase = 'hub';
+  showScreen(null);
+  byId('explore-bar').hidden = false;
+  byId('hide-bar').hidden = false;
+  celebrate('🙈 KURRAGÖMMA!', `${HIDE_N} robotar har gömt sig i staden. Leta bakom buskarna!`, false);
+}
+function hideStations() {
+  return game.hide && !game.hide.over ? game.hide.spots.filter((s) => !s.found) : [];
+}
+function findHider() {
+  byId('explore-bar').hidden = false;
+  const h = game.hide;
+  if (!h || h.over) return;
+  const p = game.hub.player;
+  const s = hideStations().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+  if (!s) return;
+  s.found = true;
+  h.found += 1;
+  sparks(s.x, FLOOR - 40, '#7dff8a', 26, s.z);
+  Sound.coin && Sound.coin();
+  byId('explore-hint').textContent = `🙈 Hittad! Det var ${s.def.name}. ${h.found < HIDE_N ? `${HIDE_N - h.found} kvar!` : ''}`;
+  if (h.found >= HIDE_N) endHide();
+}
+function updateHide(dt) {
+  const h = game.hide;
+  if (!h || h.over) return;
+  h.t -= dt;
+  byId('hide-bar').hidden = false;
+  const p = game.hub.player;
+  const left = hideStations();
+  const d = Math.min(...left.map((s) => Math.hypot(s.x - p.x, s.z - p.z)));
+  const heat = d < 200 ? '🔥🔥 JÄTTEVARMT!' : d < 500 ? '🔥 Varmt' : d < 1100 ? '🌤 Ljummet' : '❄ Kallt';
+  byId('hide-bar').textContent = `🙈 Kurragömma · ${h.found}/${HIDE_N} hittade · ⏱ ${Math.max(0, Math.ceil(h.t))} s · ${heat}`;
+  if (h.t <= 0) endHide();
+}
+function endHide() {
+  const h = game.hide;
+  h.over = true;
+  const all = h.found >= HIDE_N;
+  const score = h.found * 100 + (all ? Math.round(Math.max(0, h.t)) * 10 : 0);
+  byId('hide-bar').textContent = all ? `🎉 Alla hittade med ${Math.ceil(h.t)} s kvar!` : `⏱ Tiden är ute — du hittade ${h.found} av ${HIDE_N}.`;
+  if (all) celebrate('🙈 ALLA HITTADE!', `${score} poäng!`, true);
+  reportScore('hide', score, 'explore-hint', '🙈 Kurragömma:');
+  setTimeout(() => { if (game.hide === h) { game.hide = null; byId('hide-bar').hidden = true; } }, 5000);
+}
+
+// ---------- Tidsmaskinen ----------
+function showTimeMachine() {
+  game.phase = 'portal';
+  showScreen('portal');
+  byId('portal-status').textContent = '';
+  const box = byId('portal-body');
+  box.replaceChildren(el('div', 'time-warp', '⏳'), el('p', 'hint', 'Tidsmaskinen surrar ... Vart vill du resa? Varje tid har egna monster, en boss och egna robotar. Tidsväktaren kan dyka upp i båda!'));
+  const grid = el('div', 'portal-grid');
+  for (const [key, icon, name, desc, flag, bg] of [
+    ['past', '🏰', 'Riddartiden', 'Bågskyttar, katapulter och Svarta riddaren i borgen.', 'past', 'linear-gradient(135deg,#2a1a3a,#c8a040)'],
+    ['future', '🌆', 'Framtidsstaden', 'Drönare, cyborger och Omega-AI. Lägre tyngdkraft!', 'future', 'linear-gradient(135deg,#02040e,#ff3ee8)'],
+  ]) {
+    const card = el('button', 'portal-card');
+    card.type = 'button';
+    card.style.background = bg;
+    const robots = ROBOTS.filter((r) => r[flag]);
+    card.append(el('div', 'portal-icon', icon), el('div', 'portal-name', name), el('div', 'portal-desc', desc), el('div', 'portal-have', `🤖 ${robots.filter((r) => invCount(r.id) > 0).length}/${robots.length} robotar`));
+    card.addEventListener('click', () => { game.fromPortal = true; showExploreWorld(key); });
+    grid.append(card);
+  }
+  box.append(grid, worldButton('🌀 Tillbaka till alla världar', showPortal, { secondary: true }));
+}
 
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
@@ -9738,6 +9894,8 @@ const STATIONS = [
   { id: 'maze', name: 'Labyrinten', emoji: '🌀', color: '#b388ff', x: 3450, z: 120, hall: 'hall-games' },
   // Tunnelbanan: en station i slutet av varje kvarter.
   ...[610, 1510, 2210, 2910, 3460, 4060].map((x) => ({ id: 'metro', name: 'Tunnelbanan', emoji: '🚇', color: '#4a7aff', x, z: 0 })),
+  { id: 'carshop', name: 'Bilverkstaden', emoji: '🔧', color: '#ff9a1a', x: 3150, z: 120 },
+  { id: 'hide', name: 'Kurragömma', emoji: '🙈', color: '#7dff8a', x: 3300, z: -120, hall: 'hall-games', isNew: true },
   { id: 'garden', name: 'Robotträdgården', emoji: '🌻', color: '#7dff8a', x: 600, z: 120 },
   { id: 'football', name: 'Fotbollsplanen', emoji: '⚽', color: '#ffffff', x: 1300, z: 120 },
   { id: 'police', name: 'Polisstationen', emoji: '🚓', color: '#3a7aff', x: 2050, z: 120 },
@@ -9759,9 +9917,12 @@ function hubStations() {
     Object.assign(st, { name: h.place, emoji: h.emoji, color: h.color });
     STATION_HINT.holiday = `${h.gifts} och ${robotById[h.boss].name}`;
   }
-  return [...STATIONS.filter((x) => (!x.holiday || h) && !x.hall), ...ufoStations(), ...eggStations()];
+  return [...STATIONS.filter((x) => (!x.holiday || h) && !x.hall), ...ufoStations(), ...eggStations(), ...hideStations()];
 }
 const STATION_HINT = {
+  carshop: 'trimma motorn, däcken och nitron — och lacka om bilen',
+  hide: 'kurragömma — robotar gömmer sig i hela staden',
+  hider: 'titta bakom busken',
   garden: 'plantera frön som växer på riktigt',
   football: 'fotboll mot en datorrobot',
   police: 'var polis eller tjuv i stadens gator',
@@ -9773,7 +9934,7 @@ const STATION_HINT = {
   'hall-market': 'handlaren, lyckohjulet, kodmaskinen, robotbanken och quizet',
   'hall-adventure': 'detektivbyrån, berättelsen, äventyrsboken, världskartan och skattkartan',
   'hall-workshop': 'evolutionslabbet, smedjan, kläckeriet och robotlabbet',
-  'hall-games': 'rymdstationen, minispel, kortspelet, labyrinten, banbyggaren och olympiaden',
+  'hall-games': 'kurragömma, rymdstationen, minispel, kortspelet, labyrinten, banbyggaren och olympiaden',
   arena: 'vanlig match, insatsmatch, lagstrid eller träning',
   garage: 'välj vilken robot du spelar med',
   boxes: 'öppna lådor och hämta den dagliga',
@@ -9978,6 +10139,7 @@ function updateHub(dt) {
   }
   if (near && near.secret && hub.near && hub.near.secret === near.secret) near = hub.near;
   updateHubPet(dt);
+  updateHide(dt);
   if (near !== hub.near) {
     const def = near && near.f && near.f.def;
     byId('explore-hint').textContent = near && near.secret ? `🚪 Psst... en HEMLIG DÖRR! MELLANSLAG/J: Gå in`
@@ -10017,7 +10179,7 @@ function towerProgress(id) {
 }
 
 function enterStation(id) {
-  const blocked = (msg) => { byId('explore-hint').textContent = msg; };
+  const blocked = (msg) => { byId('explore-hint').textContent = msg; game.stationBlocked = true; };
   if (id === 'friend' && !roomCap) { blocked('Vänmatcher går inte att spela här just nu.'); return; }
   if (id === 'tower' && game.acct.level < Shared.TOWER_LEVEL) {
     blocked(`🗼 Utmaningstornet öppnar på nivå ${Shared.TOWER_LEVEL} — du är nivå ${game.acct.level}.`);
@@ -10058,6 +10220,9 @@ function enterStation(id) {
     case 'evolab': showEvolab(); break;
     case 'pethome': showPetHome(); break;
     case 'portal': showPortal(); break;
+    case 'carshop': showCarShop(); break;
+    case 'hide': startHide(); break;
+    case 'hider': findHider(); break;
     case 'garden': showGarden(); break;
     case 'football': showFootball(); break;
     case 'police': showPolice(); break;
@@ -10170,7 +10335,7 @@ function showTravel() {
     const here = p.x >= d.from && p.x < d.to;
     group.append(el('p', 'quests-title', `${d.name}${here ? ' — du är här' : ''}`), el('p', 'hint', d.desc));
     const buttons = el('div', 'buttons');
-    for (const st of hubStations().filter((x) => x.x >= d.from && x.x < d.to && x.id !== 'metro' && x.id !== 'ufo' && x.id !== 'egg')) {
+    for (const st of hubStations().filter((x) => x.x >= d.from && x.x < d.to && x.id !== 'metro' && x.id !== 'ufo' && x.id !== 'egg' && x.id !== 'hider')) {
       const b = worldButton(`${st.emoji} ${st.name}`, () => travelTo(st), { secondary: true });
       b.style.borderColor = st.color;
       b.title = STATION_HINT[st.id] || '';
@@ -12307,7 +12472,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);

@@ -985,6 +985,91 @@
       scale: 1.65, hp: 205, speed: 235, punch: 15,
       special: { type: 'quake', name: 'Jätteskalv', dmg: 28, desc: 'Stampar så att marken spricker.' },
     },
+    // ---- Tidsmaskinens robotar ----
+    // past: true → finns bara i Riddartiden, future: true → bara i Framtidsstaden (Tidsmaskinen i
+    // Världsporten). Tidsväktaren finns i båda.
+    {
+      id: 'vapendragaren', name: 'Vapendragaren', rarity: 'rare', past: true, types: ['strid', 'stål'],
+      color: '#9aa0a8', accent: '#3a5aaa', eye: '#ffd93d', head: 'box', extra: 'shield',
+      scale: 1, hp: 112, speed: 245, punch: 9,
+      special: { type: 'flurry', name: 'Svärdsdans', dmg: 22, desc: 'En snabb serie svärdshugg.' },
+    },
+    {
+      id: 'riddarbot', name: 'Riddarboten', rarity: 'epic', past: true, types: ['stål', 'strid'],
+      color: '#c8ccd4', accent: '#aa1a2a', eye: '#7dfff0', head: 'hood', extra: 'cape',
+      scale: 1.1, hp: 130, speed: 225, punch: 11,
+      passive: { type: 'steadfast', name: 'Rustning', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
+      special: { type: 'dash', name: 'Lansstöt', dmg: 27, desc: 'Sänker lansen och stormar fram.' },
+    },
+    {
+      id: 'trollkarlen', name: 'Trollkarlen', rarity: 'legendary', past: true, types: ['psykisk', 'eld'],
+      color: '#3a2a7a', accent: '#ffd93d', eye: '#ff7af0', head: 'hood', extra: 'cape',
+      scale: 1.05, hp: 120, speed: 240, punch: 9,
+      special: { type: 'meteor', name: 'Eldregn', dmg: 30, desc: 'Trollar ner ett klot av eld från himlen.' },
+    },
+    {
+      id: 'laserbot', name: 'Laserboten', rarity: 'rare', future: true, types: ['elektrisk'],
+      color: '#e8f0ff', accent: '#3ee8ff', eye: '#3ee8ff', head: 'round', extra: 'antenna',
+      scale: 0.95, hp: 104, speed: 265, punch: 8,
+      special: { type: 'beam', name: 'Laserstråle', dmg: 26, desc: 'En rak, blå laserstråle.' },
+    },
+    {
+      id: 'hoverbot', name: 'Svävboten', rarity: 'epic', future: true, types: ['flygande', 'elektrisk'],
+      color: '#2a2e3a', accent: '#ff3ee8', eye: '#ff3ee8', head: 'dome', extra: 'jet',
+      scale: 1, hp: 122, speed: 270, punch: 10,
+      passive: { type: 'doublejump', name: 'Svävmotor', desc: 'Kan hoppa en gång till i luften.' },
+      special: { type: 'rockets', name: 'Minimissiler', dmg: 8, desc: 'Fem små missiler slår ner runt motståndaren.' },
+    },
+    {
+      id: 'kvantbot', name: 'Kvantboten', rarity: 'legendary', future: true, types: ['psykisk', 'stål'],
+      color: '#1a1a2a', accent: '#7dfff0', eye: '#ffffff', head: 'cyclops', extra: 'shoulders',
+      scale: 1.1, hp: 128, speed: 255, punch: 11,
+      special: { type: 'teleport', name: 'Kvanthopp', dmg: 24, desc: 'Försvinner och dyker upp bakom motståndaren.' },
+    },
+    {
+      id: 'tidsvaktaren', name: 'Tidsväktaren', rarity: 'divine', past: true, future: true, types: ['psykisk', 'stål'],
+      color: '#e8d27a', accent: '#3a2a7a', eye: '#7dfff0', head: 'crown', extra: 'cape',
+      scale: 1.25, hp: 140, speed: 255, punch: 12,
+      passive: { type: 'rewind', name: 'Tidsvirvel', desc: 'En gång per match, när HP blir lågt, spolas tiden tillbaka och HP blir som för fyra sekunder sedan.' },
+      special: { type: 'timestop', name: 'Stoppa tiden', dmg: 9, desc: 'Ett jättelikt urverk under motståndaren där tiden går långsamt och varje tick gör ont.' },
+    },
+    // ---- Tidsmaskinens monster ----
+    {
+      id: 'bagskytt', name: 'Bågskytten', rarity: 'monster', monster: true, pastMonster: true, types: ['strid', 'gräs'],
+      color: '#4a6a2a', accent: '#8a5a2a', eye: '#ffffff', head: 'hood', extra: 'none',
+      scale: 1, hp: 110, speed: 250, punch: 9,
+      special: { type: 'snipe', name: 'Pilskott', dmg: 34, desc: 'Siktar noga, sedan flyger pilen.' },
+    },
+    {
+      id: 'katapultbot', name: 'Katapulten', rarity: 'monster', monster: true, pastMonster: true, types: ['sten'],
+      color: '#7a5a3a', accent: '#5a5a5a', eye: '#ff7a1a', head: 'box', extra: 'cannon',
+      scale: 1.15, hp: 126, speed: 195, punch: 11,
+      special: { type: 'lob', name: 'Stenkast', dmg: 28, desc: 'Slungar en tung sten i en båge.' },
+    },
+    {
+      id: 'svartriddaren', name: 'Svarta riddaren', rarity: 'monster', monster: true, pastMonster: true, pastBoss: true, types: ['mörk', 'stål'],
+      color: '#1a1a22', accent: '#aa1a2a', eye: '#ff3b3b', head: 'horn', extra: 'cape',
+      scale: 1.55, hp: 200, speed: 235, punch: 14,
+      special: { type: 'flurry', name: 'Svarta svärdet', dmg: 26, desc: 'En storm av tunga svärdshugg.' },
+    },
+    {
+      id: 'dronare', name: 'Drönaren', rarity: 'monster', monster: true, futureMonster: true, types: ['elektrisk', 'flygande'],
+      color: '#5a6070', accent: '#ff3b3b', eye: '#ff3b3b', head: 'round', extra: 'jet',
+      scale: 0.95, hp: 108, speed: 275, punch: 8,
+      special: { type: 'spread', name: 'Laserkaskad', dmg: 9, desc: 'Skjuter lasrar i en solfjäder.' },
+    },
+    {
+      id: 'cyborgvakt', name: 'Cyborgvakten', rarity: 'monster', monster: true, futureMonster: true, types: ['stål', 'elektrisk'],
+      color: '#3a4a5a', accent: '#3ee8ff', eye: '#3ee8ff', head: 'cyclops', extra: 'shoulders',
+      scale: 1.1, hp: 126, speed: 225, punch: 11,
+      special: { type: 'dash', name: 'Pansarrusning', dmg: 24, desc: 'Rusar fram med pansaret först.' },
+    },
+    {
+      id: 'omega', name: 'Omega-AI', rarity: 'monster', monster: true, futureMonster: true, futureBoss: true, types: ['elektrisk', 'psykisk'],
+      color: '#0a0a14', accent: '#3ee8ff', eye: '#ff3ee8', head: 'crown', extra: 'shoulders',
+      scale: 1.6, hp: 205, speed: 240, punch: 14,
+      special: { type: 'beam', name: 'Omegastrålen', dmg: 30, desc: 'En jättelik stråle rakt fram.' },
+    },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
     // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
@@ -1745,9 +1830,9 @@
   // Robotar som bara finns på ett ställe (event, natten, havet, månen, Vulkanön, Spökslottet,
   // Skattön, vädret, drakäggen): aldrig i lådor, hos Handlaren eller som slumpad motståndare,
   // och de syns inte i garaget förrän man har dem.
-  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden));
+  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future));
   // Monster som bor i en egen värld (inte i Monstervärlden eller grottan).
-  const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster));
+  const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster));
   // Robotbygget: ens egen robot, ihopsatt av delar från tre robotar man äger (se byggeDef).
   // Den står med flit INTE i ROBOTS, så den hamnar aldrig i lådor, på gatan, i tornet eller som
   // motståndare — men den går att äga (inv.bygge) och spela med som vilken robot som helst.
@@ -2299,6 +2384,28 @@
         { x: 660, z: -140, w: 50, d: 50, h: 30, kind: 'spring' },
       ],
     },
+    // Riddartiden: borggården med torn (pelare) och lådor.
+    {
+      id: 'riddarborgen', name: 'Riddarborgen', hint: 'Riddartiden — borggården för länge sedan!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1,
+      sky: '#2a1a3a', ground: '#4a4238', line: '#ffd93d',
+      obstacles: [
+        { x: 160, z: -150, w: 80, d: 80, h: 240, kind: 'pillar' },
+        { x: 820, z: -150, w: 80, d: 80, h: 240, kind: 'pillar' },
+        { x: 480, z: 130, w: 90, d: 60, h: 50, kind: 'crate' },
+      ],
+    },
+    // Framtidsstaden: neon, lite lägre tyngdkraft och studsplattor.
+    {
+      id: 'framtidsstaden', name: 'Framtidsstaden', hint: 'Framtiden — lägre tyngdkraft och neon överallt!', monster: true,
+      gravityMul: 0.85, speedMul: 1.05, dmgMul: 1,
+      sky: '#02040e', ground: '#0a0f1e', line: '#ff3ee8',
+      obstacles: [
+        { x: 260, z: 0, w: 60, d: 60, h: 30, kind: 'spring' },
+        { x: 720, z: 0, w: 60, d: 60, h: 30, kind: 'spring' },
+        { x: 490, z: -150, w: 60, d: 60, h: 200, kind: 'pillar' },
+      ],
+    },
     // Skattön: sand, palmer (pelare) och en tidvattenpöl.
     {
       id: 'skatton', name: 'Skattön', hint: 'På Skattön — mjuk sand och piraternas kistor!', monster: true,
@@ -2614,6 +2721,7 @@
       if (raw.dig && isDay(raw.dig.day) && Array.isArray(raw.dig.holes)) acct.dig = { day: raw.dig.day, holes: raw.dig.holes.filter((h) => Array.isArray(h) && h.length === 2).map(([a, b]) => [clampInt(a, ISLAND_W - 1), clampInt(b, ISLAND_H - 1)]).slice(0, DIG_TRIES), found: raw.dig.found === true };
       if (raw.nmarket && isDay(raw.nmarket.key) && Array.isArray(raw.nmarket.bought)) acct.nmarket = { key: raw.nmarket.key, bought: raw.nmarket.bought.filter((x) => NIGHT_ITEMS.some((i) => i.id === x)), rolls: clampInt(raw.nmarket.rolls, NIGHT_ROLLS) };
       if (isDay(raw.waterDay)) acct.waterDay = raw.waterDay;
+      if (raw.car && typeof raw.car === 'object') acct.car = { engine: clampInt(raw.car.engine, 3), tires: clampInt(raw.car.tires, 3), nitro: clampInt(raw.car.nitro, 2), color: CAR_COLORS.includes(raw.car.color) ? raw.car.color : null };
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -3209,7 +3317,7 @@
   // Racerbanan: tre varv mot datorbilar. Första gången varje dag man kör i mål får man mynt
   // (mer för bättre placering); bästa tiden sparas.
   const CAR_COINS = [80, 50, 30, 20];
-  const CAR_MIN_SECS = 15;
+  const CAR_MIN_SECS = 12; // med fullt trimmad bil går det fortare
   function finishCarRace(acct, today, place, secs) {
     if (!isDay(today)) return { error: 'Inget datum.' };
     const p = Math.max(1, Math.min(4, Math.floor(Number(place)) || 4));
@@ -3221,6 +3329,38 @@
     if (acct.carDay !== today) { acct.carDay = today; coins = addCoins(acct, CAR_COINS[p - 1]); }
     if (p === 1) { ensureStats(acct); acct.stats.carWins += 1; }
     return { place: p, secs: t, best, coins };
+  }
+
+  // ---------- Bilverkstaden ----------
+  // Delar till robotbilen: motor (topfart), däck (styrning och grepp) och nitro (extra turbo i
+  // racet). Bilen kan också lackas om.
+  const CAR_PARTS = [
+    { id: 'engine', icon: '⚙', name: 'Motor', costs: [100, 200, 350], desc: 'Högre toppfart.' },
+    { id: 'tires', icon: '🛞', name: 'Däck', costs: [80, 160, 280], desc: 'Svänger skarpare och bromsas mindre i gräset.' },
+    { id: 'nitro', icon: '🔥', name: 'Nitro', costs: [150, 300], desc: 'Tryck MELLANSLAG i racet för en extra turbo (2 eller 4 per race).' },
+  ];
+  const CAR_COLORS = ['#ff3b3b', '#ff9a1a', '#ffd93d', '#3ae87a', '#3ee8ff', '#3a6aff', '#b388ff', '#ff5ad1', '#f4f4f4', '#22252c'];
+  const CAR_PAINT_COST = 30;
+  function carView(acct) { const c = acct.car || {}; return { engine: c.engine || 0, tires: c.tires || 0, nitro: c.nitro || 0, color: c.color || null }; }
+  function buyCarPart(acct, id) {
+    const part = CAR_PARTS.find((p) => p.id === id);
+    if (!part) return { error: 'Den delen finns inte.' };
+    const car = carView(acct);
+    const lvl = car[id];
+    if (lvl >= part.costs.length) return { error: `${part.name} är redan max!` };
+    const cost = part.costs[lvl];
+    if ((acct.coins || 0) < cost) return { error: `Du behöver ${cost - (acct.coins || 0)} mynt till.` };
+    acct.coins -= cost;
+    car[id] = lvl + 1;
+    acct.car = car;
+    return { part: id, level: lvl + 1 };
+  }
+  function paintCar(acct, color) {
+    if (!CAR_COLORS.includes(color)) return { error: 'Den färgen finns inte.' };
+    if ((acct.coins || 0) < CAR_PAINT_COST) return { error: `Det kostar ${CAR_PAINT_COST} mynt att lacka om.` };
+    acct.coins -= CAR_PAINT_COST;
+    acct.car = { ...carView(acct), color };
+    return { color };
   }
 
   // ---------- Vattenlandet ----------
@@ -3379,6 +3519,8 @@
     { monster: 'hauntedMonster', boss: 'hauntedBoss', robot: 'haunted', chance: 0.12, bossChance: 0.4, stat: 'hauntedBoss' },
     { monster: 'pirateMonster', boss: 'pirateBoss', robot: 'pirate', chance: 0.15, bossChance: 0.45, stat: 'pirateBoss' },
     { monster: 'jungleMonster', boss: 'jungleBoss', robot: 'jungle', chance: 0.12, bossChance: 0.4, stat: 'jungleBoss' },
+    { monster: 'pastMonster', boss: 'pastBoss', robot: 'past', chance: 0.12, bossChance: 0.4, stat: 'pastBoss' },
+    { monster: 'futureMonster', boss: 'futureBoss', robot: 'future', chance: 0.12, bossChance: 0.4, stat: 'futureBoss' },
   ];
   function pickWorldRobot(flag, rng, boss) {
     const list = ROBOTS.filter((r) => r[flag] && (!boss || r.rarity === 'legendary' || r.rarity === 'divine'));
@@ -3442,6 +3584,7 @@
     police: { max: 60, div: 6, cap: 3000 }, // 60 per fångad tjuv
     thief: { max: 60, div: 5, cap: 3000 }, // 30 per myntsäck
     space: { max: 70, div: 25, cap: 20000 },
+    hide: { max: 60, div: 10, cap: 1500 }, // 100 per hittad robot + tidsbonus om man hittar alla
   };
   function finishScoreGame(acct, today, id, score) {
     const g = SCORE_GAMES[id];
@@ -4673,6 +4816,7 @@
     { id: 'pirate', icon: '🏴‍☠️', name: 'Piratjägare', desc: 'Besegra Kapten Järnskägg på Skattön.', check: (a) => a.stats.pirateBoss >= 1 },
     { id: 'hatch', icon: '🐲', name: 'Drakmamma', desc: 'Kläck en drake ur ett drakägg.', check: (a) => a.stats.hatched >= 1 },
     { id: 'jungle', icon: '🦖', name: 'Dinojägare', desc: 'Besegra T-Rexus i Dinodjungeln.', check: (a) => a.stats.jungleBoss >= 1 },
+    { id: 'time', icon: '⏳', name: 'Tidsresenären', desc: 'Besegra både Svarta riddaren och Omega-AI.', check: (a) => a.stats.pastBoss >= 1 && a.stats.futureBoss >= 1 },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -4691,7 +4835,7 @@
     { id: 'worldboss', icon: '🌋', name: 'Världsräddare', desc: 'Var med och fäll en världsboss.', check: (a) => a.stats.worldBosses >= 1 },
   ];
   const MEDAL_IDS = new Set(MEDALS.map((m) => m.id));
-  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder', 'raids', 'volcanoBoss', 'carWins', 'ufos', 'hauntedBoss', 'pirateBoss', 'hatched', 'jungleBoss', 'harvests', 'solved'];
+  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder', 'raids', 'volcanoBoss', 'carWins', 'ufos', 'hauntedBoss', 'pirateBoss', 'hatched', 'jungleBoss', 'harvests', 'solved', 'pastBoss', 'futureBoss'];
 
   function ensureStats(acct) {
     acct.medals = acct.medals || [];
@@ -5407,6 +5551,7 @@
       dig: acct.dig && acct.dig.day === today ? acct.dig : null,
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
+      car: carView(acct),
       detective: acct.detective && acct.detective.day === today ? acct.detective : { day: today, tries: 0, solved: false },
       petPlay: acct.petPlay || {},
       carBest: acct.carBest || null,
@@ -5818,7 +5963,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

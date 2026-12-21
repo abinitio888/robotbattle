@@ -1294,7 +1294,11 @@
     }
     rig.root.rotation.y = yaw;
     // Robotbilen (i staden, tangenten B): en sportbil runt benen.
-    if (p.car && !rig.car) rig.car = buildCar(def, rig.root);
+    if (p.car && (!rig.car || rig.carColor !== p.carColor)) {
+      if (rig.car) rig.root.remove(rig.car);
+      rig.car = buildCar(p.carColor ? { ...def, accent: p.carColor } : def, rig.root);
+      rig.carColor = p.carColor;
+    }
     if (rig.car) {
       rig.car.visible = !!p.car;
       if (p.car) for (const w of rig.car.userData.wheels) w.rotation.z -= (p.moving ? 0.5 : 0);
@@ -2162,6 +2166,21 @@
         e.position.set(wx(st.x), 0, st.z);
         g.add(e);
         eggs.push(shell);
+      }
+      // Kurragömma: robotar som kikar fram bakom buskar.
+      for (const st of info.stations.filter((x) => x.id === 'hider' && x.def)) {
+        const leaf = new THREE.MeshStandardMaterial({ color: '#2f7a3a', roughness: 0.8 });
+        const toStreet = st.z > 0 ? -1 : 1;
+        for (const [dx, dy, r] of [[0, 30, 38], [-34, 22, 28], [34, 24, 30], [0, 58, 26]]) {
+          const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leaf);
+          b.position.set(wx(st.x) + dx, dy, st.z + toStreet * 22);
+          g.add(b);
+        }
+        const bot = buildRobot(st.def);
+        bot.root.position.set(wx(st.x) + 18, 0, st.z - toStreet * 10);
+        bot.inner.scale.setScalar((st.def.scale || 1) * 0.8);
+        bot.root.rotation.y = toStreet > 0 ? 0 : Math.PI;
+        g.add(bot.root);
       }
       // Rymdinvasionen: ett flygande tefat ovanför varje UFO-portal.
       const ufos = [];
