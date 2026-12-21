@@ -225,6 +225,8 @@
     hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    fossilDig(i) { return this.harbor((a) => S.digFossil(a, todayKey(), i, Math.random)); }
+    skeletonWake(id) { return this.harbor((a) => S.wakeSkeleton(a, id)); }
     carPart(id) { return this.harbor((a) => S.buyCarPart(a, id)); }
     carPaint(color) { return this.harbor((a) => S.paintCar(a, color)); }
     gardenPlant(plot, seed) { return this.harbor((a) => S.plantSeed(a, Date.now(), plot, seed)); }
@@ -474,6 +476,8 @@
     hatchClaim() { return this.api('/api/hatch-claim', {}); }
     scoreGame(id, score) { return this.api('/api/score-game', { id, score }); }
     potionBrew(id) { return this.api('/api/potion-brew', { id }); }
+    fossilDig(i) { return this.api('/api/fossil-dig', { i }); }
+    skeletonWake(id) { return this.api('/api/skeleton-wake', { id }); }
     carPart(id) { return this.api('/api/car-part', { id }); }
     carPaint(color) { return this.api('/api/car-paint', { color }); }
     gardenPlant(plot, seed) { return this.api('/api/garden-plant', { plot, seed }); }
@@ -707,6 +711,8 @@
     hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    fossilDig(i) { return this.harbor((a) => S.digFossil(a, todayKey(), i, Math.random)); }
+    skeletonWake(id) { return this.harbor((a) => S.wakeSkeleton(a, id)); }
     carPart(id) { return this.harbor((a) => S.buyCarPart(a, id)); }
     carPaint(color) { return this.harbor((a) => S.paintCar(a, color)); }
     gardenPlant(plot, seed) { return this.harbor((a) => S.plantSeed(a, Date.now(), plot, seed)); }

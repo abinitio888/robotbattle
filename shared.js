@@ -1070,6 +1070,34 @@
       scale: 1.6, hp: 205, speed: 240, punch: 14,
       special: { type: 'beam', name: 'Omegastrålen', dmg: 30, desc: 'En jättelik stråle rakt fram.' },
     },
+    // ---- Museets skelettrobotar ----
+    // fossil: true → vaknar bara när man byggt klart ett skelett i Robotmuseet.
+    {
+      id: 'benraptorn', name: 'Benraptorn', rarity: 'rare', fossil: true, types: ['sten', 'drake'],
+      color: '#e8e2c8', accent: '#8a7a5a', eye: '#7dff8a', head: 'horn', extra: 'spikes',
+      scale: 0.95, hp: 106, speed: 285, punch: 9,
+      special: { type: 'dash', name: 'Benrusning', dmg: 22, desc: 'Skramlar fram i full fart.' },
+    },
+    {
+      id: 'bentrikeratops', name: 'Bentrikeratops', rarity: 'epic', fossil: true, types: ['sten', 'strid'],
+      color: '#d8d0b0', accent: '#6a5a3a', eye: '#ffb347', head: 'horn', extra: 'shield',
+      scale: 1.15, hp: 132, speed: 210, punch: 11,
+      passive: { type: 'steadfast', name: 'Stenhård', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
+      special: { type: 'dash', name: 'Benhorn', dmg: 27, desc: 'Stormar fram med de tre hornen.' },
+    },
+    {
+      id: 'benrexen', name: 'Benrexen', rarity: 'legendary', fossil: true, types: ['sten', 'drake'],
+      color: '#f0ead4', accent: '#5a4a3a', eye: '#ff3b3b', head: 'horn', extra: 'spikes',
+      scale: 1.3, hp: 138, speed: 230, punch: 13,
+      special: { type: 'quake', name: 'Fossilskalv', dmg: 29, desc: 'Stampar så att gamla ben flyger.' },
+    },
+    {
+      id: 'barnstensdraken', name: 'Bärnstensdraken', rarity: 'divine', fossil: true, types: ['drake', 'sten'],
+      color: '#ffb000', accent: '#7a3a0a', eye: '#fff6c0', head: 'crown', extra: 'cape',
+      scale: 1.3, hp: 144, speed: 250, punch: 13,
+      passive: { type: 'dragonscale', name: 'Bärnstensskal', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' },
+      special: { type: 'firebreath', name: 'Urtidseld', dmg: 30, desc: 'Sprutar eld som brunnit i miljoner år.' },
+    },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
     // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
@@ -1830,7 +1858,7 @@
   // Robotar som bara finns på ett ställe (event, natten, havet, månen, Vulkanön, Spökslottet,
   // Skattön, vädret, drakäggen): aldrig i lådor, hos Handlaren eller som slumpad motståndare,
   // och de syns inte i garaget förrän man har dem.
-  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future));
+  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil));
   // Monster som bor i en egen värld (inte i Monstervärlden eller grottan).
   const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster));
   // Robotbygget: ens egen robot, ihopsatt av delar från tre robotar man äger (se byggeDef).
@@ -2722,6 +2750,12 @@
       if (raw.nmarket && isDay(raw.nmarket.key) && Array.isArray(raw.nmarket.bought)) acct.nmarket = { key: raw.nmarket.key, bought: raw.nmarket.bought.filter((x) => NIGHT_ITEMS.some((i) => i.id === x)), rolls: clampInt(raw.nmarket.rolls, NIGHT_ROLLS) };
       if (isDay(raw.waterDay)) acct.waterDay = raw.waterDay;
       if (raw.car && typeof raw.car === 'object') acct.car = { engine: clampInt(raw.car.engine, 3), tires: clampInt(raw.car.tires, 3), nitro: clampInt(raw.car.nitro, 2), color: CAR_COLORS.includes(raw.car.color) ? raw.car.color : null };
+      if (raw.fossil && isDay(raw.fossil.day) && Array.isArray(raw.fossil.dug)) acct.fossil = { day: raw.fossil.day, dug: raw.fossil.dug.filter((i) => Number.isInteger(i) && i >= 0 && i < FOSSILS_PER_DAY).slice(0, FOSSILS_PER_DAY) };
+      if (raw.museum && typeof raw.museum === 'object') {
+        const bones = {};
+        for (const sk of SKELETONS) { const b = raw.museum.bones && raw.museum.bones[sk.id]; if (Array.isArray(b)) bones[sk.id] = [...new Set(b.filter((x) => BONE_PARTS.some((p) => p.id === x)))]; }
+        acct.museum = { bones, woken: Array.isArray(raw.museum.woken) ? [...new Set(raw.museum.woken.filter((x) => SKELETONS.some((s) => s.id === x)))] : [] };
+      }
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -3363,6 +3397,58 @@
     return { color };
   }
 
+  // ---------- Robotmuseet ----------
+  // I Dinodjungeln sticker FOSSILS_PER_DAY ben upp ur marken varje dag. Varje ben man gräver fram
+  // är en del (skalle, ryggrad, ben eller svans) till det skelett man håller på med. Ett klart
+  // skelett kan väckas till liv i museet och blir en robot. Det sista skelettet (Bärnstensdraken)
+  // öppnas när de tre första är väckta.
+  const FOSSILS_PER_DAY = 3;
+  const BONE_PARTS = [
+    { id: 'skull', icon: '💀', name: 'Skalle' },
+    { id: 'spine', icon: '🦴', name: 'Ryggrad' },
+    { id: 'legs', icon: '🦵', name: 'Ben' },
+    { id: 'tail', icon: '〰', name: 'Svans' },
+  ];
+  const SKELETONS = [
+    { id: 'raptor', name: 'Raptorskelettet', robot: 'benraptorn' },
+    { id: 'tricera', name: 'Triceratopsskelettet', robot: 'bentrikeratops' },
+    { id: 'rex', name: 'T-Rex-skelettet', robot: 'benrexen' },
+    { id: 'amber', name: 'Bärnstensdrakens skelett', robot: 'barnstensdraken' },
+  ];
+  function fossilsFor(today) {
+    const h = hashName(`fossil-${today}`) >>> 0;
+    return Array.from({ length: FOSSILS_PER_DAY }, (_, i) => ({ i, fx: 0.15 + (((h >>> (i * 5)) % 23) / 23) * 0.55, fz: [-0.6, 0.15, 0.7][(i + (h % 3)) % 3] }));
+  }
+  function museumState(acct) {
+    const m = acct.museum || { bones: {}, woken: [] };
+    const current = SKELETONS.find((s) => !m.woken.includes(s.id));
+    return { bones: m.bones, woken: m.woken, current: current ? current.id : null };
+  }
+  function digFossil(acct, today, i, rng) {
+    if (!isDay(today) || !Number.isInteger(i) || i < 0 || i >= FOSSILS_PER_DAY) return { error: 'Här finns inget ben.' };
+    if (!acct.fossil || acct.fossil.day !== today) acct.fossil = { day: today, dug: [] };
+    if (acct.fossil.dug.includes(i)) return { error: 'Det benet har du redan grävt fram.' };
+    acct.fossil.dug.push(i);
+    acct.museum = acct.museum || { bones: {}, woken: [] };
+    const st = museumState(acct);
+    if (!st.current) return { coins: addCoins(acct, 40), part: null }; // allt klart: benet säljs till museet
+    const have = acct.museum.bones[st.current] || [];
+    const missing = BONE_PARTS.filter((p) => !have.includes(p.id));
+    if (!missing.length) return { coins: addCoins(acct, 20), part: null, skeleton: st.current, ready: true };
+    const part = missing[Math.floor(rng() * missing.length)].id;
+    acct.museum.bones[st.current] = [...have, part];
+    return { part, skeleton: st.current, ready: acct.museum.bones[st.current].length === BONE_PARTS.length };
+  }
+  function wakeSkeleton(acct, id) {
+    const sk = SKELETONS.find((s) => s.id === id);
+    const st = museumState(acct);
+    if (!sk || st.current !== id) return { error: 'Det skelettet går inte att väcka.' };
+    if ((st.bones[id] || []).length < BONE_PARTS.length) return { error: 'Skelettet är inte klart — gräv fler ben i Dinodjungeln.' };
+    acct.museum.woken.push(id);
+    addRobot(acct, sk.robot);
+    return { robot: sk.robot };
+  }
+
   // ---------- Vattenlandet ----------
   // Vattenrutschkanan: styr nedför kanan, ta bubblor och undvik ringarna. Poängen ger mynt (högst
   // WATER_MAX_COINS) första åket varje dag.
@@ -3584,6 +3670,8 @@
     police: { max: 60, div: 6, cap: 3000 }, // 60 per fångad tjuv
     thief: { max: 60, div: 5, cap: 3000 }, // 30 per myntsäck
     space: { max: 70, div: 25, cap: 20000 },
+    dragon: { max: 70, div: 7, cap: 6000 },
+    archery: { max: 60, div: 6, cap: 600 }, // tio pilar, högst 50 per pil + vindbonus
     hide: { max: 60, div: 10, cap: 1500 }, // 100 per hittad robot + tidsbonus om man hittar alla
   };
   function finishScoreGame(acct, today, id, score) {
@@ -4817,6 +4905,7 @@
     { id: 'hatch', icon: '🐲', name: 'Drakmamma', desc: 'Kläck en drake ur ett drakägg.', check: (a) => a.stats.hatched >= 1 },
     { id: 'jungle', icon: '🦖', name: 'Dinojägare', desc: 'Besegra T-Rexus i Dinodjungeln.', check: (a) => a.stats.jungleBoss >= 1 },
     { id: 'time', icon: '⏳', name: 'Tidsresenären', desc: 'Besegra både Svarta riddaren och Omega-AI.', check: (a) => a.stats.pastBoss >= 1 && a.stats.futureBoss >= 1 },
+    { id: 'museum', icon: '🦴', name: 'Paleontologen', desc: 'Väck ett skelett i Robotmuseet.', check: (a) => !!(a.museum && a.museum.woken.length) },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -4836,6 +4925,7 @@
   ];
   const MEDAL_IDS = new Set(MEDALS.map((m) => m.id));
   const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder', 'raids', 'volcanoBoss', 'carWins', 'ufos', 'hauntedBoss', 'pirateBoss', 'hatched', 'jungleBoss', 'harvests', 'solved', 'pastBoss', 'futureBoss'];
+  // (museets skelett räknas i acct.museum.woken)
 
   function ensureStats(acct) {
     acct.medals = acct.medals || [];
@@ -5552,6 +5642,8 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      fossilDug: acct.fossil && acct.fossil.day === today ? acct.fossil.dug : [],
+      museum: museumState(acct),
       detective: acct.detective && acct.detective.day === today ? acct.detective : { day: today, tries: 0, solved: false },
       petPlay: acct.petPlay || {},
       carBest: acct.carBest || null,
@@ -5963,7 +6055,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

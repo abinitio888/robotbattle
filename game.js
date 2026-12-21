@@ -2498,6 +2498,9 @@ const screens = {
   evolab: document.getElementById('screen-evolab'),
   portal: document.getElementById('screen-portal'),
   hall: document.getElementById('screen-hall'),
+  dragon: document.getElementById('screen-dragon'),
+  museum: document.getElementById('screen-museum'),
+  archery: document.getElementById('screen-archery'),
   carshop: document.getElementById('screen-carshop'),
   football: document.getElementById('screen-football'),
   police: document.getElementById('screen-police'),
@@ -7697,7 +7700,7 @@ byId('btn-portal-back').addEventListener('click', showHub);
 const EXPLORE_WORLDS = {
   volcano: { arena: 'vulkanon', monster: 'volcanoMonster', boss: 'volcanoBoss', icon: '🌋', intro: 'Välkommen till Vulkanön! Marken är het. Vulkandraken väntar längst in.', fall: { color: '#ff7a1a', size: 5, speed: -45 } },
   haunted: { arena: 'spokslottet', monster: 'hauntedMonster', boss: 'hauntedBoss', icon: '👻', intro: 'Dörren slår igen bakom dig ... Välkommen till Spökslottet. Spökkungen sitter på sin tron längst in.', fall: { color: '#b388ff', size: 4, speed: 25 } },
-  jungle: { arena: 'djungeln', monster: 'jungleMonster', boss: 'jungleBoss', icon: '🦖', intro: 'Marken skakar ... Välkommen till Dinodjungeln! T-Rexus väntar längst in bland jätteträden.', fall: { color: '#7dff8a', size: 5, speed: 30 } },
+  jungle: { arena: 'djungeln', monster: 'jungleMonster', boss: 'jungleBoss', icon: '🦖', intro: 'Marken skakar ... Välkommen till Dinodjungeln! T-Rexus väntar längst in. Leta också efter glittrande ben 🦴 — de hör hemma i Robotmuseet!', fall: { color: '#7dff8a', size: 5, speed: 30 } },
   past: { arena: 'riddarborgen', monster: 'pastMonster', boss: 'pastBoss', icon: '🏰', intro: 'Tidsmaskinen landar med en smäll ... Du är i Riddartiden! Svarta riddaren väntar längst in i borgen.', fall: { color: '#ffd93d', size: 3, speed: 20 } },
   future: { arena: 'framtidsstaden', monster: 'futureMonster', boss: 'futureBoss', icon: '🌆', intro: 'Bzzzt! Välkommen till Framtidsstaden. Omega-AI styr allt härifrån — stoppa den!', fall: { color: '#3ee8ff', size: 3, speed: -60 } },
   pirate: { arena: 'skatton', monster: 'pirateMonster', boss: 'pirateBoss', icon: '🏴‍☠️', intro: 'Piraterna har sett dig! Besegra dem — Kapten Järnskägg väntar vid sitt skepp.', fall: null },
@@ -7853,6 +7856,7 @@ function showHatchery(message) {
   bar.append(fill);
   machine.append(el('div', 'incubator-glass'), egg);
   box.append(machine);
+  box.append(worldButton('🐉 Drakflyget — rid på din drake', () => showDragonFlight(), { secondary: true }));
   if (a.hatch) {
     const label = el('p', 'hint', '');
     box.append(bar, label);
@@ -9120,6 +9124,404 @@ function showTimeMachine() {
   box.append(grid, worldButton('🌀 Tillbaka till alla världar', showPortal, { secondary: true }));
 }
 
+// ---------- Fossilerna i Dinodjungeln ----------
+function fossilSpots() {
+  if (!game.explore || game.explore.world !== 'jungle' || !game.acct) return [];
+  const dug = game.acct.fossilDug || [];
+  return Shared.fossilsFor(todayStr()).filter((f) => !dug.includes(f.i)).map((f) => ({ ...f, x: f.fx * W, z: f.fz * DEPTH }));
+}
+async function digFossilSpot(spot) {
+  try {
+    const r = await net.fossilDig(spot.i);
+    applyAcct(r.acct);
+    sparks(spot.x, FLOOR - 10, '#e8e2c8', 24, spot.z);
+    Sound.quest && Sound.quest();
+    const part = Shared.BONE_PARTS.find((p) => p.id === r.r.part);
+    const sk = Shared.SKELETONS.find((s) => s.id === r.r.skeleton);
+    if (part) celebrate(`${part.icon} ${part.name.toUpperCase()}!`, r.r.ready ? `${sk.name} är klart — väck det i 🦴 Robotmuseet!` : `En bit till ${sk.name.toLowerCase()}. Ta den till Robotmuseet!`, !!r.r.ready);
+    else byId('explore-hint').textContent = `🦴 Museet köpte benet för ${r.r.coins} mynt!`;
+  } catch (e) { byId('explore-hint').textContent = e.message; }
+}
+
+// ---------- Robotmuseet ----------
+function showMuseum(message) {
+  if (!game.acct) return;
+  game.phase = 'museum';
+  showScreen('museum');
+  byId('museum-status').textContent = message || '';
+  const box = byId('museum-body');
+  box.replaceChildren();
+  const m = game.acct.museum || { bones: {}, woken: [], current: 'raptor' };
+  const left = Shared.FOSSILS_PER_DAY - (game.acct.fossilDug || []).length;
+  box.append(el('p', 'hint', `I 🦖 Dinodjungeln sticker ${Shared.FOSSILS_PER_DAY} ben upp ur marken varje dag (${left} kvar i dag). Gräv fram dem och bygg skeletten här — ett klart skelett kan väckas till liv!`));
+  box.append(worldButton('🦖 Res till Dinodjungeln och gräv', () => { game.fromPortal = true; showExploreWorld('jungle'); }, { disabled: left <= 0 }));
+  const grid = el('div', 'museum-grid');
+  for (const sk of Shared.SKELETONS) {
+    const woken = m.woken.includes(sk.id);
+    const current = m.current === sk.id;
+    const have = m.bones[sk.id] || [];
+    const card = el('div', `museum-card${woken ? ' woken' : current ? ' current' : ' locked'}`);
+    const def = robotById[sk.robot];
+    card.append(el('div', 'portal-name', woken ? `✅ ${def.name}` : current || have.length ? sk.name : `🔒 ${sk.name}`));
+    const bones = el('div', 'museum-bones');
+    for (const p of Shared.BONE_PARTS) {
+      const got = woken || have.includes(p.id);
+      const b = el('div', `bone${got ? ' got' : ''}`, p.icon);
+      b.title = p.name;
+      bones.append(b);
+    }
+    card.append(bones);
+    card.append(el('div', 'portal-desc', woken ? `${RARITY[def.rarity].label} — finns i garaget` : `${have.length}/${Shared.BONE_PARTS.length} delar · blir ${RARITY[def.rarity].label.toLowerCase()} robot`));
+    if (current && have.length >= Shared.BONE_PARTS.length) {
+      card.append(worldButton('⚡ Väck skelettet!', async () => {
+        let r;
+        try { r = await net.skeletonWake(sk.id); applyAcct(r.acct); } catch (e) { showMuseum(e.message); return; }
+        card.classList.add('zap');
+        Sound.fanfare && Sound.fanfare(true);
+        setTimeout(() => {
+          rewardItem(`${def.name.toUpperCase()} VAKNADE!`, def, { isNew: true, n: invCount(def.id) });
+          showMuseum(`⚡ Blixten slog ner och ${def.name} vaknade till liv!`);
+        }, 900);
+      }));
+    }
+    grid.append(card);
+  }
+  box.append(grid);
+}
+byId('btn-museum-back').addEventListener('click', showHub);
+
+// ---------- Drakflyget ----------
+// Rid på din drake över staden (sidan). W/S eller ↑/↓ flyger, A/D bromsar och gasar, MELLANSLAG
+// sprutar eld (eldmätaren laddas om). Bränn ballonger och drönare, flyg genom guldringar och akta
+// dig för tornen. Tre liv, 90 sekunder.
+const DF_W = 900;
+const DF_H = 520;
+const DRAGONS = ['rubindraken', 'safirdraken', 'smaragddraken'];
+let df = null;
+function myDragon() {
+  const id = DRAGONS.find((d) => invCount(d) > 0);
+  return id ? robotById[id] : null;
+}
+function showDragonFlight(message) {
+  if (!game.acct) return;
+  game.phase = 'dragon';
+  showScreen('dragon');
+  byId('dragon-status').textContent = message || '';
+  const box = byId('dragon-body');
+  box.replaceChildren();
+  const own = myDragon();
+  const def = own || { name: 'Kläckeriets lånedrake', color: '#8a8f98', accent: '#c8ccd4', eye: '#ffd93d' };
+  const power = own ? (own.id === 'rubindraken' ? 1.4 : own.id === 'safirdraken' ? 1.2 : 1.1) : 1;
+  box.append(el('p', 'hint', `${own ? `Du rider på ${own.name}!` : 'Du har ingen egen drake än, så du lånar Kläckeriets drake (kläck en egen så sprutar den mer eld!).'} W/S flyger upp och ner, A/D saktar och gasar, MELLANSLAG sprutar eld. 🎈 10 · 🛸 30 · 💛 ring 25. Akta tornen! ${gameBest('dragon') ? `Rekord: ${gameBest('dragon')}.` : ''}`));
+  const cv = el('canvas', 'mini-canvas');
+  cv.width = DF_W;
+  cv.height = DF_H;
+  box.append(cv);
+  if (df) df.stop();
+  df = { c: cv.getContext('2d'), def, power, x: 160, y: 240, vy: 0, fuel: 1, fire: false, things: [], shots: [], fx: [], score: 0, lives: 3, inv: 0, t: 0, end: 90, spawn: 0, tower: 2, scroll: 0, over: false };
+  df.stop = canvasLoop('dragon', stepDragon, drawDragon);
+}
+function stepDragon(dt) {
+  const d = df;
+  for (const f of d.fx) f.t -= dt;
+  d.fx = d.fx.filter((f) => f.t > 0);
+  if (d.over) return;
+  d.t += dt;
+  d.inv = Math.max(0, d.inv - dt);
+  const ay = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const ax = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  d.vy += (ay * 380 - d.vy) * Math.min(1, dt * 6);
+  d.y = clamp(d.y + d.vy * dt, 40, DF_H - 70);
+  d.x = clamp(d.x + ax * 220 * dt, 80, 420);
+  const speed = 220 + d.t * 1.5;
+  d.scroll += speed * dt;
+  d.fire = (keys.Space || keys.KeyJ) && d.fuel > 0.05;
+  d.fuel = clamp(d.fuel + (d.fire ? -0.32 : 0.4) * dt, 0, 1);
+  // Nya saker kommer från höger.
+  d.spawn -= dt;
+  if (d.spawn <= 0) {
+    d.spawn = Math.max(0.45, 1.1 - d.t / 120);
+    const r = Math.random();
+    const y = 50 + Math.random() * (DF_H - 180);
+    if (r < 0.5) d.things.push({ kind: 'balloon', x: DF_W + 30, y, hp: 0.12, pts: 10, color: ['#ff3b3b', '#3ee8ff', '#ffd93d', '#ff5ad1', '#7dff8a'][Math.floor(Math.random() * 5)] });
+    else if (r < 0.78) d.things.push({ kind: 'drone', x: DF_W + 30, y, hp: 0.3, pts: 30, gun: 1.5 + Math.random() });
+    else d.things.push({ kind: 'ring', x: DF_W + 30, y, pts: 25 });
+  }
+  d.tower -= dt;
+  if (d.tower <= 0) { d.tower = 2.4 + Math.random() * 1.5; d.things.push({ kind: 'tower', x: DF_W + 40, h: 140 + Math.random() * 170, w: 60 }); }
+  const fireLen = 190 * d.power;
+  for (const t of d.things) {
+    t.x -= speed * dt * (t.kind === 'drone' ? 1.1 : 1);
+    if (t.kind === 'balloon') t.y += Math.sin(d.t * 3 + t.x / 60) * 20 * dt;
+    if (t.kind === 'drone') {
+      t.gun -= dt;
+      if (t.gun <= 0 && t.x < DF_W - 40 && t.x > d.x + 80) { t.gun = 2.6; const dx = d.x - t.x; const dy = d.y - t.y; const l = Math.hypot(dx, dy); d.shots.push({ x: t.x, y: t.y, vx: (dx / l) * 210, vy: (dy / l) * 210 }); }
+    }
+    // Elden: en kon framför draken.
+    if (d.fire && (t.kind === 'balloon' || t.kind === 'drone') && !t.dead) {
+      const dx = t.x - (d.x + 40);
+      if (dx > 0 && dx < fireLen && Math.abs(t.y - d.y) < 24 + dx * 0.25) {
+        t.hp -= dt * d.power;
+        if (t.hp <= 0) { t.dead = true; d.score += t.pts; d.fx.push({ x: t.x, y: t.y, s: `+${t.pts}`, t: 0.8, boom: true }); Sound.hit && Sound.hit(); }
+      }
+    }
+    if (t.kind === 'ring' && !t.dead && Math.abs(t.x - d.x) < 26 && Math.abs(t.y - d.y) < 34) { t.dead = true; d.score += t.pts; d.fx.push({ x: t.x, y: t.y, s: '+25 💛', t: 0.8 }); Sound.coin && Sound.coin(); }
+    if (!d.inv && !t.dead) {
+      const hitTower = t.kind === 'tower' && Math.abs(t.x + t.w / 2 - d.x) < t.w / 2 + 24 && d.y > DF_H - 40 - t.h - 18;
+      const hitThing = (t.kind === 'balloon' || t.kind === 'drone') && Math.hypot(t.x - d.x, t.y - d.y) < 28;
+      if (hitTower || hitThing) { if (hitThing) t.dead = true; dfHit(); }
+    }
+  }
+  d.things = d.things.filter((t) => !t.dead && t.x > -120);
+  for (const s of d.shots) { s.x += s.vx * dt; s.y += s.vy * dt; if (!d.inv && Math.hypot(s.x - d.x, s.y - d.y) < 18) { s.dead = true; dfHit(); } }
+  d.shots = d.shots.filter((s) => !s.dead && s.x > -20 && s.x < DF_W + 20 && s.y > -20 && s.y < DF_H + 20);
+  if (d.t >= d.end || d.lives <= 0) {
+    d.over = true;
+    reportScore('dragon', d.score, 'dragon-status', d.lives > 0 ? '🐉 Draken landade säkert —' : '💥 Draken fick nog —');
+    byId('dragon-body').append(worldButton('🔁 Flyg igen', () => showDragonFlight()));
+  }
+}
+function dfHit() {
+  df.lives -= 1;
+  df.inv = 2;
+  df.fx.push({ x: df.x, y: df.y, s: 'AJ!', t: 0.8, boom: true });
+  Sound.hit && Sound.hit();
+}
+function drawDragon() {
+  const d = df;
+  const c = d.c;
+  // Himmel i skymning och staden i två lager som rör sig olika fort.
+  const g = c.createLinearGradient(0, 0, 0, DF_H);
+  g.addColorStop(0, '#1a1040');
+  g.addColorStop(0.6, '#ff7a5a');
+  g.addColorStop(1, '#ffb347');
+  c.fillStyle = g;
+  c.fillRect(0, 0, DF_W, DF_H);
+  c.fillStyle = 'rgba(255,240,200,0.9)';
+  c.beginPath(); c.arc(720, 120, 40, 0, Math.PI * 2); c.fill();
+  for (const [speed, base, col] of [[0.2, 170, '#3a2a5a'], [0.5, 110, '#22183a']]) {
+    c.fillStyle = col;
+    const off = (d.scroll * speed) % 80;
+    for (let x = -off, k = Math.floor((d.scroll * speed) / 80); x < DF_W; x += 80, k++) {
+      const h = base + ((k * 53) % 90);
+      c.fillRect(x, DF_H - h, 70, h);
+      c.fillStyle = 'rgba(255,220,120,0.5)';
+      for (let wy = DF_H - h + 12; wy < DF_H - 10; wy += 22) for (let wx = 8; wx < 62; wx += 18) if ((k + wy + wx) % 3) c.fillRect(x + wx, wy, 6, 8);
+      c.fillStyle = col;
+    }
+  }
+  for (const t of d.things) {
+    if (t.kind === 'tower') {
+      c.fillStyle = '#14101e'; c.fillRect(t.x, DF_H - t.h, t.w, t.h);
+      c.fillStyle = '#ff3b3b'; c.beginPath(); c.arc(t.x + t.w / 2, DF_H - t.h - 6, 6, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#ff3b3b'; c.lineWidth = 2; c.strokeRect(t.x, DF_H - t.h, t.w, t.h);
+    } else if (t.kind === 'balloon') {
+      c.strokeStyle = '#ddd'; c.lineWidth = 1; c.beginPath(); c.moveTo(t.x, t.y + 18); c.lineTo(t.x, t.y + 40); c.stroke();
+      c.fillStyle = t.color; c.beginPath(); c.ellipse(t.x, t.y, 15, 19, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.arc(t.x - 5, t.y - 6, 4, 0, Math.PI * 2); c.fill();
+    } else if (t.kind === 'drone') {
+      c.font = '34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🛸', t.x, t.y);
+    } else if (t.kind === 'ring') {
+      c.strokeStyle = '#ffd93d'; c.lineWidth = 7; c.shadowColor = '#ffd93d'; c.shadowBlur = 14;
+      c.beginPath(); c.ellipse(t.x, t.y, 12, 34, 0, 0, Math.PI * 2); c.stroke(); c.shadowBlur = 0;
+    }
+  }
+  c.fillStyle = '#ff5a5a';
+  for (const s of d.shots) { c.beginPath(); c.arc(s.x, s.y, 5, 0, Math.PI * 2); c.fill(); }
+  // Elden.
+  if (d.fire) {
+    const len = 190 * d.power;
+    const fg = c.createLinearGradient(d.x + 40, 0, d.x + 40 + len, 0);
+    fg.addColorStop(0, 'rgba(255,255,200,0.95)');
+    fg.addColorStop(0.4, 'rgba(255,150,30,0.85)');
+    fg.addColorStop(1, 'rgba(255,40,0,0)');
+    c.fillStyle = fg;
+    c.beginPath(); c.moveTo(d.x + 40, d.y - 4); c.lineTo(d.x + 40 + len, d.y - 24 - len * 0.2 + Math.random() * 10); c.lineTo(d.x + 40 + len, d.y + 24 + len * 0.2 - Math.random() * 10); c.closePath(); c.fill();
+  }
+  // Draken med flaxande vingar och roboten på ryggen.
+  if (!d.inv || Math.floor(d.t * 10) % 2) {
+    const flap = Math.sin(d.t * 12);
+    c.save();
+    c.translate(d.x, d.y);
+    c.fillStyle = d.def.accent;
+    c.beginPath(); c.moveTo(-10, -4); c.lineTo(-40, -30 - flap * 26); c.lineTo(14, -6); c.fill();
+    c.fillStyle = d.def.color;
+    c.beginPath(); c.ellipse(0, 0, 34, 15, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.moveTo(-30, 0); c.lineTo(-62, -10 + flap * 4); c.lineTo(-30, 8); c.fill();
+    c.beginPath(); c.ellipse(36, -8, 15, 10, -0.3, 0, Math.PI * 2); c.fill();
+    c.fillStyle = d.def.eye; c.beginPath(); c.arc(41, -11, 3, 0, Math.PI * 2); c.fill();
+    c.fillStyle = d.def.accent;
+    c.beginPath(); c.moveTo(-10, 0); c.lineTo(-36, 26 + flap * 20); c.lineTo(14, 4); c.fill();
+    const rider = myDef(robotById[game.selectedId]);
+    c.fillStyle = rider.color; c.fillRect(-8, -30, 14, 18);
+    c.fillStyle = rider.eye; c.fillRect(-6, -26, 10, 3);
+    c.restore();
+  }
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (const f of d.fx) {
+    c.globalAlpha = Math.min(1, f.t * 2);
+    if (f.boom) { c.fillStyle = '#ffb347'; c.beginPath(); c.arc(f.x, f.y, (0.8 - f.t) * 50, 0, Math.PI * 2); c.fill(); }
+    c.fillStyle = '#fff'; c.font = 'bold 20px system-ui, sans-serif'; c.fillText(f.s, f.x, f.y - (1 - f.t) * 30);
+  }
+  c.globalAlpha = 1;
+  c.textBaseline = 'alphabetic';
+  hudText(c, `${'❤'.repeat(Math.max(0, d.lives))}   ⭐ ${d.score}   ⏱ ${Math.max(0, Math.ceil(d.end - d.t))} s`, 10, 300);
+  c.fillStyle = 'rgba(10,14,26,0.8)'; c.fillRect(DF_W - 230, 10, 220, 34);
+  c.fillStyle = '#ff9a1a'; c.fillRect(DF_W - 190, 20, 170 * d.fuel, 14);
+  c.fillStyle = '#fff'; c.font = 'bold 16px system-ui'; c.textAlign = 'left'; c.fillText('🔥', DF_W - 222, 34);
+}
+byId('btn-dragon-back').addEventListener('click', () => { if (df) df.stop(); df = null; showHub(); });
+
+// ---------- Bågskyttebanan ----------
+// Tio pilar. W/S (eller musen) siktar, håll MELLANSLAG (eller musknappen) för att spänna bågen och
+// släpp för att skjuta. Vinden knuffar pilen. Mitten = 50, sedan 30 och 10.
+const AR_W = 900;
+const AR_H = 480;
+const AR_ARROWS = 10;
+const AR_G = 420;
+let ar = null;
+function showArchery(message) {
+  if (!game.acct) return;
+  game.phase = 'archery';
+  showScreen('archery');
+  byId('archery-status').textContent = message || '';
+  const box = byId('archery-body');
+  box.replaceChildren(el('p', 'hint', `Sikta med W/S eller musen. Håll MELLANSLAG (eller musknappen) för att spänna bågen och släpp för att skjuta. Kolla vinden 🌬! ${gameBest('archery') ? `Rekord: ${gameBest('archery')}.` : ''}`));
+  const cv = el('canvas', 'mini-canvas');
+  cv.width = AR_W;
+  cv.height = AR_H;
+  box.append(cv);
+  if (ar) ar.stop();
+  ar = { c: cv.getContext('2d'), cv, angle: -0.25, power: 0, charging: false, held: false, mouse: false, arrow: null, stuck: [], left: AR_ARROWS, score: 0, wind: 0, t: 0, fx: [], over: false, targets: [
+    { x: 520, y: 260, r: 34, vy: 60, min: 140, max: 380 },
+    { x: 690, y: 200, r: 30, vy: -90, min: 110, max: 390 },
+    { x: 840, y: 300, r: 26, vy: 120, min: 90, max: 400 },
+  ] };
+  arNewWind();
+  const aim = (e) => {
+    const b = cv.getBoundingClientRect();
+    const mx = ((e.clientX - b.left) / b.width) * AR_W;
+    const my = ((e.clientY - b.top) / b.height) * AR_H;
+    ar.angle = clamp(Math.atan2(my - 380, mx - 70), -1.3, 0.5);
+  };
+  cv.addEventListener('mousemove', aim);
+  cv.addEventListener('mousedown', (e) => { aim(e); ar.mouse = true; });
+  window.addEventListener('mouseup', () => { if (ar) ar.mouse = false; });
+  ar.stop = canvasLoop('archery', stepArchery, drawArchery);
+}
+function arNewWind() { ar.wind = Math.round((Math.random() * 2 - 1) * 60); }
+function stepArchery(dt) {
+  const a = ar;
+  a.t += dt;
+  for (const f of a.fx) f.t -= dt;
+  a.fx = a.fx.filter((f) => f.t > 0);
+  for (const t of a.targets) { t.y += t.vy * dt; if (t.y < t.min || t.y > t.max) { t.vy = -t.vy; t.y = clamp(t.y, t.min, t.max); } }
+  for (const s of a.stuck) if (s.target) s.y = s.target.y + s.dy;
+  if (a.over) return;
+  const ay = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  a.angle = clamp(a.angle + ay * dt * 1.2, -1.3, 0.5);
+  const hold = keys.Space || keys.KeyJ || a.mouse;
+  if (!a.arrow && a.left > 0) {
+    if (hold) { a.charging = true; a.power = Math.min(1, a.power + dt * 0.9); }
+    else if (a.charging) {
+      const v = 320 + a.power * 620;
+      a.arrow = { x: 90, y: 370, vx: Math.cos(a.angle) * v, vy: Math.sin(a.angle) * v };
+      a.left -= 1;
+      a.charging = false;
+      a.power = 0;
+      Sound.dash && Sound.dash();
+    }
+  }
+  const p = a.arrow;
+  if (p) {
+    const px = p.x;
+    const py = p.y;
+    p.vy += AR_G * dt;
+    p.vx += a.wind * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    for (const t of a.targets) {
+      // Passerade pilen tavlans linje under den här bildrutan? Var var den då?
+      if ((px - t.x) * (p.x - t.x) > 0 || px === p.x) continue;
+      const k = (t.x - px) / (p.x - px);
+      const hy = py + (p.y - py) * k;
+      if (Math.abs(hy - t.y) < t.r) {
+        p.y = hy;
+        const d = Math.abs(p.y - t.y) / t.r;
+        const pts = d < 0.25 ? 50 : d < 0.6 ? 30 : 10;
+        a.score += pts;
+        a.stuck.push({ x: t.x, y: p.y, dy: p.y - t.y, target: t, a: Math.atan2(p.vy, p.vx) });
+        a.fx.push({ x: t.x, y: t.y - t.r - 12, s: pts === 50 ? '🎯 MITT I! +50' : `+${pts}`, t: 1, c: pts === 50 ? '#ffd93d' : '#fff' });
+        if (pts === 50) Sound.fanfare && Sound.fanfare(false); else Sound.coin && Sound.coin();
+        a.arrow = null;
+        arNewWind();
+        break;
+      }
+    }
+    if (a.arrow && (p.y > AR_H - 30 || p.x > AR_W + 20)) {
+      if (p.y > AR_H - 30) a.stuck.push({ x: p.x, y: AR_H - 30, a: Math.atan2(p.vy, p.vx) });
+      a.fx.push({ x: clamp(p.x, 60, AR_W - 60), y: AR_H - 60, s: 'Miss!', t: 0.8, c: '#ff8a8a' });
+      a.arrow = null;
+      arNewWind();
+    }
+  }
+  if (!a.arrow && a.left <= 0 && !a.charging) {
+    a.over = true;
+    reportScore('archery', a.score, 'archery-status', '🎯 Tio pilar skjutna —');
+    byId('archery-body').append(worldButton('🔁 Tio pilar till', () => showArchery()));
+  }
+}
+function drawArchery() {
+  const a = ar;
+  const c = a.c;
+  const g = c.createLinearGradient(0, 0, 0, AR_H);
+  g.addColorStop(0, '#7fc8ff');
+  g.addColorStop(1, '#dff2ff');
+  c.fillStyle = g;
+  c.fillRect(0, 0, AR_W, AR_H);
+  // Moln som driver med vinden.
+  c.fillStyle = 'rgba(255,255,255,0.8)';
+  for (let k = 0; k < 5; k++) { const x = ((k * 230 + a.t * a.wind * 0.8) % (AR_W + 200) + AR_W + 200) % (AR_W + 200) - 100; c.beginPath(); c.arc(x, 60 + k * 18, 26, 0, Math.PI * 2); c.arc(x + 28, 56 + k * 18, 20, 0, Math.PI * 2); c.fill(); }
+  c.fillStyle = '#4a9a3a'; c.fillRect(0, AR_H - 30, AR_W, 30);
+  // Måltavlorna på stolpar.
+  for (const t of a.targets) {
+    c.fillStyle = '#7a5a3a'; c.fillRect(t.x - 3, t.y, 6, AR_H - 30 - t.y);
+    for (const [r, col] of [[1, '#ffffff'], [0.6, '#3a6aff'], [0.25, '#ff3b3b']]) {
+      c.fillStyle = col; c.beginPath(); c.ellipse(t.x, t.y, t.r * 0.35, t.r * r, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.fillStyle = '#ffd93d'; c.beginPath(); c.ellipse(t.x, t.y, t.r * 0.12, t.r * 0.1, 0, 0, Math.PI * 2); c.fill();
+  }
+  const drawArrow = (x, y, ang) => {
+    c.save(); c.translate(x, y); c.rotate(ang);
+    c.strokeStyle = '#5a3a1a'; c.lineWidth = 3; c.beginPath(); c.moveTo(-30, 0); c.lineTo(0, 0); c.stroke();
+    c.fillStyle = '#aaa'; c.beginPath(); c.moveTo(0, -4); c.lineTo(8, 0); c.lineTo(0, 4); c.fill();
+    c.fillStyle = '#ff3b3b'; c.fillRect(-32, -4, 7, 3); c.fillRect(-32, 1, 7, 3);
+    c.restore();
+  };
+  for (const s of a.stuck) drawArrow(s.x, s.y, s.a);
+  if (a.arrow) drawArrow(a.arrow.x, a.arrow.y, Math.atan2(a.arrow.vy, a.arrow.vx));
+  // Skytten: din robot med bågen och en siktlinje.
+  const def = myDef(robotById[game.selectedId]);
+  c.fillStyle = def.color; c.fillRect(46, 360, 30, 40); c.fillRect(49, 334, 24, 22);
+  c.fillStyle = def.eye; c.fillRect(54, 342, 14, 4);
+  c.fillStyle = def.accent; c.fillRect(48, 400, 10, 20); c.fillRect(64, 400, 10, 20);
+  c.save(); c.translate(80, 370); c.rotate(a.angle);
+  c.strokeStyle = '#7a4a1a'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 26, -1.2, 1.2); c.stroke();
+  c.strokeStyle = '#ddd'; c.lineWidth = 1; c.beginPath(); c.moveTo(Math.cos(-1.2) * 26 - a.power * 14, Math.sin(-1.2) * 26); c.lineTo(-a.power * 14, 0); c.lineTo(Math.cos(1.2) * 26 - a.power * 14, Math.sin(1.2) * 26); c.stroke();
+  c.setLineDash([6, 8]); c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(30, 0); c.lineTo(110, 0); c.stroke(); c.setLineDash([]);
+  c.restore();
+  // Kraftmätare, vind och poäng.
+  if (a.charging) { c.fillStyle = 'rgba(0,0,0,0.4)'; c.fillRect(30, 440, 120, 12); c.fillStyle = a.power > 0.85 ? '#ff3b3b' : '#ffd93d'; c.fillRect(30, 440, 120 * a.power, 12); }
+  hudText(c, `🏹 ${'➶'.repeat(a.left)}   ⭐ ${a.score}`, 10, 300);
+  c.fillStyle = 'rgba(10,14,26,0.8)'; c.fillRect(AR_W - 230, 10, 220, 34);
+  c.fillStyle = '#fff'; c.font = 'bold 18px system-ui'; c.textAlign = 'center';
+  c.fillText(`🌬 ${a.wind === 0 ? 'Ingen vind' : `${Math.abs(a.wind)} ${a.wind > 0 ? '→→' : '←←'}`}`, AR_W - 120, 33);
+  for (const f of a.fx) { c.globalAlpha = Math.min(1, f.t * 2); c.fillStyle = f.c; c.font = 'bold 22px system-ui'; c.fillText(f.s, f.x, f.y - (1 - f.t) * 24); }
+  c.globalAlpha = 1;
+}
+byId('btn-archery-back').addEventListener('click', () => { if (ar) ar.stop(); ar = null; showHub(); });
+
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
 // höga väggar och pelare går man runt, studsmattor skjuter en högt och lava bränner. Slag gör
@@ -9894,6 +10296,9 @@ const STATIONS = [
   { id: 'maze', name: 'Labyrinten', emoji: '🌀', color: '#b388ff', x: 3450, z: 120, hall: 'hall-games' },
   // Tunnelbanan: en station i slutet av varje kvarter.
   ...[610, 1510, 2210, 2910, 3460, 4060].map((x) => ({ id: 'metro', name: 'Tunnelbanan', emoji: '🚇', color: '#4a7aff', x, z: 0 })),
+  { id: 'dragon', name: 'Drakflyget', emoji: '🐉', color: '#ff5a3a', x: 4000, z: 120 },
+  { id: 'museum', name: 'Robotmuseet', emoji: '🦴', color: '#e8e2c8', x: 2750, z: -120, hall: 'hall-adventure', isNew: true },
+  { id: 'archery', name: 'Bågskyttebanan', emoji: '🎯', color: '#ff3b3b', x: 900, z: 120, hall: 'hall-compete', isNew: true },
   { id: 'carshop', name: 'Bilverkstaden', emoji: '🔧', color: '#ff9a1a', x: 3150, z: 120 },
   { id: 'hide', name: 'Kurragömma', emoji: '🙈', color: '#7dff8a', x: 3300, z: -120, hall: 'hall-games', isNew: true },
   { id: 'garden', name: 'Robotträdgården', emoji: '🌻', color: '#7dff8a', x: 600, z: 120 },
@@ -9920,6 +10325,9 @@ function hubStations() {
   return [...STATIONS.filter((x) => (!x.holiday || h) && !x.hall), ...ufoStations(), ...eggStations(), ...hideStations()];
 }
 const STATION_HINT = {
+  dragon: 'rid på din drake över staden och spruta eld',
+  museum: 'bygg dinosaurieskelett av ben från Dinodjungeln — och väck dem!',
+  archery: 'skjut pil på rörliga tavlor, se upp för vinden',
   carshop: 'trimma motorn, däcken och nitron — och lacka om bilen',
   hide: 'kurragömma — robotar gömmer sig i hela staden',
   hider: 'titta bakom busken',
@@ -9929,10 +10337,10 @@ const STATION_HINT = {
   detective: 'lös dagens mysterium — vem är tjuven?',
   space: 'flyg rymdskepp och skjut asteroider',
   'hall-mine': 'utrustning, samlaralbum, uppdrag, robotskolan, vänner och klanen',
-  'hall-compete': 'vänmatch, turneringen, dagens och veckans utmaning, topplistor',
+  'hall-compete': 'bågskytte, vänmatch, turneringen, dagens och veckans utmaning, topplistor',
   'hall-challenge': 'utmaningstornet, typmästarna, bossrush, överlevnad, kungastrider, mystiska robotar',
   'hall-market': 'handlaren, lyckohjulet, kodmaskinen, robotbanken och quizet',
-  'hall-adventure': 'detektivbyrån, berättelsen, äventyrsboken, världskartan och skattkartan',
+  'hall-adventure': 'robotmuseet, detektivbyrån, berättelsen, äventyrsboken, världskartan och skattkartan',
   'hall-workshop': 'evolutionslabbet, smedjan, kläckeriet och robotlabbet',
   'hall-games': 'kurragömma, rymdstationen, minispel, kortspelet, labyrinten, banbyggaren och olympiaden',
   arena: 'vanlig match, insatsmatch, lagstrid eller träning',
@@ -10220,6 +10628,9 @@ function enterStation(id) {
     case 'evolab': showEvolab(); break;
     case 'pethome': showPetHome(); break;
     case 'portal': showPortal(); break;
+    case 'dragon': showDragonFlight(); break;
+    case 'museum': showMuseum(); break;
+    case 'archery': showArchery(); break;
     case 'carshop': showCarShop(); break;
     case 'hide': startHide(); break;
     case 'hider': findHider(); break;
@@ -10585,10 +10996,13 @@ function updateExplore(dt) {
     const d = Math.hypot(m.x - p.x, m.z - p.z);
     if (d < best) { best = d; near = m; }
   }
-  ex.near = near;
-
-  if (near && input.attack && !ex.attackHeld) startMatch('monster', near.def.id);
+  // Fossilerna (Dinodjungeln) går före monstren när man står precis vid ett ben.
+  const fossil = fossilSpots().find((f) => Math.hypot(f.x - p.x, f.z - p.z) < 60);
+  ex.near = fossil ? null : near;
+  if (fossil && input.attack && !ex.attackHeld) digFossilSpot(fossil);
+  else if (!fossil && near && input.attack && !ex.attackHeld) startMatch('monster', near.def.id);
   ex.attackHeld = input.attack;
+  if (fossil) { byId('explore-hint').textContent = '🦴 Ett ben sticker upp ur marken! MELLANSLAG/J: Gräv fram det'; return; }
 
   const nearWorld = near && worldOf(near.def);
   byId('explore-hint').textContent = nearWorld
@@ -10632,6 +11046,15 @@ function drawExplore() {
       ctx.font = `bold ${m.def.royal || hunted ? 15 : 16}px ui-monospace, Menlo, monospace`;
       ctx.fillStyle = hunted ? '#ff5a5a' : m.def.royal ? (ex.near === m ? '#fff3b0' : '#ffd93d') : '#ffd93d';
       ctx.fillText(hunted ? `🎯 ${m.def.name} — jaktbyte!` : m.def.royal ? `👑 ${m.def.name}` : m.def.name, at.x, at.y);
+    }
+    // Benen som sticker upp ur marken i Dinodjungeln (Robotmuseet).
+    for (const f of fossilSpots()) {
+      const at = proj3d(f.x, FLOOR - 8 - Math.abs(Math.sin(performance.now() / 300 + f.i)) * 8, f.z);
+      ctx.font = '32px sans-serif';
+      ctx.shadowColor = '#ffe066';
+      ctx.shadowBlur = 18;
+      ctx.fillText('🦴', at.x, at.y);
+      ctx.shadowBlur = 0;
     }
     return;
   }
@@ -12472,7 +12895,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'dragon' || game.phase === 'museum' || game.phase === 'archery' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
