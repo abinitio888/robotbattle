@@ -942,7 +942,7 @@
     // ---- Trädgårdsrobotarna ----
     // garden: true → växer bara ur robotfrön i Robotträdgården.
     {
-      id: 'blomsterbot', name: 'Blomsterboten', rarity: 'rare', garden: true, types: ['gräs', 'fe'],
+      id: 'blomknoppen', name: 'Blomknoppen', rarity: 'rare', garden: true, types: ['gräs', 'fe'],
       color: '#ff8ac0', accent: '#7dff8a', eye: '#ffffff', head: 'round', extra: 'none',
       scale: 0.95, hp: 106, speed: 250, punch: 8,
       special: { type: 'roots', name: 'Blomrötter', dmg: 18, desc: 'Rötter växer upp och håller fast motståndaren.' },
@@ -1065,7 +1065,7 @@
       special: { type: 'dash', name: 'Pansarrusning', dmg: 24, desc: 'Rusar fram med pansaret först.' },
     },
     {
-      id: 'omega', name: 'Omega-AI', rarity: 'monster', monster: true, futureMonster: true, futureBoss: true, types: ['elektrisk', 'psykisk'],
+      id: 'omegaai', name: 'Omega-AI', rarity: 'monster', monster: true, futureMonster: true, futureBoss: true, types: ['elektrisk', 'psykisk'],
       color: '#0a0a14', accent: '#3ee8ff', eye: '#ff3ee8', head: 'crown', extra: 'shoulders',
       scale: 1.6, hp: 205, speed: 240, punch: 14,
       special: { type: 'beam', name: 'Omegastrålen', dmg: 30, desc: 'En jättelik stråle rakt fram.' },
@@ -1097,6 +1097,43 @@
       scale: 1.3, hp: 144, speed: 250, punch: 13,
       passive: { type: 'dragonscale', name: 'Bärnstensskal', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' },
       special: { type: 'firebreath', name: 'Urtidseld', dmg: 30, desc: 'Sprutar eld som brunnit i miljoner år.' },
+    },
+    // ---- Tomtens verkstad ----
+    // xmas: true → finns bara i julklappen man öppnar på julafton (Tomtens verkstad).
+    {
+      id: 'paketbot', name: 'Paketboten', rarity: 'rare', xmas: true, types: ['normal', 'is'],
+      color: '#d81b3a', accent: '#ffd93d', eye: '#ffffff', head: 'box', extra: 'none',
+      scale: 0.95, hp: 108, speed: 255, punch: 9,
+      special: { type: 'lob', name: 'Paketkast', dmg: 26, desc: 'Kastar ett tungt julpaket i en båge.' },
+    },
+    {
+      id: 'sladbot', name: 'Slädboten', rarity: 'epic', xmas: true, types: ['is', 'flygande'],
+      color: '#8a1a1a', accent: '#ffd93d', eye: '#7dfff0', head: 'dome', extra: 'jet',
+      scale: 1.05, hp: 124, speed: 275, punch: 10,
+      special: { type: 'dash', name: 'Slädfärd', dmg: 25, desc: 'Susar fram som en släde i full fart.' },
+    },
+    {
+      id: 'julbocken', name: 'Julbocken', rarity: 'legendary', xmas: true, types: ['is', 'strid'],
+      color: '#e8c070', accent: '#d81b3a', eye: '#3a2a08', head: 'horn', extra: 'none',
+      scale: 1.2, hp: 136, speed: 235, punch: 12,
+      passive: { type: 'steadfast', name: 'Halmhård', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
+      special: { type: 'smash', name: 'Bockstångning', dmg: 28, desc: 'Stångar med de stora hornen.' },
+    },
+    {
+      id: 'julstjarnan', name: 'Julstjärnan', rarity: 'divine', xmas: true, types: ['fe', 'eld'],
+      color: '#fff6c0', accent: '#ffd93d', eye: '#ff3b3b', head: 'crown', extra: 'cape',
+      scale: 1.2, hp: 140, speed: 260, punch: 12,
+      passive: { type: 'solar', name: 'Stjärnglans', desc: 'Laddar specialattacken snabbare.' },
+      special: { type: 'halo', name: 'Stjärnfall', dmg: 14, desc: 'Ett regn av glittrande stjärnor runt motståndaren.' },
+    },
+    // ---- Ninjaskolan ----
+    // ninja: true → får man bara när man tar svart bälte i Ninjaskolan.
+    {
+      id: 'ninjamastaren', name: 'Ninjamästaren', rarity: 'legendary', ninja: true, types: ['strid', 'mörk'],
+      color: '#1a1a22', accent: '#d81b3a', eye: '#ffffff', head: 'hood', extra: 'none',
+      scale: 1, hp: 122, speed: 300, punch: 11,
+      passive: { type: 'doublejump', name: 'Ninjahopp', desc: 'Kan hoppa en gång till i luften.' },
+      special: { type: 'teleport', name: 'Skuggsteg', dmg: 26, desc: 'Försvinner i en rökpuff och dyker upp bakom motståndaren.' },
     },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
@@ -1858,7 +1895,7 @@
   // Robotar som bara finns på ett ställe (event, natten, havet, månen, Vulkanön, Spökslottet,
   // Skattön, vädret, drakäggen): aldrig i lådor, hos Handlaren eller som slumpad motståndare,
   // och de syns inte i garaget förrän man har dem.
-  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil));
+  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja));
   // Monster som bor i en egen värld (inte i Monstervärlden eller grottan).
   const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster));
   // Robotbygget: ens egen robot, ihopsatt av delar från tre robotar man äger (se byggeDef).
@@ -2756,6 +2793,10 @@
         for (const sk of SKELETONS) { const b = raw.museum.bones && raw.museum.bones[sk.id]; if (Array.isArray(b)) bones[sk.id] = [...new Set(b.filter((x) => BONE_PARTS.some((p) => p.id === x)))]; }
         acct.museum = { bones, woken: Array.isArray(raw.museum.woken) ? [...new Set(raw.museum.woken.filter((x) => SKELETONS.some((s) => s.id === x)))] : [] };
       }
+      if (raw.santa && /^\d{4}$/.test(raw.santa.year)) acct.santa = { year: raw.santa.year, delivered: clampInt(raw.santa.delivered, 10000), day: isDay(raw.santa.day) ? raw.santa.day : null, todayN: clampInt(raw.santa.todayN, SANTA_DAY_MAX), opened: raw.santa.opened === true };
+      if (raw.escape && typeof raw.escape.week === 'string' && raw.escape.week.length <= 10) acct.escape = { week: raw.escape.week, done: raw.escape.done === true, best: raw.escape.best ? clampInt(raw.escape.best, 36000) : null };
+      if (raw.ninja) acct.ninja = clampInt(raw.ninja, NINJA_BELTS.length);
+      if (raw.ninjaBest && typeof raw.ninjaBest === 'object') { acct.ninjaBest = {}; for (let b = 0; b < NINJA_BELTS.length; b++) if (Number(raw.ninjaBest[b]) > 0) acct.ninjaBest[b] = Math.round(Number(raw.ninjaBest[b]) * 10) / 10; }
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -3217,7 +3258,7 @@
   }
 
   // ---------- Robotsmedjan ----------
-  // Skrot (acct.scrap) hittar man när man fiskar, försvarar staden och gräver skatter — eller
+  // Skrot (acct.scrap) får man när man besegrar monster, skördar i trädgården — eller
   // smälter ner en dubblett. I smedjan smider man utrustning av skrotet (FORGE).
   const MELT_SCRAP = { common: 5, rare: 10, epic: 20, legendary: 40, divine: 80 };
   const forgeCost = (e) => {
@@ -3449,6 +3490,156 @@
     return { robot: sk.robot };
   }
 
+  // Ett enkelt slumptal som blir samma varje gång för samma text (dagens bana, veckans rum ...).
+  function seededRng(text) {
+    let seed = hashName(text) >>> 0;
+    return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  }
+
+  // ---------- Tomtens verkstad ----------
+  // I december slår man in julklappar och kör ut dem med släden. Varje utdelat paket ger mynt
+  // och räknas; på julafton (24–26 december) öppnar man en egen julklapp — ju fler paket man
+  // delat ut, desto finare.
+  const SANTA_COIN = 5;
+  const SANTA_DAY_MAX = 40;
+  const SANTA_RUN_MAX = 12;
+  const isSantaSeason = (today) => isDay(today) && today.slice(5, 7) === '12' && Number(today.slice(8)) <= 26;
+  const isChristmasEve = (today) => isDay(today) && today.slice(5, 7) === '12' && Number(today.slice(8)) >= 24 && Number(today.slice(8)) <= 26;
+  function santaState(acct, today) {
+    const year = today.slice(0, 4);
+    const s = acct.santa && acct.santa.year === year ? acct.santa : { year, delivered: 0, day: null, todayN: 0, opened: false };
+    return { ...s, todayN: s.day === today ? s.todayN : 0 };
+  }
+  function santaDeliver(acct, today, n) {
+    if (!isSantaSeason(today)) return { error: 'Tomtens verkstad är bara öppen i december.' };
+    const st = santaState(acct, today);
+    const room = Math.max(0, SANTA_DAY_MAX - st.todayN);
+    const got = Math.min(room, Math.max(0, Math.min(SANTA_RUN_MAX, Math.floor(Number(n)) || 0)));
+    acct.santa = { year: st.year, delivered: st.delivered + got, day: today, todayN: st.todayN + got, opened: st.opened };
+    return { delivered: got, coins: addCoins(acct, got * SANTA_COIN), total: acct.santa.delivered, full: room <= got };
+  }
+  function santaOpen(acct, today, rng) {
+    if (!isChristmasEve(today)) return { error: 'Julklappen får du öppna på julafton!' };
+    const st = santaState(acct, today);
+    if (st.opened) return { error: 'Du har redan öppnat din julklapp i år. God jul!' };
+    acct.santa = { ...(acct.santa && acct.santa.year === st.year ? acct.santa : st), opened: true };
+    acct.boxes += 1;
+    acct.goldBoxes = (acct.goldBoxes || 0) + 1;
+    const out = { coins: addCoins(acct, 200), gold: true, robot: null };
+    if (st.delivered >= 5) {
+      const r = rng();
+      const divine = Math.min(0.3, st.delivered / 200);
+      const id = r < divine ? 'julstjarnan' : r < divine + 0.3 ? 'julbocken' : r < divine + 0.65 ? 'sladbot' : 'paketbot';
+      addRobot(acct, id);
+      out.robot = id;
+    }
+    return out;
+  }
+
+  // ---------- Flyktrummet ----------
+  // Varje vecka ett nytt rum (samma för alla). Man hittar en liten nyckel, öppnar byrån, läser i
+  // vilken ordning koden ska slås, letar upp siffrorna i rummet, öppnar kistan och tar sig ut.
+  const ESCAPE_COINS = 150;
+  const ESCAPE_MIN_SECS = 15;
+  const ESCAPE_THEMES = [
+    { name: 'Uppfinnarens verkstad', bg: 'linear-gradient(180deg,#3a2a1a,#1a120a)', count: ['🖼', 'Ritningen på väggen', 'kugghjul'], time: ['🕰', 'Väggklockan'], look: ['🪟', 'Fönstret', 'duvor på fönsterbrädan'], hides: [['🧰', 'Verktygslådan'], ['🛢', 'Oljefatet'], ['🤖', 'Den trasiga roboten'], ['📦', 'Kartongen']], drawer: ['🗄', 'Arkivskåpet'], chest: ['🔒', 'Kassaskåpet'], door: ['🚪', 'Verkstadsdörren'] },
+    { name: 'Trollkarlens torn', bg: 'linear-gradient(180deg,#2a1a4a,#0e0a1e)', count: ['🔮', 'Kristallkulan', 'stjärnor'], time: ['⏳', 'Timglaset'], look: ['🪟', 'Tornfönstret', 'fladdermöss'], hides: [['📜', 'Bokrullen'], ['🧹', 'Kvasten'], ['🐈‍⬛', 'Katten'], ['🕯', 'Ljusstaken']], drawer: ['📚', 'Trollboken'], chest: ['🧳', 'Den magiska kistan'], door: ['🚪', 'Tornets port'] },
+    { name: 'Rymdskeppet', bg: 'linear-gradient(180deg,#0a1430,#02040e)', count: ['🖥', 'Skärmen', 'planeter'], time: ['⏲', 'Nedräkningen'], look: ['🪟', 'Fönstret ut i rymden', 'stjärnfall'], hides: [['🧑‍🚀', 'Rymddräkten'], ['📦', 'Förrådslådan'], ['🛰', 'Satelliten'], ['🍱', 'Rymdmaten']], drawer: ['🗃', 'Kaptenens låda'], chest: ['🔐', 'Kodskåpet'], door: ['🚪', 'Luftslussen'] },
+    { name: 'Piratkajutan', bg: 'linear-gradient(180deg,#3a2410,#140a04)', count: ['🗺', 'Skattkartan', 'kryss'], time: ['🧭', 'Kompassen'], look: ['🪟', 'Ventilen', 'måsar'], hides: [['🍾', 'Flaskan'], ['🦜', 'Papegojan'], ['⚓', 'Ankaret'], ['🛏', 'Hängmattan']], drawer: ['🗄', 'Kaptenens byrå'], chest: ['🧰', 'Skattkistan'], door: ['🚪', 'Kajutdörren'] },
+  ];
+  function escapeRoomFor(today) {
+    const week = weekKey(today);
+    const rng = seededRng(`escape-${week}`);
+    const theme = ESCAPE_THEMES[Math.floor(rng() * ESCAPE_THEMES.length)];
+    const digits = { count: 1 + Math.floor(rng() * 9), time: 1 + Math.floor(rng() * 9), look: 1 + Math.floor(rng() * 9) };
+    const order = ['count', 'time', 'look'].sort(() => rng() - 0.5);
+    return { week, theme, digits, order, code: order.map((k) => digits[k]).join(''), keyIn: Math.floor(rng() * theme.hides.length) };
+  }
+  function escapeFinish(acct, today, secs) {
+    if (!isDay(today)) return { error: 'Inget datum.' };
+    const t = Math.round(Number(secs));
+    if (!(t >= ESCAPE_MIN_SECS && t < 36000)) return { error: 'Den tiden kan inte stämma.' };
+    const week = weekKey(today);
+    const e = acct.escape && acct.escape.week === week ? acct.escape : { week, done: false, best: null };
+    const first = !e.done;
+    const best = !e.best || t < e.best;
+    acct.escape = { week, done: true, best: best ? t : e.best };
+    let coins = 0;
+    if (first) { coins = addCoins(acct, ESCAPE_COINS); acct.boxes += 1; }
+    return { secs: t, first, best, coins, box: first };
+  }
+
+  // ---------- Ninjaskolan ----------
+  // Fem banor, en för varje bälte. Banan byggs av bitar (gropar, trappsteg, spikar, väggar att
+  // klättra i) och blir svårare för varje bälte. Klarar man banan får man bältet.
+  const NINJA_BELTS = [
+    { name: 'Vitt bälte', color: '#f4f4f4', coins: 40 },
+    { name: 'Gult bälte', color: '#ffd93d', coins: 60 },
+    { name: 'Orange bälte', color: '#ff9a1a', coins: 80 },
+    { name: 'Grönt bälte', color: '#3ae87a', coins: 100 },
+    { name: 'Svart bälte', color: '#1a1a22', coins: 150, robot: 'ninjamastaren' },
+  ];
+  const NINJA_GROUND = 440;
+  const NINJA_SPEED = 320;
+  function ninjaCourse(belt) {
+    const rng = seededRng(`ninja-${belt}`);
+    const solids = [];
+    const spikes = [];
+    const checkpoints = [];
+    let x = 0;
+    const floor = (w) => { solids.push({ x, y: NINJA_GROUND, w, h: 200 }); x += w; };
+    floor(400);
+    const n = 8 + belt * 3;
+    const kinds = ['gap', 'step', 'spikes', 'gap', 'step'];
+    if (belt >= 1) kinds.push('tower', 'spikes');
+    if (belt >= 2) kinds.push('chimney', 'gapspikes');
+    if (belt >= 3) kinds.push('chimney', 'islands');
+    for (let i = 0; i < n; i++) {
+      const k = kinds[Math.floor(rng() * kinds.length)];
+      const hard = belt / 4;
+      if (k === 'gap') { x += 110 + Math.floor(rng() * (50 + hard * 80)); floor(220); }
+      else if (k === 'step') { const h = 70 + Math.floor(rng() * (40 + hard * 60)); solids.push({ x, y: NINJA_GROUND - h, w: 200, h: h + 200 }); x += 200; floor(200); }
+      else if (k === 'spikes') { floor(140); const w = 50 + Math.floor(rng() * (30 + hard * 60)); spikes.push({ x, y: NINJA_GROUND - 18, w, h: 18 }); floor(w); floor(140); }
+      else if (k === 'tower') { const h = 170 + Math.floor(rng() * 40); solids.push({ x, y: NINJA_GROUND - h, w: 160, h: h + 200 }); x += 160; floor(260); }
+      else if (k === 'chimney') {
+        // Två väggar med en smal schakt emellan: klättra med väggsprång upp till avsatsen.
+        solids.push({ x, y: NINJA_GROUND - 120, w: 40, h: 320 });
+        floor(0);
+        x += 40;
+        solids.push({ x, y: NINJA_GROUND, w: 110, h: 200 });
+        x += 110;
+        solids.push({ x, y: NINJA_GROUND - 360, w: 240, h: 560 });
+        x += 240;
+        floor(420);
+      } else if (k === 'gapspikes') { x += 120; solids.push({ x, y: NINJA_GROUND, w: 480, h: 200 }); spikes.push({ x: x + 250, y: NINJA_GROUND - 18, w: 60, h: 18 }); x += 480; x += 120; floor(200); }
+      else if (k === 'islands') { for (let j = 0; j < 3; j++) { x += 120 + Math.floor(rng() * 40); const h = Math.floor(rng() * 80); solids.push({ x, y: NINJA_GROUND - h, w: 90, h: h + 200 }); x += 90; } x += 130; floor(200); }
+      if (i % 4 === 3) checkpoints.push({ x: x - 60, y: NINJA_GROUND });
+    }
+    floor(300);
+    const goal = { x: x - 150, y: NINJA_GROUND };
+    floor(200);
+    return { solids, spikes, checkpoints, goal, length: x };
+  }
+  const ninjaMinSecs = (belt) => Math.floor(ninjaCourse(belt).goal.x / (NINJA_SPEED * 1.3));
+  function ninjaFinish(acct, belt, secs) {
+    if (!Number.isInteger(belt) || belt < 0 || belt >= NINJA_BELTS.length) return { error: 'Den banan finns inte.' };
+    const have = acct.ninja || 0; // antal bälten man har
+    if (belt > have) return { error: 'Ta de lättare bältena först!' };
+    const t = Math.round(Number(secs) * 10) / 10;
+    if (!(t >= ninjaMinSecs(belt) && t < 3600)) return { error: 'Den tiden kan inte stämma.' };
+    acct.ninjaBest = acct.ninjaBest || {};
+    const best = !acct.ninjaBest[belt] || t < acct.ninjaBest[belt];
+    if (best) acct.ninjaBest[belt] = t;
+    const out = { belt, secs: t, best, newBelt: false, coins: 0, robot: null };
+    if (belt === have) {
+      acct.ninja = have + 1;
+      out.newBelt = true;
+      out.coins = addCoins(acct, NINJA_BELTS[belt].coins);
+      if (NINJA_BELTS[belt].robot) { addRobot(acct, NINJA_BELTS[belt].robot); out.robot = NINJA_BELTS[belt].robot; }
+    }
+    return out;
+  }
+
   // ---------- Vattenlandet ----------
   // Vattenrutschkanan: styr nedför kanan, ta bubblor och undvik ringarna. Poängen ger mynt (högst
   // WATER_MAX_COINS) första åket varje dag.
@@ -3672,7 +3863,8 @@
     space: { max: 70, div: 25, cap: 20000 },
     dragon: { max: 70, div: 7, cap: 6000 },
     archery: { max: 60, div: 6, cap: 600 }, // tio pilar, högst 50 per pil + vindbonus
-    hide: { max: 60, div: 10, cap: 1500 }, // 100 per hittad robot + tidsbonus om man hittar alla
+    hide: { max: 60, div: 10, cap: 1500 },
+    ski: { max: 70, div: 12, cap: 3000 }, // 100 per hittad robot + tidsbonus om man hittar alla
   };
   function finishScoreGame(acct, today, id, score) {
     const g = SCORE_GAMES[id];
@@ -4906,6 +5098,8 @@
     { id: 'jungle', icon: '🦖', name: 'Dinojägare', desc: 'Besegra T-Rexus i Dinodjungeln.', check: (a) => a.stats.jungleBoss >= 1 },
     { id: 'time', icon: '⏳', name: 'Tidsresenären', desc: 'Besegra både Svarta riddaren och Omega-AI.', check: (a) => a.stats.pastBoss >= 1 && a.stats.futureBoss >= 1 },
     { id: 'museum', icon: '🦴', name: 'Paleontologen', desc: 'Väck ett skelett i Robotmuseet.', check: (a) => !!(a.museum && a.museum.woken.length) },
+    { id: 'ninja', icon: '🥷', name: 'Ninjamästare', desc: 'Ta svart bälte i Ninjaskolan.', check: (a) => (a.ninja || 0) >= 5 },
+    { id: 'escape', icon: '🧩', name: 'Utbrytarkungen', desc: 'Ta dig ut ur Flyktrummet.', check: (a) => !!(a.escape && a.escape.done) },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -5341,6 +5535,14 @@
           }
           if (oppM[w.boss]) { ensureStats(acct); acct.stats[w.stat] += 1; }
         }
+        // Havsmonstren ger ibland en havsrobot (förr fick man dem vid Fiskesjön).
+        if (oppM && oppM.ocean && !oppM.oceanBoss && rng() < 0.12) {
+          const prize = pickWorldRobot('sea', rng, false);
+          addRobot(acct, prize);
+          result.bossWon = prize;
+        }
+        // Alla monster ger lite skrot till Robotsmedjan.
+        if (oppM && oppM.monster) result.scrap = addScrap(acct, oppM.boss || oppM.oceanBoss ? 12 : 3);
         // Leviatan, havets boss: 20 % Havskejsaren, annars 40 % Hammarhajen.
         if (robotById[match.opp] && robotById[match.opp].oceanBoss) {
           const roll = rng();
@@ -5642,6 +5844,10 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      santa: santaState(acct, today),
+      escape: acct.escape && acct.escape.week === weekKey(today) ? acct.escape : null,
+      ninja: acct.ninja || 0,
+      ninjaBest: acct.ninjaBest || {},
       fossilDug: acct.fossil && acct.fossil.day === today ? acct.fossil.dug : [],
       museum: museumState(acct),
       detective: acct.detective && acct.detective.day === today ? acct.detective : { day: today, tries: 0, solved: false },
@@ -6055,7 +6261,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

@@ -419,6 +419,46 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  'santa-deliver': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.santaDeliver(session.user.acct, clock().today, body.n);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'santa-open': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.santaOpen(session.user.acct, clock().today, randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'escape-finish': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.escapeFinish(session.user.acct, clock().today, body.secs);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'ninja-finish': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.ninjaFinish(session.user.acct, Math.floor(Number(body.belt)), body.secs);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'potion-brew': {
     method: 'POST',
     async handler(req, res, body) {
