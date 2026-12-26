@@ -479,6 +479,16 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  'ai-style': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.setAiStyle(session.user.acct, body.style);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'potion-brew': {
     method: 'POST',
     async handler(req, res, body) {

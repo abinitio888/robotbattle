@@ -2893,6 +2893,13 @@
         const p = raw.lw.pending;
         acct.lw = { week: raw.lw.week, start: clampInt(raw.lw.start, LEAGUES.length - 1), pending: p && typeof p.week === 'string' ? { week: p.week.slice(0, 10), div: clampInt(p.div, LEAGUES.length - 1), coins: clampInt(p.coins, 1000), boxes: clampInt(p.boxes, 5), gold: clampInt(p.gold, 1) } : null };
       }
+      if (raw.rw && typeof raw.rw === 'object') { acct.rw = {}; for (const [id, n] of Object.entries(raw.rw)) if (robotById[id]) acct.rw[id] = clampInt(n, 100000); }
+      if (raw.mut && typeof raw.mut === 'object') { acct.mut = {}; for (const [id, m] of Object.entries(raw.mut)) if (robotById[id] && mutationById[m]) acct.mut[id] = m; }
+      if (raw.aiStyle && typeof raw.aiStyle === 'object') { acct.aiStyle = {}; for (const k of AI_STYLE_KEYS) acct.aiStyle[k] = clampInt(raw.aiStyle[k] ?? 50, 100); }
+      if (raw.finalTrophies) acct.finalTrophies = clampInt(raw.finalTrophies, 10000);
+      if (raw.final && typeof raw.final.week === 'string' && raw.final.week.length <= 10 && Array.isArray(raw.final.field) && raw.final.field.length === FINAL_ROUNDS.length && raw.final.field.every((id) => robotById[id])) {
+        acct.final = { week: raw.final.week, round: clampInt(raw.final.round, FINAL_ROUNDS.length), field: [...raw.final.field], out: raw.final.out === true, won: raw.final.won === true };
+      }
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -3813,6 +3820,103 @@
 
   // Klankriget på helgen (fredag–söndag, UTC): dubbla krigspoäng.
   const isWarWeekend = (now) => [5, 6, 0].includes(new Date(now).getUTCDay());
+
+  // ---------- Robotens stjärnor ----------
+  // Varje vinst med en robot räknas (acct.rw). Efter STAR_WINS vinster får roboten en stjärna
+  // till: lite mer liv och hårdare slag per stjärna, och fem stjärnor gör den gyllene.
+  const STAR_WINS = [5, 15, 30, 60, 100];
+  const starsFor = (wins) => STAR_WINS.filter((w) => wins >= w).length;
+  function addRobotWin(acct, id, result) {
+    if (!robotById[id] || robotById[id].monster) return;
+    acct.rw = acct.rw || {};
+    const before = starsFor(acct.rw[id] || 0);
+    acct.rw[id] = Math.min(100000, (acct.rw[id] || 0) + 1);
+    const after = starsFor(acct.rw[id]);
+    if (after > before) result.star = { id, stars: after };
+  }
+
+  // ---------- Mutationer ----------
+  // Ibland när man vinner muterar roboten: den får en av MUTATIONS (en per robot — en ny
+  // ersätter den gamla). Mutationen gäller i alla matcher med den roboten.
+  const MUTATION_CHANCE = 0.06;
+  const MUTATIONS = [
+    { id: 'arms', icon: '💪', name: 'Jättearmar', desc: 'Slår 25 % hårdare.' },
+    { id: 'rocket', icon: '🚀', name: 'Raketfötter', desc: 'Springer 15 % snabbare.' },
+    { id: 'armor', icon: '🛡', name: 'Pansarhud', desc: '20 % mer liv.' },
+    { id: 'core', icon: '🔥', name: 'Glödkärna', desc: 'Specialattacken gör 25 % mer skada.' },
+    { id: 'giant', icon: '🦍', name: 'Jättekropp', desc: 'Större, 15 % mer liv och 10 % hårdare slag, men lite långsammare.' },
+  ];
+  const mutationById = Object.fromEntries(MUTATIONS.map((m) => [m.id, m]));
+  function maybeMutate(acct, id, rng, result) {
+    if (!robotById[id] || robotById[id].monster || id === 'bygge') return;
+    if (rng() >= MUTATION_CHANCE) return;
+    acct.mut = acct.mut || {};
+    const options = MUTATIONS.filter((m) => m.id !== acct.mut[id]);
+    const m = options[Math.floor(rng() * options.length)];
+    acct.mut[id] = m.id;
+    result.mutation = { id, mut: m.id };
+  }
+
+  // ---------- AI-tränaren ----------
+  // Hur ens robot slåss när den slåss själv (titta-läget, och när en kompis raidar en).
+  // Fyra reglage 0–100.
+  const AI_STYLE_KEYS = ['attack', 'defend', 'special', 'range'];
+  const AI_STYLE_DEFAULT = { attack: 50, defend: 50, special: 50, range: 50 };
+  function setAiStyle(acct, style) {
+    if (!style || typeof style !== 'object') return { error: 'Inga inställningar.' };
+    const s = {};
+    for (const k of AI_STYLE_KEYS) {
+      const v = Math.round(Number(style[k]));
+      if (!(v >= 0 && v <= 100)) return { error: 'Fel värde.' };
+      s[k] = v;
+    }
+    acct.aiStyle = s;
+    return { aiStyle: s };
+  }
+
+  // ---------- Söndagsfinalen ----------
+  // På söndagar (UTC) får alla som nått Guld i ligan spela en final i tre omgångar mot ligans
+  // bästa robotar. En gång per vecka. Vinnaren får en pokal i sitt hem.
+  const FINAL_ROUNDS = ['Kvartsfinal', 'Semifinal', 'Final'];
+  const FINAL_MIN_LEAGUE = 2;
+  const FINAL_COINS = [60, 120];
+  const FINAL_WIN_COINS = 600;
+  const isFinalDay = (now) => new Date(now).getUTCDay() === 0;
+  function finalField(rng) {
+    const strong = ROBOTS.filter((r) => !r.monster && !isLimited(r) && (r.rarity === 'legendary' || r.rarity === 'epic'));
+    const divine = ROBOTS.filter((r) => !r.monster && !isLimited(r) && r.rarity === 'divine');
+    const pick = (list) => list[Math.floor(rng() * list.length)].id;
+    return [pick(strong), pick(strong), pick(divine.length ? divine : strong)];
+  }
+  function finalState(acct, now) {
+    const week = weekOf(now);
+    return acct.final && acct.final.week === week ? acct.final : null;
+  }
+  function finalResult(acct, match, won, result) {
+    const f = acct.final;
+    if (!f || f.week !== match.finalWeek || f.round + 1 !== match.final || f.out || f.won) return;
+    result.final = match.final;
+    if (!won) { f.out = true; result.finalOut = match.final; return; }
+    f.round += 1;
+    if (f.round < FINAL_ROUNDS.length) { result.coins += addCoins(acct, FINAL_COINS[f.round - 1]); return; }
+    f.won = true;
+    acct.finalTrophies = (acct.finalTrophies || 0) + 1;
+    acct.boxes += 2;
+    acct.goldBoxes = (acct.goldBoxes || 0) + 1;
+    result.coins += addCoins(acct, FINAL_WIN_COINS);
+    result.finalWon = true;
+  }
+
+  // ---------- Världsbossen kommer till staden ----------
+  // Varje timme mellan :30 och :45 (UTC) går veckans världsboss in i Robotstaden. Då gör man
+  // dubbel skada på den.
+  function bossInvasionAt(now) {
+    const hour = Math.floor(now / 3600000);
+    const into = now - hour * 3600000;
+    const start = 30 * 60000;
+    const end = 45 * 60000;
+    return { open: into >= start && into < end, endsInMs: end - into, startsInMs: into < start ? start - into : 3600000 - into + start, id: hour };
+  }
 
   // ---------- Vattenlandet ----------
   // Vattenrutschkanan: styr nedför kanan, ta bubblor och undvik ringarna. Poängen ger mynt (högst
@@ -5277,6 +5381,9 @@
     { id: 'escape', icon: '🧩', name: 'Utbrytarkungen', desc: 'Ta dig ut ur Flyktrummet.', check: (a) => !!(a.escape && a.escape.done) },
     { id: 'titan', icon: '🗿', name: 'Titanfällare', desc: 'Besegra Titanen, jättebossen i Världsporten.', check: (a) => a.stats.titanBoss >= 1 },
     { id: 'fusion', icon: '⚛️', name: 'Fusionsforskare', desc: 'Hitta tre fusionsrecept i Fusionslabbet.', check: (a) => (a.fusions || []).length >= 3 },
+    { id: 'stars5', icon: '🌟', name: 'Femstjärnig', desc: 'Ge en robot fem stjärnor (100 vinster).', check: (a) => Object.values(a.rw || {}).some((w) => w >= STAR_WINS[4]) },
+    { id: 'mutant', icon: '🧪', name: 'Mutant', desc: 'Få en robot att mutera.', check: (a) => Object.keys(a.mut || {}).length >= 1 },
+    { id: 'finalist', icon: '🏟', name: 'Söndagsmästare', desc: 'Vinn Söndagsfinalen.', check: (a) => (a.finalTrophies || 0) >= 1 },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -5356,7 +5463,7 @@
     if (mode === 'worldboss') {
       const week = weekOf(now);
       acct.selected = robotId;
-      return { robot: robotId, stake: false, opp: worldBossOf(week), worldboss: week };
+      return { robot: robotId, stake: false, opp: worldBossOf(week), worldboss: week, invasion: bossInvasionAt(now).open };
     }
     if (mode === 'holiday' || mode === 'xmas') {
       const d = new Date(now);
@@ -5386,6 +5493,16 @@
       if (acct.eventBeaten === ev.id) return { error: 'Du har redan besegrat jättebossen den här gången — den kommer tillbaka om några minuter!' };
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: eventBoss(ev.id), event: ev.id };
+    }
+    if (mode === 'final') {
+      if (!isFinalDay(now)) return { error: 'Söndagsfinalen spelas bara på söndagar.' };
+      if (leagueIndex(acct.lp || 0) < FINAL_MIN_LEAGUE) return { error: 'Du måste vara i Guld eller högre i ligan för att få spela finalen.' };
+      const week = weekOf(now);
+      if (!acct.final || acct.final.week !== week) acct.final = { week, round: 0, field: finalField(rng), out: false, won: false };
+      const f = acct.final;
+      if (f.out || f.won) return { error: 'Du har redan spelat veckans final. Kom tillbaka nästa söndag!' };
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: f.field[f.round], final: f.round + 1, finalWeek: week };
     }
     if (mode === 'tourney') {
       if (!acct.tourney) {
@@ -5546,7 +5663,7 @@
     const quest = questEvent(acct, events, robotDef);
     const result = finishMatchInner(acct, match, won, rng, today, extra);
     // Ligan: vanliga matcher (mot AI, bossar, insats, torn, stadsrobotar och riktiga spelare).
-    if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.holiday && !match.tourney && !match.worldboss && !match.cave) {
+    if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.holiday && !match.tourney && !match.worldboss && !match.cave && !match.final) {
       rollLeagueWeek(acct, today);
       const lg = addLeaguePoints(acct, !won ? LEAGUE_POINTS.loss : match.boss ? LEAGUE_POINTS.bossWin : match.stake ? LEAGUE_POINTS.stakeWin : LEAGUE_POINTS.win);
       result.lp = lg.lp;
@@ -5565,6 +5682,9 @@
     ensureStats(acct);
     if (won) countWin(acct, match);
     if (match.tourney) tourneyResult(acct, match, won, rng, result);
+    if (match.final) finalResult(acct, match, won, result);
+    // Stjärnor och mutationer: bara riktiga strider med en egen robot.
+    if (won && !match.mini && !match.olympics && match.robot) { addRobotWin(acct, match.robot, result); maybeMutate(acct, match.robot, rng, result); }
     if (match.olympics !== undefined) olympicsResult(acct, match, won, result);
     if (match.champ) champResult(acct, match, won, perfect === true, result);
     if (match.ufo && won) {
@@ -6022,6 +6142,11 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      rw: acct.rw || {},
+      mut: acct.mut || {},
+      aiStyle: acct.aiStyle || AI_STYLE_DEFAULT,
+      finalTrophies: acct.finalTrophies || 0,
+      final: acct.final || null,
       fusions: acct.fusions || [],
       leagueWeek: leagueWeekView(acct, today),
       santa: santaState(acct, today),
@@ -6441,7 +6566,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

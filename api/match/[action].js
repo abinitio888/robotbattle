@@ -24,7 +24,7 @@ async function raidMatch(session, robot, target) {
   const opp = fa.selected && S.robotById[fa.selected] && !S.robotById[fa.selected].monster ? fa.selected : Object.keys(fa.inv || { bolt: 1 })[0];
   acct.selected = robot;
   const oppMods = { lv: (fa.robotLv && fa.robotLv[opp]) || 1, evo: (fa.evo && fa.evo[opp]) || 0, school: (fa.school && fa.school[opp]) || null };
-  return { robot, stake: false, opp, raid: key, raidName: friend.name, oppMods };
+  return { robot, stake: false, opp, raid: key, raidName: friend.name, oppMods, oppStyle: fa.aiStyle || null };
 }
 
 module.exports = dispatch({
@@ -34,7 +34,7 @@ module.exports = dispatch({
       const session = await requireSession(req);
       const { robot, mode } = body;
       const acct = session.user.acct;
-      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics', 'saga', 'ufo', 'champ'].includes(mode) ? mode : 'normal';
+      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics', 'saga', 'ufo', 'champ', 'final'].includes(mode) ? mode : 'normal';
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
         : typeof body.target === 'string' || Number.isInteger(body.target) ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
@@ -71,7 +71,8 @@ module.exports = dispatch({
         noPunch: rawExtra.noPunch === true,
         lowHp: rawExtra.lowHp === true,
         // Världsbossen: man hinner inte göra mer skada än tiden räcker till.
-        wbDmg: Math.min(Math.floor(((Date.now() - entry.startedAt) / 1000) * S.WORLDBOSS_DPS_MAX), Math.floor(Number(rawExtra.wbDmg)) || 0),
+        // Under invasionen i staden räknas skadan dubbelt (se S.bossInvasionAt).
+        wbDmg: Math.min(Math.floor(((Date.now() - entry.startedAt) / 1000) * S.WORLDBOSS_DPS_MAX), Math.floor(Number(rawExtra.wbDmg)) || 0) * (entry.match.invasion ? 2 : 1),
       };
       const result = S.finishMatch(session.user.acct, entry.match, won === true, randomFloat, clock().today, perfect === true, extra);
       // Klan: varje vinst ger klanpoäng (mer för svårare motståndare) och lite extra mynt.
