@@ -1362,3 +1362,24 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .escape-log { margin: 10px 0; padding: 8px 12px; border-radius: 10px; background: #e8d6a8; color: #4a2a08; font-family: Georgia, serif; }
 .escape-log p { margin: 4px 0; }
 .escape-log p.old { opacity: 0.55; font-size: 14px; }
+
+/* Fusionslabbet */
+.fusion-machine { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 10px 0; padding: 14px; border-radius: 16px; background: radial-gradient(circle, #2a1a4a, #0a0a1a); border: 2px solid #7b5cff; }
+.fusion-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 180px; }
+.fusion-empty { width: 150px; height: 170px; display: flex; align-items: center; justify-content: center; font-size: 60px; border: 3px dashed #4a3a7a; border-radius: 14px; opacity: 0.6; }
+.fusion-select { max-width: 230px; padding: 6px; border-radius: 8px; background: #0b1424; color: #fff; border: 2px solid #3a4a6a; }
+.fusion-plus { font-size: 44px; animation: fusionSpin 3s linear infinite; }
+.fusion-machine.fusing .fusion-slot:first-child { animation: fuseLeft 0.9s ease-in forwards; }
+.fusion-machine.fusing .fusion-slot:last-child { animation: fuseRight 0.9s ease-in forwards; }
+.fusion-machine.fusing .fusion-plus { animation: fusionSpin 0.3s linear infinite; transform: scale(1.6); }
+@keyframes fusionSpin { to { transform: rotate(360deg); } }
+@keyframes fuseLeft { to { transform: translateX(120px) scale(0.3); opacity: 0; } }
+@keyframes fuseRight { to { transform: translateX(-120px) scale(0.3); opacity: 0; } }
+/* Ligan */
+.league-ladder { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.league-step { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 2px solid; background: #101828; opacity: 0.75; }
+.league-step.here { opacity: 1; background: #1a2a48; box-shadow: 0 0 16px rgba(62,232,255,0.35); transform: scale(1.03); }
+.league-name { font-weight: bold; font-size: 17px; }
+.league-min { font-size: 13px; opacity: 0.85; }
+.league-bar { height: 14px; border-radius: 8px; background: #16203a; overflow: hidden; margin: 6px 0; }
+.league-fill { height: 100%; background: linear-gradient(90deg, #3ee8ff, #ff5fd2); }

@@ -1135,6 +1135,63 @@
       passive: { type: 'doublejump', name: 'Ninjahopp', desc: 'Kan hoppa en gång till i luften.' },
       special: { type: 'teleport', name: 'Skuggsteg', dmg: 26, desc: 'Försvinner i en rökpuff och dyker upp bakom motståndaren.' },
     },
+    // ---- Fusionslabbet ----
+    // fusion: true → får man bara genom att smälta ihop två robotar i Fusionslabbet (se FUSIONS).
+    {
+      id: 'angroboten', name: 'Ångroboten', rarity: 'epic', fusion: true, types: ['vatten', 'eld'],
+      color: '#d8e4ec', accent: '#ff7a3a', eye: '#3ee8ff', head: 'dome', extra: 'jet',
+      scale: 1.05, hp: 124, speed: 260, punch: 10,
+      special: { type: 'spread', name: 'Ångmoln', dmg: 9, desc: 'Sprutar het ånga åt alla håll.' },
+    },
+    {
+      id: 'stormhajen', name: 'Stormhajen', rarity: 'epic', fusion: true, types: ['vatten', 'elektrisk'],
+      color: '#3a5a8a', accent: '#ffe066', eye: '#ffffff', head: 'horn', extra: 'fins',
+      scale: 1.08, hp: 122, speed: 280, punch: 11,
+      special: { type: 'dash', name: 'Blixthaj', dmg: 26, desc: 'Susar fram som en haj full av ström.' },
+    },
+    {
+      id: 'mossjatten', name: 'Mossjätten', rarity: 'epic', fusion: true, types: ['gräs', 'sten'],
+      color: '#5a7a3a', accent: '#8a7a6a', eye: '#d8ff7a', head: 'box', extra: 'shoulders',
+      scale: 1.3, hp: 150, speed: 205, punch: 13,
+      special: { type: 'roots', name: 'Stenrötter', dmg: 20, desc: 'Rötter av sten håller fast motståndaren.' },
+    },
+    {
+      id: 'spokpansaret', name: 'Spökpansaret', rarity: 'legendary', fusion: true, types: ['spöke', 'stål'],
+      color: '#6a6a8a', accent: '#b388ff', eye: '#7dfff0', head: 'hood', extra: 'shield',
+      scale: 1.15, hp: 138, speed: 245, punch: 12,
+      passive: { type: 'shadow', name: 'Tom rustning', desc: 'Ibland glider en träff rakt igenom det tomma pansaret.' },
+      special: { type: 'phantoms', name: 'Pansarspöken', dmg: 14, desc: 'Tomma rustningar flyger mot motståndaren.' },
+    },
+    {
+      id: 'regnbagsdraken', name: 'Regnbågsdraken', rarity: 'legendary', fusion: true, types: ['drake', 'fe'],
+      color: '#ff7ad9', accent: '#7dfff0', eye: '#ffd93d', head: 'horn', extra: 'cape',
+      scale: 1.2, hp: 140, speed: 265, punch: 12,
+      passive: { type: 'dragonscale', name: 'Regnbågsfjäll', desc: 'Fjällen tar bort lite av all skada.' },
+      special: { type: 'beam', name: 'Regnbågsstråle', dmg: 30, desc: 'En stråle i alla regnbågens färger.' },
+    },
+    {
+      id: 'evigheten', name: 'Evigheten', rarity: 'divine', fusion: true, types: ['psykisk', 'drake'],
+      color: '#1a0a3a', accent: '#ffd93d', eye: '#ffffff', head: 'crown', extra: 'cape',
+      scale: 1.25, hp: 148, speed: 265, punch: 13,
+      passive: { type: 'rewind', name: 'Tidlös', desc: 'Kan spola tillbaka tiden en gång när den nästan är slut.' },
+      special: { type: 'timestop', name: 'Evighetens stund', dmg: 30, desc: 'Stoppar tiden och slår till medan allt står still.' },
+    },
+    // ---- Jättebossen (Världsporten) ----
+    // titanMonster/titanBoss → Titanen, en jättelik boss i tre faser. titan: true → Titanbarnet,
+    // som man ibland får när man besegrar den.
+    {
+      id: 'titanen', name: 'Titanen', rarity: 'monster', monster: true, titanMonster: true, titanBoss: true, types: ['sten', 'stål'],
+      color: '#5a5048', accent: '#ff7a1a', eye: '#ff3b3b', head: 'cyclops', extra: 'shoulders',
+      scale: 2.1, hp: 330, speed: 205, punch: 16,
+      special: { type: 'quake', name: 'Titanstamp', dmg: 26, desc: 'Stampar så att hela banan skakar.' },
+    },
+    {
+      id: 'titanbarnet', name: 'Titanbarnet', rarity: 'legendary', titan: true, types: ['sten', 'stål'],
+      color: '#7a6a5a', accent: '#ffb347', eye: '#ff5a3a', head: 'cyclops', extra: 'shoulders',
+      scale: 1.25, hp: 150, speed: 225, punch: 14,
+      passive: { type: 'steadfast', name: 'Titanhud', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
+      special: { type: 'meteorslam', name: 'Lilla titanstampen', dmg: 30, desc: 'Hoppar högt och landar med en smäll.' },
+    },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
     // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
@@ -1895,9 +1952,9 @@
   // Robotar som bara finns på ett ställe (event, natten, havet, månen, Vulkanön, Spökslottet,
   // Skattön, vädret, drakäggen): aldrig i lådor, hos Handlaren eller som slumpad motståndare,
   // och de syns inte i garaget förrän man har dem.
-  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja));
+  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja || r.fusion || r.titan));
   // Monster som bor i en egen värld (inte i Monstervärlden eller grottan).
-  const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster));
+  const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster || r.titanMonster));
   // Robotbygget: ens egen robot, ihopsatt av delar från tre robotar man äger (se byggeDef).
   // Den står med flit INTE i ROBOTS, så den hamnar aldrig i lådor, på gatan, i tornet eller som
   // motståndare — men den går att äga (inv.bygge) och spela med som vilken robot som helst.
@@ -2471,6 +2528,40 @@
         { x: 490, z: -150, w: 60, d: 60, h: 200, kind: 'pillar' },
       ],
     },
+    // Banor som ändras hela tiden: events = vilka händelser (MAP_EVENTS) som kan hända,
+    // eventGap = sekunder mellan dem, weather = väder som alltid gäller, thunderGap = hur tätt
+    // blixtarna slår ner.
+    {
+      id: 'vulkankratern', name: 'Vulkankratern', hint: 'Lavan stiger hela tiden — byt sida i tid!',
+      gravityMul: 1, speedMul: 1, dmgMul: 1, events: ['lava'], eventGap: [4, 6],
+      sky: '#3a0a04', ground: '#1a0602', line: '#ff5a1a',
+    },
+    {
+      id: 'glaciaren', name: 'Glaciären', hint: 'Spegelblank is och iskalla stormvindar!',
+      gravityMul: 1, speedMul: 1.3, dmgMul: 1, weather: 'snow', events: ['wind'], eventGap: [5, 8],
+      sky: '#0a2a3a', ground: '#a8d8f0', line: '#ffffff',
+    },
+    {
+      id: 'stormtoppen', name: 'Stormtoppen', hint: 'Blixtarna slår ner hela tiden — titta efter gnistorna!',
+      gravityMul: 1, speedMul: 1, dmgMul: 1, weather: 'thunder', thunderGap: [1.6, 2.8], events: ['wind', 'float'], eventGap: [8, 12],
+      sky: '#141428', ground: '#0a0a18', line: '#fff36b',
+    },
+    // Jättebossens tre banor (byts när Titanen går in i en ny fas).
+    {
+      id: 'titan1', name: 'Titanens dal', hint: 'Fas 1 — Titanen vaknar!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1,
+      sky: '#2a2420', ground: '#1a1410', line: '#c8a070',
+    },
+    {
+      id: 'titan2', name: 'Titanens eld', hint: 'Fas 2 — marken brinner!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1, events: ['lava'], eventGap: [5, 7],
+      sky: '#4a0e04', ground: '#2a0602', line: '#ff5a1a',
+    },
+    {
+      id: 'titan3', name: 'Titanens storm', hint: 'Fas 3 — storm och blixtar!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1, weather: 'thunder', thunderGap: [1.8, 3], events: ['wind'], eventGap: [7, 10],
+      sky: '#10102a', ground: '#06061a', line: '#b388ff',
+    },
     // Skattön: sand, palmer (pelare) och en tidvattenpöl.
     {
       id: 'skatton', name: 'Skattön', hint: 'På Skattön — mjuk sand och piraternas kistor!', monster: true,
@@ -2797,6 +2888,11 @@
       if (raw.escape && typeof raw.escape.week === 'string' && raw.escape.week.length <= 10) acct.escape = { week: raw.escape.week, done: raw.escape.done === true, best: raw.escape.best ? clampInt(raw.escape.best, 36000) : null };
       if (raw.ninja) acct.ninja = clampInt(raw.ninja, NINJA_BELTS.length);
       if (raw.ninjaBest && typeof raw.ninjaBest === 'object') { acct.ninjaBest = {}; for (let b = 0; b < NINJA_BELTS.length; b++) if (Number(raw.ninjaBest[b]) > 0) acct.ninjaBest[b] = Math.round(Number(raw.ninjaBest[b]) * 10) / 10; }
+      if (Array.isArray(raw.fusions)) acct.fusions = raw.fusions.filter((id) => FUSIONS.some((f) => f.id === id)).filter((id, i, l) => l.indexOf(id) === i);
+      if (raw.lw && typeof raw.lw.week === 'string' && raw.lw.week.length <= 10) {
+        const p = raw.lw.pending;
+        acct.lw = { week: raw.lw.week, start: clampInt(raw.lw.start, LEAGUES.length - 1), pending: p && typeof p.week === 'string' ? { week: p.week.slice(0, 10), div: clampInt(p.div, LEAGUES.length - 1), coins: clampInt(p.coins, 1000), boxes: clampInt(p.boxes, 5), gold: clampInt(p.gold, 1) } : null };
+      }
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -3640,6 +3736,84 @@
     return out;
   }
 
+  // ---------- Fusionslabbet ----------
+  // Smält ihop två robotar till en ny. Receptet hittar man genom att testa: en robot av den ena
+  // typen och en av den andra (i vilken ordning som helst). Två gudomliga blir Evigheten. Man
+  // måste ha minst två av varje robot man smälter (en blir alltid kvar).
+  const FUSION_COST = 150;
+  const FUSIONS = [
+    { id: 'steam', a: 'eld', b: 'is', robot: 'angroboten', hint: 'Något hett och något iskallt ...' },
+    { id: 'storm', a: 'vatten', b: 'elektrisk', robot: 'stormhajen', hint: 'Blöt + ström = ett mycket farligt hav.' },
+    { id: 'moss', a: 'gräs', b: 'sten', robot: 'mossjatten', hint: 'Det som växer på stenar i skogen ...' },
+    { id: 'ghostarmor', a: 'spöke', b: 'stål', robot: 'spokpansaret', hint: 'En rustning som ingen bär — eller?' },
+    { id: 'rainbow', a: 'drake', b: 'fe', robot: 'regnbagsdraken', hint: 'En drake + lite fe-magi.' },
+    { id: 'eternity', divine: true, robot: 'evigheten', hint: 'Två av de allra finaste robotarna.' },
+  ];
+  function fusionFor(da, db) {
+    if (da.rarity === 'divine' && db.rarity === 'divine') return FUSIONS.find((f) => f.divine);
+    return FUSIONS.find((f) => !f.divine && ((da.types.includes(f.a) && db.types.includes(f.b)) || (da.types.includes(f.b) && db.types.includes(f.a)))) || null;
+  }
+  function fuseRobots(acct, a, b) {
+    const da = robotById[a];
+    const db = robotById[b];
+    if (!da || !db || a === b) return { error: 'Välj två olika robotar.' };
+    if (da.monster || db.monster || a === 'bygge' || b === 'bygge') return { error: 'Den roboten går inte att smälta.' };
+    if (count(acct, a) < 2 || count(acct, b) < 2) return { error: 'Du behöver minst två av varje robot — en blir alltid kvar hos dig.' };
+    const f = fusionFor(da, db);
+    if (!f) return { error: 'Pff ... ingenting händer. De här två går inte att smälta ihop. Testa en annan kombination!' };
+    if (acct.coins < FUSION_COST) return { error: `Det kostar ${FUSION_COST} mynt.` };
+    acct.coins -= FUSION_COST;
+    removeRobot(acct, a);
+    removeRobot(acct, b);
+    addRobot(acct, f.robot);
+    acct.fusions = acct.fusions || [];
+    const isNew = !acct.fusions.includes(f.id);
+    if (isNew) acct.fusions.push(f.id);
+    return { robot: f.robot, recipe: f.id, isNew };
+  }
+
+  // ---------- Ligaveckan ----------
+  // Varje vecka är en ligasäsong. När veckan är slut får man ett pris efter vilken division man
+  // står i, och ligapoängen sjunker lite (så man kan åka ner en division om man inte spelar).
+  const LEAGUE_WEEK_REWARDS = [
+    { coins: 30, boxes: 0 }, { coins: 80, boxes: 1 }, { coins: 150, boxes: 1 }, { coins: 300, boxes: 2 }, { coins: 500, boxes: 3, gold: 1 },
+  ];
+  const LEAGUE_DECAY = 0.85;
+  function rollLeagueWeek(acct, today) {
+    const wk = weekKey(today);
+    if (!acct.lw) { acct.lw = { week: wk, start: leagueIndex(acct.lp || 0), pending: null }; return; }
+    if (acct.lw.week === wk) return;
+    const div = leagueIndex(acct.lp || 0);
+    const pending = { week: acct.lw.week, div, ...LEAGUE_WEEK_REWARDS[div] };
+    acct.lp = Math.floor((acct.lp || 0) * LEAGUE_DECAY);
+    acct.lw = { week: wk, start: leagueIndex(acct.lp), pending: acct.lw.pending || pending };
+  }
+  function leagueWeekView(acct, today) {
+    const wk = weekKey(today);
+    const lw = acct.lw;
+    const div = leagueIndex(acct.lp || 0);
+    if (!lw) return { week: wk, start: div, div, pending: null };
+    if (lw.week !== wk) {
+      const lp = Math.floor((acct.lp || 0) * LEAGUE_DECAY);
+      return { week: wk, start: leagueIndex(lp), div: leagueIndex(lp), lp, pending: lw.pending || { week: lw.week, div, ...LEAGUE_WEEK_REWARDS[div] } };
+    }
+    return { week: wk, start: lw.start, div, pending: lw.pending };
+  }
+  function claimLeagueWeek(acct, today) {
+    if (!isDay(today)) return { error: 'Inget datum.' };
+    rollLeagueWeek(acct, today);
+    const p = acct.lw.pending;
+    if (!p) return { error: 'Inget ligapris att hämta än — det kommer när veckan är slut.' };
+    acct.lw.pending = null;
+    addCoins(acct, p.coins);
+    acct.boxes += p.boxes;
+    if (p.gold) { acct.boxes += p.gold; acct.goldBoxes = (acct.goldBoxes || 0) + p.gold; }
+    return { ...p, league: LEAGUES[p.div].name, emoji: LEAGUES[p.div].emoji };
+  }
+
+  // Klankriget på helgen (fredag–söndag, UTC): dubbla krigspoäng.
+  const isWarWeekend = (now) => [5, 6, 0].includes(new Date(now).getUTCDay());
+
   // ---------- Vattenlandet ----------
   // Vattenrutschkanan: styr nedför kanan, ta bubblor och undvik ringarna. Poängen ger mynt (högst
   // WATER_MAX_COINS) första åket varje dag.
@@ -3798,6 +3972,7 @@
     { monster: 'jungleMonster', boss: 'jungleBoss', robot: 'jungle', chance: 0.12, bossChance: 0.4, stat: 'jungleBoss' },
     { monster: 'pastMonster', boss: 'pastBoss', robot: 'past', chance: 0.12, bossChance: 0.4, stat: 'pastBoss' },
     { monster: 'futureMonster', boss: 'futureBoss', robot: 'future', chance: 0.12, bossChance: 0.4, stat: 'futureBoss' },
+    { monster: 'titanMonster', boss: 'titanBoss', robot: 'titan', chance: 0, bossChance: 0.35, stat: 'titanBoss' },
   ];
   function pickWorldRobot(flag, rng, boss) {
     const list = ROBOTS.filter((r) => r[flag] && (!boss || r.rarity === 'legendary' || r.rarity === 'divine'));
@@ -5100,6 +5275,8 @@
     { id: 'museum', icon: '🦴', name: 'Paleontologen', desc: 'Väck ett skelett i Robotmuseet.', check: (a) => !!(a.museum && a.museum.woken.length) },
     { id: 'ninja', icon: '🥷', name: 'Ninjamästare', desc: 'Ta svart bälte i Ninjaskolan.', check: (a) => (a.ninja || 0) >= 5 },
     { id: 'escape', icon: '🧩', name: 'Utbrytarkungen', desc: 'Ta dig ut ur Flyktrummet.', check: (a) => !!(a.escape && a.escape.done) },
+    { id: 'titan', icon: '🗿', name: 'Titanfällare', desc: 'Besegra Titanen, jättebossen i Världsporten.', check: (a) => a.stats.titanBoss >= 1 },
+    { id: 'fusion', icon: '⚛️', name: 'Fusionsforskare', desc: 'Hitta tre fusionsrecept i Fusionslabbet.', check: (a) => (a.fusions || []).length >= 3 },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -5118,7 +5295,7 @@
     { id: 'worldboss', icon: '🌋', name: 'Världsräddare', desc: 'Var med och fäll en världsboss.', check: (a) => a.stats.worldBosses >= 1 },
   ];
   const MEDAL_IDS = new Set(MEDALS.map((m) => m.id));
-  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder', 'raids', 'volcanoBoss', 'carWins', 'ufos', 'hauntedBoss', 'pirateBoss', 'hatched', 'jungleBoss', 'harvests', 'solved', 'pastBoss', 'futureBoss'];
+  const STAT_KEYS = ['wins', 'street', 'elite', 'champion', 'boss', 'royal', 'trophies', 'giants', 'holidayBoss', 'worldBosses', 'passes', 'caves', 'leviatan', 'cardWins', 'moonBoss', 'olympicGold', 'hinder', 'raids', 'volcanoBoss', 'carWins', 'ufos', 'hauntedBoss', 'pirateBoss', 'hatched', 'jungleBoss', 'harvests', 'solved', 'pastBoss', 'futureBoss', 'titanBoss'];
   // (museets skelett räknas i acct.museum.woken)
 
   function ensureStats(acct) {
@@ -5370,6 +5547,7 @@
     const result = finishMatchInner(acct, match, won, rng, today, extra);
     // Ligan: vanliga matcher (mot AI, bossar, insats, torn, stadsrobotar och riktiga spelare).
     if (!match.survival && !match.mini && !match.bossrush && !match.monster && !match.holiday && !match.tourney && !match.worldboss && !match.cave) {
+      rollLeagueWeek(acct, today);
       const lg = addLeaguePoints(acct, !won ? LEAGUE_POINTS.loss : match.boss ? LEAGUE_POINTS.bossWin : match.stake ? LEAGUE_POINTS.stakeWin : LEAGUE_POINTS.win);
       result.lp = lg.lp;
       result.leagueUp = lg.leagueUp;
@@ -5844,6 +6022,8 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      fusions: acct.fusions || [],
+      leagueWeek: leagueWeekView(acct, today),
       santa: santaState(acct, today),
       escape: acct.escape && acct.escape.week === weekKey(today) ? acct.escape : null,
       ninja: acct.ninja || 0,
@@ -6261,7 +6441,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

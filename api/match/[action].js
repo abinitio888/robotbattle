@@ -81,7 +81,8 @@ module.exports = dispatch({
         await redis.zincrby('clans:points', points, session.user.clan).catch(() => {});
         // Klankriget: samma poäng i veckans krig (sparas i två månader).
         const warKey = `clanwar:${S.weekOf(Date.now())}`;
-        await redis.zincrby(warKey, points, session.user.clan).catch(() => {});
+        // Helgkrig (fredag–söndag): dubbla krigspoäng.
+        await redis.zincrby(warKey, S.isWarWeekend(Date.now()) ? points * 2 : points, session.user.clan).catch(() => {});
         await redis.expire(warKey, 60 * 24 * 3600).catch(() => {});
         session.user.acct.coins = (session.user.acct.coins || 0) + CLAN_BONUS_COINS;
         result.coins = (result.coins || 0) + CLAN_BONUS_COINS;

@@ -225,6 +225,8 @@
     hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    fuseRobots(a, b) { return this.harbor((acct) => S.fuseRobots(acct, a, b)); }
+    leagueClaim() { return this.harbor((a) => S.claimLeagueWeek(a, todayKey())); }
     santaDeliver(n) { return this.harbor((a) => S.santaDeliver(a, todayKey(), n)); }
     santaOpen() { return this.harbor((a) => S.santaOpen(a, todayKey(), Math.random)); }
     escapeFinish(secs) { return this.harbor((a) => S.escapeFinish(a, todayKey(), secs)); }
@@ -480,6 +482,8 @@
     hatchClaim() { return this.api('/api/hatch-claim', {}); }
     scoreGame(id, score) { return this.api('/api/score-game', { id, score }); }
     potionBrew(id) { return this.api('/api/potion-brew', { id }); }
+    fuseRobots(a, b) { return this.api('/api/fusion-fuse', { a, b }); }
+    leagueClaim() { return this.api('/api/league-claim', {}); }
     santaDeliver(n) { return this.api('/api/santa-deliver', { n }); }
     santaOpen() { return this.api('/api/santa-open', {}); }
     escapeFinish(secs) { return this.api('/api/escape-finish', { secs }); }
@@ -719,6 +723,8 @@
     hatchClaim() { return this.harbor((a) => S.claimHatch(a, Date.now(), Math.random)); }
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
+    fuseRobots(a, b) { return this.harbor((acct) => S.fuseRobots(acct, a, b)); }
+    leagueClaim() { return this.harbor((a) => S.claimLeagueWeek(a, todayKey())); }
     santaDeliver(n) { return this.harbor((a) => S.santaDeliver(a, todayKey(), n)); }
     santaOpen() { return this.harbor((a) => S.santaOpen(a, todayKey(), Math.random)); }
     escapeFinish(secs) { return this.harbor((a) => S.escapeFinish(a, todayKey(), secs)); }

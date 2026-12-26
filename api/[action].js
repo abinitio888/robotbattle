@@ -459,6 +459,26 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  'fusion-fuse': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.fuseRobots(session.user.acct, String(body.a || ''), String(body.b || ''));
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'league-claim': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.claimLeagueWeek(session.user.acct, clock().today);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'potion-brew': {
     method: 'POST',
     async handler(req, res, body) {
