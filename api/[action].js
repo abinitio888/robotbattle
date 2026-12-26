@@ -489,6 +489,36 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  'tw-buy': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.buyTypeWeapon(session.user.acct, (typeof body.id === 'string' ? body.id : ''));
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'tw-equip': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.equipTypeWeapon(session.user.acct, (typeof body.id === 'string' ? body.id : '') || null);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  'baby-make': {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.makeBaby(session.user.acct, (typeof body.a === 'string' ? body.a : ''), (typeof body.b === 'string' ? body.b : ''), (typeof body.name === 'string' ? body.name : ''), (typeof body.sp === 'string' ? body.sp : ''));
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'potion-brew': {
     method: 'POST',
     async handler(req, res, body) {

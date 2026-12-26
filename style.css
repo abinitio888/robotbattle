@@ -1400,3 +1400,27 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .final-title { font-weight: bold; font-size: 17px; color: #ffd93d; }
 .final-opp { margin: 6px 0; font-size: 14px; }
 .final-state { font-size: 13px; }
+
+/* Vapenkammaren */
+.tw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 10px 0; }
+.tw-card { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; padding: 10px; border-radius: 12px; border: 2px solid color-mix(in srgb, var(--tw) 50%, transparent); background: color-mix(in srgb, var(--tw) 12%, #0d1424); }
+.tw-card.on { border-color: var(--tw); box-shadow: 0 0 16px color-mix(in srgb, var(--tw) 60%, transparent); }
+.tw-card.locked { opacity: 0.8; }
+.tw-icon { font-size: 34px; filter: drop-shadow(0 0 6px var(--tw)); }
+.tw-card .hint { font-size: 11px; }
+/* Kaosmatchen */
+.chaos-rule { display: inline-block; margin: 3px; padding: 4px 10px; border-radius: 999px; background: #2a1440; border: 1px solid #ff5ad8; color: #ffd0f2; font-size: 13px; }
+/* Robotbarnkammaren */
+.nursery-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 6px 0; }
+.nursery-pick, .nursery-name { padding: 6px 8px; border-radius: 8px; background: #101a2e; color: #e8f0ff; border: 1px solid #2c3d63; margin: 4px; max-width: 100%; }
+.nursery-preview { display: flex; justify-content: center; margin: 8px 0; }
+/* Pokalhyllan */
+.shelf-room { perspective: 900px; padding: 12px; border-radius: 14px; background: linear-gradient(#2a1c10, #1a120a); border: 2px solid #6a4a2a; margin: 8px 0; }
+.shelf-owner { margin: 0 0 8px; color: #ffd93d; text-align: center; }
+.shelf-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: flex-end; padding: 10px 6px 14px; margin-bottom: 10px; transform: rotateX(12deg); transform-origin: bottom; border-bottom: 10px solid #8a5a2a; box-shadow: 0 10px 14px -8px #000; background: linear-gradient(transparent 60%, rgba(255, 217, 61, 0.06)); }
+.shelf-cup { display: flex; flex-direction: column; align-items: center; min-width: 74px; color: #f5e6c8; font-size: 11px; }
+.shelf-cup-icon { font-size: 34px; filter: drop-shadow(0 0 8px #ffd93d); }
+.shelf-cup b { font-size: 18px; color: #ffd93d; }
+.shelf-bot { display: flex; flex-direction: column; align-items: center; transform: scale(0.85); }
+.shelf-stars { color: #ffd93d; text-shadow: 0 0 6px #ffd93d; min-height: 1em; }
+.shelf-medal { font-size: 26px; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.4)); }

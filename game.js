@@ -170,6 +170,7 @@ function hurt(target, dmg, dirX, knock, source) {
   if (source.giantT > 0 && source.act && source.act.kind === 'punch') dmg *= 1.6;
   if (source.powerT > 0) dmg *= 2; // kraftlådan
   if (source !== target && dmg > 0) { addUlt(source, dmg * 1.2); addUlt(target, dmg * 0.8); } // ultimata mätaren
+  if (source === game.player && target !== source && dmg > 0 && game.tw && !game.tw.used) game.tw.charge = Math.min(TW_CHARGE, game.tw.charge + dmg); // typvapnet laddas
   if (target.passive === 'shell' && target.shellCd <= 0 && source !== target) { // Pansarskal
     dmg *= 0.25;
     target.shellCd = 4;
@@ -2374,6 +2375,7 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat) {
     if (e.code === 'KeyE' || e.code === 'KeyK') triggerSpecial();
     if (e.code === 'KeyQ' || e.code === 'KeyI') triggerSuper();
+    if (e.code === 'KeyR' && game.phase === 'fight') useTypeWeapon();
     const onButton = e.target && (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT');
     if (e.code === 'KeyM' && !(e.target && e.target.tagName === 'INPUT')) toggleSound();
     if (e.code === 'KeyV' && !(e.target && e.target.tagName === 'INPUT')) cycleCamera();
@@ -2500,6 +2502,11 @@ const screens = {
   hall: document.getElementById('screen-hall'),
   final: document.getElementById('screen-final'),
   aicoach: document.getElementById('screen-aicoach'),
+  weapons: document.getElementById('screen-weapons'),
+  chaos: document.getElementById('screen-chaos'),
+  clanboss: document.getElementById('screen-clanboss'),
+  nursery: document.getElementById('screen-nursery'),
+  shelf: document.getElementById('screen-shelf'),
   fusion: document.getElementById('screen-fusion'),
   league: document.getElementById('screen-league'),
   santa: document.getElementById('screen-santa'),
@@ -2759,6 +2766,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.final = started.match.final || 0;
   game.event = started.match.event !== undefined;
   game.worldboss = started.match.worldboss || null;
+  game.clanboss = started.match.clanboss || null;
+  game.chaos = started.match.chaos ? { t: 0, rule: null, n: 0 } : null;
   game.cave = started.match.cave || null;
   if (game.cave) game.arena = arenaById[game.cave.room === 'trap' ? 'grottfalla' : 'grotta'];
   game.daily = !!started.match.daily;
@@ -2767,17 +2776,17 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.final ? towerTier(22 + game.final * 6) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.titanBoss ? TITAN_TIER : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss || oppDef.pastBoss || oppDef.futureBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss || game.clanboss ? WORLD_TIER : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.final ? towerTier(22 + game.final * 6) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.titanBoss ? TITAN_TIER : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss || oppDef.pastBoss || oppDef.futureBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
-  const aDef = applyRule(game.wchallenge, game.event || game.worldboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
+  const aDef = applyRule(game.wchallenge, game.event || game.worldboss || game.clanboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
   game.titan = !!oppDef.titanBoss;
   game.titanPhase = 0;
   game.playerComboId = started.match.robot;
   game.comboCd = 0;
   comboBuf = [];
-  game.bossPhases = !!oppDef.titanBoss || !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!oppDef.volcanoBoss || !!oppDef.hauntedBoss || !!oppDef.pirateBoss || !!oppDef.jungleBoss || !!oppDef.pastBoss || !!oppDef.futureBoss || (game.saga && !!Shared.SAGA[game.saga.ch - 1].boss) || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!oppDef.titanBoss || !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!game.clanboss || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!oppDef.volcanoBoss || !!oppDef.hauntedBoss || !!oppDef.pirateBoss || !!oppDef.jungleBoss || !!oppDef.pastBoss || !!oppDef.futureBoss || (game.saga && !!Shared.SAGA[game.saga.ch - 1].boss) || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2805,6 +2814,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   hud.namePlayer.textContent = `${game.hero ? '⭐ ' : ''}DU (nivå ${game.acct.level}) · ${displayName(pDef, true)}${game.stake ? ' (insats)' : ''}`;
   hud.nameAi.textContent = game.event ? `👹 JÄTTEBOSSEN · ${aDef.name}`
     : game.worldboss ? `🌋 VÄRLDSBOSSEN · ${aDef.name}`
+    : game.clanboss ? `👥 KLANBOSSEN · ${aDef.name}`
+    : game.chaos ? `🌀 KAOSMATCH · ${aDef.name}`
     : game.raid ? `⚔ RAID · ${game.raid}s ${aDef.name}`
     : game.saga ? `📖 KAPITEL ${game.saga.ch} · ${aDef.name}`
     : game.ufo ? `🛸 UFO-INVASION · ${aDef.name}`
@@ -2828,6 +2839,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   setHudType(hud.typeAi, game.ai.def);
   setupDrone();
   setupPet();
+  setupTypeWeapon();
   if (game.survival) spawnWave();
   game.miniOver = null;
   if (miniTeams()) setupMiniTeams();
@@ -3272,6 +3284,8 @@ function updatePet(dt) {
     if (Math.abs(dx) > 4) pet.facing = Math.sign(dx);
   }
   pet.y = st.fly ? FLOOR - 95 + Math.sin(pet.t * 4) * 8 : FLOOR;
+  pet.superCd = (pet.superCd == null ? PET_SUPER_CD : pet.superCd) - dt;
+  if (e && pet.superCd <= 0) { petSuper(pet, st, e, p); return; }
   if (!e || pet.cd > 0) return;
   if (st.fly) {
     pet.cd = st.cd;
@@ -4031,7 +4045,7 @@ function endMatch() {
     jumps: game.jumps || 0, noPunch: (game.punches || 0) <= 5, lowHp: game.player.hp > 0 && game.player.hp < game.player.maxHp * 0.25,
     waves: game.survival ? game.survival.wave - 1 : 0,
     rush: game.bossrush ? game.bossrush.i + (game.ai.hp <= 0 ? 1 : 0) : 0,
-    wbDmg: game.worldboss ? Math.round(game.ai.maxHp - Math.max(0, game.ai.hp)) : 0,
+    wbDmg: game.worldboss || game.clanboss ? Math.round(game.ai.maxHp - Math.max(0, game.ai.hp)) : 0,
   };
   net.finishMatch(token, won, won && !game.hitTaken, extra)
     .then((r) => { applyAcct(r.acct); game.result = r.result; })
@@ -4060,6 +4074,10 @@ function fightAgain() {
     showCave();
   } else if (game.worldboss) {
     startMatch('worldboss');
+  } else if (game.clanboss) {
+    showClanBoss();
+  } else if (game.chaos) {
+    startMatch('chaos');
   } else if (game.holiday) {
     startMatch('holiday');
   } else if (game.bossrush) {
@@ -4145,6 +4163,7 @@ function myDef(def) {
   }
   if (def.id === 'mimik') out = Shared.mimikDef(def, acct && acct.mimikCustom); // eget bygge, se showMimik()
   if (def.id === 'bygge') out = Shared.byggeDef(acct && acct.bygge); // robotbygget, se showBygge()
+  if (def.id === 'ungen') out = Shared.babyDef(acct && acct.baby); // robotungen, se showNursery()
   // Robotens nivå (uppgraderad med dubbletter) och skin (valt i Garaget).
   const lv = acct && acct.robotLv ? acct.robotLv[def.id] || 1 : 1;
   out = Shared.levelUpDef(out, lv);
@@ -4341,7 +4360,7 @@ function garageList() {
   const f = garageFilter;
   const q = f.q.trim().toLowerCase();
   const lv = (id) => (game.acct.robotLv || {})[id] || 1;
-  const list = [...(invCount('bygge') > 0 ? [robotById.bygge] : []), ...ROBOTS.filter((r) => !r.monster)]
+  const list = [...(invCount('bygge') > 0 ? [robotById.bygge] : []), ...(invCount('ungen') > 0 ? [robotById.ungen] : []), ...ROBOTS.filter((r) => !r.monster)]
     .filter((def) => {
       const n = invCount(def.id);
       if ((def.holiday || def.night || def.sea || def.moon || def.weatherBot) && n === 0) return false; // event- och nattrobotar syns först när man har dem
@@ -10570,6 +10589,330 @@ function bossInvasionHint() {
   return inv.open ? ` 🚨 VÄRLDSBOSSEN ÄR I STADEN i ${min(inv.endsInMs)} min till — DUBBEL SKADA!` : ` 🚨 Världsbossen invaderar staden om ${min(inv.startsInMs)} min.`;
 }
 
+// ---------- Typvapnen (Vapenkammaren) ----------
+// Vapenmätaren laddas av skadan man gör; när den är full trycker man R (en gång per match).
+const TW_CHARGE = 140;
+function setupTypeWeapon() {
+  const w = game.acct && !game.mini && !game.online && Shared.typeWeaponById[game.acct.twOn];
+  game.tw = w ? { w, charge: 0, used: false } : null;
+}
+function useTypeWeapon() {
+  const tw = game.tw;
+  const p = game.player;
+  const o = p && nearestEnemy(p);
+  if (!tw || tw.used || tw.charge < TW_CHARGE || !o || p.dead) return;
+  tw.used = true;
+  const dir = Math.sign(o.x - p.x) || p.facing || 1;
+  const color = (Shared.TYPES[tw.w.type] || {}).color || '#ffd93d';
+  game.superBanner = { name: `${tw.w.icon} ${tw.w.name.toUpperCase()}!`, t: 1.6, mine: true };
+  game.shake = Math.max(game.shake, 0.45);
+  Sound.superPower();
+  sparks(p.x + dir * 30, p.y - p.h * 0.5, color, 30, p.z);
+  const hit = (dmg, knock = 260) => { if (hurt(o, dmg, dir, knock, p)) sparks(o.x, o.y - o.h * 0.5, color, 22, o.z); };
+  switch (tw.w.id) {
+    case 'eldhammare': hit(34, 420); burn(o, 4, 4, '#ff6b3d'); break;
+    case 'isbage':
+      for (let i = -1; i <= 1; i++) {
+        game.projectiles.push({ owner: p, x: p.x + dir * 30, y: p.y - p.h * 0.55, z: p.z + i * 30, vx: dir * 900, vz: i * 60, vy: 0, dmg: 13, r: 12, color, knock: 80, freeze: true });
+      }
+      o.frozenT = Math.max(o.frozenT || 0, 1.4);
+      break;
+    case 'blixtsvard':
+      p.x = clamp(o.x - dir * (o.w / 2 + p.w / 2 + 4), 40, W - 40);
+      p.z = o.z;
+      hit(30, 200);
+      o.frozenT = Math.max(o.frozenT || 0, 1);
+      break;
+    case 'giftspjut': hit(18, 160); burn(o, 7, 4, '#9be15d'); break;
+    case 'stenklubba': hit(32, 900); break;
+    case 'skuggdolk': {
+      p.x = clamp(o.x + dir * (o.w / 2 + p.w / 2 + 4), 40, W - 40);
+      p.z = o.z;
+      p.facing = -dir;
+      const before = o.hp;
+      if (hurt(o, 30, -dir, 200, p)) { p.hp = Math.min(p.maxHp, p.hp + (before - Math.max(0, o.hp)) * 0.5); sparks(o.x, o.y - o.h * 0.5, '#7a3aff', 22, o.z); }
+      break;
+    }
+    case 'vattenstav': hit(24, 700); p.hp = Math.min(p.maxHp, p.hp + 20); break;
+    case 'lovsabel':
+      for (let i = 0; i < 4; i++) setTimeout(() => { if (game.phase === 'fight' && !o.dead) hit(9, 120); }, i * 160);
+      break;
+    default: hit(28);
+  }
+}
+
+function showWeapons(message) {
+  if (!game.acct) return;
+  game.phase = 'weapons';
+  showScreen('weapons');
+  byId('weapons-status').textContent = message || '';
+  const box = byId('weapons-body');
+  const own = game.acct.tw || [];
+  box.replaceChildren(el('p', 'hint', `Ett supervapen för varje typ! Mätaren laddas när du slår motståndaren — när den är full trycker du R för vapnets superslag (en gång per match). Vapnen kostar ${Shared.TYPE_WEAPON_PRICE} 🪙. Du har ${game.acct.coins} 🪙.`));
+  const grid = el('div', 'tw-grid');
+  for (const w of Shared.TYPE_WEAPONS) {
+    const has = own.includes(w.id);
+    const on = game.acct.twOn === w.id;
+    const card = el('div', `tw-card${on ? ' on' : ''}${has ? '' : ' locked'}`);
+    card.style.setProperty('--tw', (Shared.TYPES[w.type] || {}).color || '#ffd93d');
+    card.append(el('div', 'tw-icon', w.icon), el('b', '', w.name), el('span', 'hint', `${w.type} · ${w.desc}`));
+    const btn = has
+      ? worldButton(on ? '✓ Bärs' : 'Bär det', async () => {
+        try { applyAcct((await net.equipTypeWeapon(on ? '' : w.id)).acct); showWeapons(on ? 'Vapnet är avtaget.' : `${w.icon} Du bär ${w.name}. Tryck R i matchen när mätaren är full!`); } catch (e) { showWeapons(e.message); }
+      }, { secondary: on })
+      : worldButton(`Köp (${Shared.TYPE_WEAPON_PRICE} 🪙)`, async () => {
+        try { applyAcct((await net.buyTypeWeapon(w.id)).acct); Sound.quest && Sound.quest(); showWeapons(`${w.icon} Du köpte ${w.name}! Tryck R i matchen när mätaren är full.`); } catch (e) { showWeapons(e.message); }
+      }, { disabled: game.acct.coins < Shared.TYPE_WEAPON_PRICE });
+    card.append(btn);
+    grid.append(card);
+  }
+  box.append(grid);
+}
+byId('btn-weapons-back').addEventListener('click', () => showHub());
+
+// ---------- Husdjurets superattack ----------
+const PET_SUPER_CD = 12;
+const PET_SUPERS = {
+  hund: { name: 'Superbettet', color: '#ffffff' },
+  katt: { name: 'Klösstormen', color: '#ffb86b' },
+  drakunge: { name: 'Eldstormen', color: '#ff6b3d' },
+  pingvin: { name: 'Isrutschen', color: '#bfe8ff' },
+  uggla: { name: 'Fjäderregnet', color: '#d9c7a0' },
+};
+function petSuper(pet, st, e, p) {
+  pet.superCd = PET_SUPER_CD;
+  const sp = PET_SUPERS[pet.id] || { name: 'Superattacken', color: '#ffffff' };
+  const dir = Math.sign(e.x - pet.x) || 1;
+  pet.facing = dir;
+  pet.x = clamp(e.x - dir * (e.w / 2 + 16), 30, W - 30);
+  pet.z = e.z + 10;
+  pet.bite = 0.35;
+  const dmg = st.dmg * 3 * (pet.mul || 1);
+  if (hurt(e, dmg, dir, 260, p)) {
+    sparks(e.x, e.y - e.h * 0.5, sp.color, 24, e.z);
+    if (pet.id === 'pingvin') e.frozenT = Math.max(e.frozenT || 0, 1.2);
+    if (pet.id === 'drakunge') burn(e, 3, 3, '#ff6b3d');
+  }
+  const info = Shared.PETS.find((x) => x.id === pet.id);
+  game.superBanner = { name: `${info ? info.icon : '🐾'} ${sp.name}!`, t: 1.2, mine: true };
+}
+
+// ---------- Kaosmatchen ----------
+const CHAOS_EVERY = 15;
+const CHAOS_RULES = [
+  { id: 'giant', name: 'JÄTTESTORA ROBOTAR', on: (f) => { f.giantT = CHAOS_EVERY; } },
+  { id: 'mini', name: 'PYTTESMÅ ROBOTAR', on: (f) => { f.miniT = CHAOS_EVERY; setMini(f, true); } },
+  { id: 'float', name: 'INGEN TYNGDKRAFT', on: () => { game.gravityEvent = 0.35; } },
+  { id: 'fast', name: 'DUBBEL FART', on: (f) => { f.buffT = CHAOS_EVERY; } },
+  { id: 'power', name: 'DUBBEL SKADA', on: (f) => { f.powerT = CHAOS_EVERY; } },
+  { id: 'special', name: 'BARA SPECIALATTACKER', tick: (f) => { f.energy = MAX_ENERGY; } },
+];
+function chaosOff(fighters) {
+  game.gravityEvent = 1;
+  for (const f of fighters) {
+    if (!f) continue;
+    if (f.miniT > 0) setMini(f, false);
+    f.giantT = 0; f.buffT = 0; f.powerT = 0;
+  }
+}
+function updateChaos(dt, fighters) {
+  const c = game.chaos;
+  if (!c) return;
+  c.t += dt;
+  if (!c.rule || c.t >= CHAOS_EVERY) {
+    chaosOff(fighters);
+    const pool = CHAOS_RULES.filter((r) => !c.rule || r.id !== c.rule.id);
+    c.rule = pool[Math.floor(Math.random() * pool.length)];
+    c.t = 0;
+    c.n += 1;
+    for (const f of fighters) if (f && !f.dead && c.rule.on) c.rule.on(f);
+    game.superBanner = { name: `🌀 KAOS: ${c.rule.name}!`, t: 2, mine: true };
+    Sound.bossPhase();
+  }
+  if (c.rule.tick) for (const f of fighters) if (f && !f.dead) c.rule.tick(f);
+}
+function showChaos() {
+  if (!game.acct) return;
+  game.phase = 'chaos';
+  showScreen('chaos');
+  byId('chaos-status').textContent = '';
+  const box = byId('chaos-body');
+  box.replaceChildren(
+    el('p', 'hint', `I kaosmatchen ändras reglerna var ${CHAOS_EVERY}:e sekund! Vinner du får du ${Shared.CHAOS_COINS} 🪙 extra.`),
+    ...CHAOS_RULES.map((r) => el('div', 'chaos-rule', `🌀 ${r.name}`)),
+    worldButton(`🌀 Starta kaosmatch med ${myDef(robotById[game.selectedId]).name}`, () => { showHub(); startMatch('chaos'); }),
+  );
+}
+byId('btn-chaos-back').addEventListener('click', () => showHub());
+
+// ---------- Klanbossen ----------
+async function showClanBoss(message) {
+  if (!game.acct) return;
+  game.phase = 'clanboss';
+  showScreen('clanboss');
+  byId('clanboss-status').textContent = message || '';
+  const box = byId('clanboss-body');
+  const api = worldApi();
+  if (!api) { box.replaceChildren(el('p', 'hint', 'Logga in och gå med i en klan för att slåss mot klanbossen!')); return; }
+  box.replaceChildren(el('p', 'hint', 'Laddar...'));
+  let st;
+  try { st = await api.clanBoss(); } catch (e) { box.replaceChildren(el('p', 'hint', e.message || 'Klanbossen går inte att hämta just nu.')); return; }
+  if (game.phase !== 'clanboss') return;
+  box.replaceChildren();
+  if (!st.clan) {
+    box.append(el('p', 'hint', 'Du är inte med i någon klan än. Klanbossen slåss man mot tillsammans med sin klan!'), worldButton('🛡 Till klanerna', () => showClan()));
+    return;
+  }
+  const w = st.cur;
+  const def = robotById[w.boss];
+  box.append(el('p', 'xmas-count', `🛡 Klan ${st.clan}`), createCard(myDef(def), { compact: true }));
+  box.append(el('p', 'xmas-count', w.dead ? `💀 Er klan fällde ${def.name}!` : `❤ ${w.hp.toLocaleString('sv-SE')} / ${w.maxHp.toLocaleString('sv-SE')} liv kvar`));
+  const bar = el('div', 'league-bar');
+  const fill = el('div', 'league-fill');
+  fill.style.width = `${(100 * w.hp) / w.maxHp}%`;
+  fill.style.background = '#b388ff';
+  bar.append(fill);
+  box.append(bar);
+  box.append(el('p', 'hint', w.myDmg ? `Du har gjort ${w.myDmg} skada på klanbossen den här veckan.` : 'Du har inte slagit klanbossen än den här veckan.'));
+  const buttons = el('div', 'buttons');
+  if (!w.dead) buttons.append(worldButton(`⚔ Slåss mot ${def.name}`, () => { showHub(); startMatch('clanboss'); }));
+  if ([w, st.last].some((x) => x && x.canClaim)) {
+    buttons.append(worldButton(`🎁 Hämta priset (${Shared.CLANBOSS_COINS} mynt, en låda och en klanrobot)`, async () => {
+      let r;
+      try { r = await api.clanBossClaim(); applyAcct(r.acct); } catch (e) { showClanBoss(e.message); return; }
+      const bot = robotById[r.r.robot];
+      celebrate('👥 KLANBOSSEN BESEGRAD!', `Du fick ${Shared.CLANBOSS_COINS} mynt, en låda och ${bot.name}${bot.rarity === 'divine' ? ' — en GUDOMLIG klanrobot!' : '!'}`, true);
+      showClanBoss('Priset är ditt!');
+    }));
+  }
+  box.append(buttons);
+  box.append(el('p', 'hint', `Bara din klan slåss mot den här bossen. Varje match drar av skadan du gör. När den fallit får alla i klanen som hjälpt till ${Shared.CLANBOSS_COINS} mynt, en låda och klanroboten Klanvakten (eller med lite tur den gudomliga Klanfursten). En ny klanboss kommer varje måndag.`));
+  if (w.top.length) {
+    box.append(el('p', 'quests-title', '🔥 Klanens hårdaste slag'));
+    const list = el('ol', 'tops-list');
+    for (const t of w.top) list.append(el('li', t.name === net.username ? 'me' : '', `${t.name} — ${t.dmg} skada`));
+    box.append(list);
+  }
+}
+byId('btn-clanboss-back').addEventListener('click', () => showHub());
+
+// ---------- Robotbarnkammaren ----------
+function showNursery(message) {
+  if (!game.acct) return;
+  game.phase = 'nursery';
+  showScreen('nursery');
+  byId('nursery-status').textContent = message || '';
+  const box = byId('nursery-body');
+  box.replaceChildren();
+  const baby = game.acct.baby;
+  if (baby) {
+    const st = Shared.babyStage(baby.xp);
+    const next = Shared.BABY_STAGES[st + 1];
+    box.append(createCard(myDef(robotById.ungen), {}));
+    box.append(el('p', 'xmas-count', `🍼 ${baby.name} är ${Shared.BABY_STAGES[st].name.toLowerCase()} · föräldrar: ${robotById[baby.a].name} och ${robotById[baby.b].name}`));
+    box.append(el('p', 'hint', next ? `Vinn ${next.xp - baby.xp} matcher till med ${baby.name} så växer den till "${next.name}" och blir starkare!` : `${baby.name} är fullvuxen! 🎉`));
+    box.append(worldButton(`⚔ Slåss med ${baby.name}`, () => { game.selectedId = 'ungen'; net.select('ungen').then((r) => applyAcct(r.acct)).catch(() => {}); showHub(); startMatch('normal'); }));
+  }
+  box.append(el('p', 'quests-title', baby ? '🔄 Byt robotunge' : '🍼 Få en robotunge'));
+  box.append(el('p', 'hint', `Välj två av dina robotar. Ungen får huvud och ögon från den första, färgerna blandas, och den får en typ från var och en. Den börjar som bebis och växer när du vinner med den. Det kostar ${Shared.BABY_COST} 🪙${baby ? ' — och den gamla ungen flyttar hemifrån.' : '.'}`));
+  const owned = ROBOTS.filter((r) => !r.monster && !r.boss && invCount(r.id) > 0).sort((x, y) => x.name.localeCompare(y.name, 'sv'));
+  const pick = (label) => {
+    const sel = el('select', 'nursery-pick');
+    for (const r of owned) sel.append(new Option(`${r.name} (${RARITY[r.rarity].label})`, r.id));
+    return [el('span', 'ai-label', label), sel];
+  };
+  const [la, a] = pick('Förälder 1');
+  const [lb, b] = pick('Förälder 2');
+  if (owned[1]) b.value = owned[1].id;
+  const sp = el('select', 'nursery-pick');
+  const name = el('input', 'nursery-name');
+  name.placeholder = 'Ungens namn';
+  name.maxLength = 16;
+  const preview = el('div', 'nursery-preview');
+  const refresh = () => {
+    sp.replaceChildren(new Option(`Attack från ${robotById[a.value].name}: ${robotById[a.value].special.name}`, 'a'), new Option(`Attack från ${robotById[b.value].name}: ${robotById[b.value].special.name}`, 'b'));
+    preview.replaceChildren();
+    if (a.value !== b.value) preview.append(createCard(Shared.babyDef({ a: a.value, b: b.value, name: name.value || 'Robotungen', sp: sp.value, xp: 0 }), { compact: true }));
+  };
+  a.addEventListener('change', refresh);
+  b.addEventListener('change', refresh);
+  sp.addEventListener('change', () => { const v = sp.value; refresh(); sp.value = v; refresh(); sp.value = v; });
+  name.addEventListener('keydown', (e) => e.stopPropagation());
+  refresh();
+  const row = el('div', 'nursery-row');
+  row.append(la, a, lb, b);
+  box.append(row, sp, name, preview, worldButton(`🍼 Få en robotunge (${Shared.BABY_COST} 🪙)`, async () => {
+    if (a.value === b.value) { showNursery('Välj två olika robotar.'); return; }
+    try {
+      applyAcct((await net.makeBaby(a.value, b.value, name.value, sp.value)).acct);
+      celebrate('🍼 EN ROBOTUNGE!', `${game.acct.baby.name} har kommit till världen! Den finns i ditt garage.`, true);
+      showNursery();
+    } catch (e) { showNursery(e.message); }
+  }, { disabled: game.acct.coins < Shared.BABY_COST || owned.length < 2 }));
+}
+byId('btn-nursery-back').addEventListener('click', () => showHub());
+
+// ---------- Pokalhyllan ----------
+function shelfView(name, sh) {
+  const room = el('div', 'shelf-room');
+  room.append(el('h3', 'shelf-owner', name ? `🏆 ${name}s pokalhylla` : '🏆 Min pokalhylla'));
+  const row = (cls) => { const r = el('div', `shelf-row ${cls}`); room.append(r); return r; };
+  const cups = row('cups');
+  const cup = (icon, n, label) => { const c = el('div', 'shelf-cup'); c.append(el('div', 'shelf-cup-icon', icon), el('b', '', String(n)), el('span', '', label)); cups.append(c); };
+  cup('🏟', sh.finals, 'söndagsfinaler');
+  cup('🏆', sh.trophies, 'turneringar');
+  cup('🗼', Math.max(0, sh.tower - 1), 'våningar i tornet');
+  cup('⭐', sh.level, 'nivå');
+  const bots = row('bots');
+  const best = [...new Set([...sh.robots, ...sh.stars.map((x) => x.id)])].filter((id) => robotById[id]).slice(0, 5);
+  if (!best.length) bots.append(el('span', 'hint', 'Inga robotar på hyllan än.'));
+  for (const id of best) {
+    const s = sh.stars.find((x) => x.id === id);
+    const slot = el('div', 'shelf-bot');
+    slot.append(createCard(robotById[id], { compact: true }), el('span', 'shelf-stars', s && s.stars ? '★'.repeat(s.stars) : ''));
+    bots.append(slot);
+  }
+  const medals = row('medals');
+  for (const m of Shared.MEDALS) if (sh.medals.includes(m.id)) { const x = el('span', 'shelf-medal', m.icon); x.title = `${m.name}: ${m.desc}`; medals.append(x); }
+  if (!sh.medals.length) medals.append(el('span', 'hint', 'Inga medaljer än.'));
+  return room;
+}
+async function showShelf(message, visitName) {
+  if (!game.acct) return;
+  game.phase = 'shelf';
+  showScreen('shelf');
+  byId('shelf-status').textContent = message || '';
+  const box = byId('shelf-body');
+  box.replaceChildren();
+  const api = worldApi();
+  if (visitName && api) {
+    try {
+      const r = await api.shelfVisit(visitName);
+      if (game.phase !== 'shelf') return;
+      box.append(shelfView(r.name, r.shelf), worldButton('🏠 Tillbaka till min hylla', () => showShelf()));
+    } catch (e) { showShelf(e.message); }
+    return;
+  }
+  box.append(shelfView(null, Shared.shelfOf(game.acct)));
+  if (!api) { box.append(el('p', 'hint', 'Logga in för att hälsa på kompisars pokalhyllor.')); return; }
+  const input = el('input', 'nursery-name');
+  input.placeholder = 'Kompisens namn';
+  input.maxLength = 20;
+  const go = () => { if (input.value.trim()) showShelf('', input.value.trim()); };
+  input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+  const visit = el('div', 'nursery-row');
+  visit.append(input, worldButton('👀 Hälsa på', go, { secondary: true }));
+  box.append(el('p', 'quests-title', '👀 Titta på en kompis pokalhylla'), visit);
+  try {
+    const f = await api.friends();
+    if (game.phase !== 'shelf') return;
+    const list = el('div', 'buttons');
+    for (const x of (f.friends || []).slice(0, 12)) list.append(worldButton(`🏆 ${x.name}`, () => showShelf('', x.name), { secondary: true }));
+    if (list.childNodes.length) box.append(list);
+  } catch (e) { /* utan vänlista går det ändå att skriva ett namn */ }
+}
+byId('btn-shelf-back').addEventListener('click', () => showHub());
+
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
 // höga väggar och pelare går man runt, studsmattor skjuter en högt och lava bränner. Slag gör
@@ -11350,10 +11693,15 @@ const STATIONS = [
   { id: 'dragon', name: 'Drakflyget', emoji: '🐉', color: '#ff5a3a', x: 4000, z: 120 },
   { id: 'museum', name: 'Robotmuseet', emoji: '🦴', color: '#e8e2c8', x: 2750, z: -120, hall: 'hall-adventure', isNew: true },
   { id: 'archery', name: 'Bågskyttebanan', emoji: '🎯', color: '#ff3b3b', x: 900, z: 120, hall: 'hall-compete', isNew: true },
-  { id: 'fusion', name: 'Fusionslabbet', emoji: '⚛️', color: '#b388ff', x: 2750, z: 120, hall: 'hall-workshop', isNew: true },
-  { id: 'league', name: 'Ligan', emoji: '🎖', color: '#3ee8ff', x: 850, z: 120, hall: 'hall-compete', isNew: true },
+  { id: 'fusion', name: 'Fusionslabbet', emoji: '⚛️', color: '#b388ff', x: 2750, z: 120, hall: 'hall-workshop' },
+  { id: 'league', name: 'Ligan', emoji: '🎖', color: '#3ee8ff', x: 850, z: 120, hall: 'hall-compete' },
   { id: 'final', name: 'Söndagsfinalen', emoji: '🏟', color: '#ffd93d', x: 850, z: 120, hall: 'hall-compete', isNew: true },
   { id: 'aicoach', name: 'AI-tränaren', emoji: '🧠', color: '#7ac8ff', x: 600, z: -120, hall: 'hall-mine', isNew: true },
+  { id: 'weapons', name: 'Vapenkammaren', emoji: '🔨', color: '#ff8a3d', x: 2750, z: 120, hall: 'hall-workshop', isNew: true },
+  { id: 'chaos', name: 'Kaosmatchen', emoji: '🌀', color: '#ff5ad8', x: 850, z: 120, hall: 'hall-compete', isNew: true },
+  { id: 'clanboss', name: 'Klanbossen', emoji: '👥', color: '#b388ff', x: 850, z: 120, hall: 'hall-compete', isNew: true },
+  { id: 'nursery', name: 'Robotbarnkammaren', emoji: '🍼', color: '#ff9ad8', x: 600, z: -120, hall: 'hall-mine', isNew: true },
+  { id: 'shelf', name: 'Pokalhyllan', emoji: '🏆', color: '#ffd93d', x: 600, z: -120, hall: 'hall-mine', isNew: true },
   { id: 'santa', name: 'Tomtens verkstad', emoji: '🎅', color: '#d81b3a', x: 1300, z: 120, xmasOnly: true, isNew: true },
   { id: 'ski', name: 'Skidbacken', emoji: '⛷', color: '#bfe4ff', x: 3300, z: -120, hall: 'hall-games', isNew: true },
   { id: 'ninja', name: 'Ninjaskolan', emoji: '🥷', color: '#d81b3a', x: 3300, z: -120, hall: 'hall-games', isNew: true },
@@ -11386,6 +11734,11 @@ function hubStations() {
 const STATION_HINT = {
   final: 'varje söndag: kvartsfinal, semi och final mot ligans bästa',
   aicoach: 'lär din robot hur den ska slåss själv',
+  weapons: 'supervapen för varje typ — tryck R i matchen',
+  chaos: 'reglerna ändras var 15:e sekund!',
+  clanboss: 'en jätteboss bara för din klan',
+  nursery: 'två robotar får en robotunge som växer',
+  shelf: 'dina pokaler — och kompisarnas',
   fusion: 'smält ihop två robotar till en helt ny',
   league: 'Brons, Silver, Guld, Diamant, Mästare — veckopris varje vecka',
   warflag: 'flaggan för klanen som vann förra veckans klankrig',
@@ -11704,6 +12057,11 @@ function enterStation(id) {
     case 'portal': showPortal(); break;
     case 'final': showFinal(); break;
     case 'aicoach': showAiCoach(); break;
+    case 'weapons': showWeapons(); break;
+    case 'chaos': showChaos(); break;
+    case 'clanboss': showClanBoss(); break;
+    case 'nursery': showNursery(); break;
+    case 'shelf': showShelf(); break;
     case 'fusion': showFusion(); break;
     case 'league': showLeague(); break;
     case 'warflag': game.fromHub = true; showClan(); break;
@@ -12422,6 +12780,10 @@ function showResult() {
     byId('result-title').textContent = r.wbKilled ? 'VÄRLDSBOSSEN FÖLL!' : r.won ? 'WOW, DU VANN!' : 'BRA KÄMPAT!';
     text = r.wbDmg ? `Du gjorde ${r.wbDmg} skada på ${name}.` : `${name} har redan fallit den här veckan.`;
     if (r.wbKilled) text += ' Du gav världsbossen det sista slaget! Hämta priset vid Världsbossen i staden.';
+  } else if (game.clanboss) {
+    const name = robotById[Shared.clanBossOf(game.clanboss)].name;
+    byId('result-title').textContent = r.cbKilled ? 'KLANBOSSEN FÖLL!' : r.won ? 'WOW, DU VANN!' : 'BRA KÄMPAT!';
+    text = r.wbDmg ? `Du gjorde ${r.wbDmg} skada på klanbossen ${name}. Hela klanen hjälps åt!` : `Din klan har redan fällt ${name} den här veckan.`;
   } else if (game.holiday) {
     const h = game.holiday;
     const boss = robotById[h.boss];
@@ -12624,6 +12986,10 @@ function showResult() {
   if (r.won && !game.mini && game.playerComboId && learnCombo(game.playerComboId)) text += ` 💥 Ny hemlig kombo för ${robotById[game.playerComboId] ? robotById[game.playerComboId].name : 'roboten'}: ${comboFor(game.playerComboId).join(' ')} — tryck den snabbt i nästa match!`;
   if (r.star) text += ` 🌟 ${robotById[r.star.id].name} fick ${'★'.repeat(r.star.stars)} — ${r.star.stars} ${r.star.stars === 1 ? 'stjärna' : 'stjärnor'}!`;
   if (r.mutation) { const m = Shared.mutationById[r.mutation.mut]; text += ` 🧪 MUTATION! ${robotById[r.mutation.id].name} fick ${m.icon} ${m.name}: ${m.desc}`; celebrate('🧪 MUTATION!', `${m.icon} ${m.name} — ${m.desc}`, true); }
+  if (r.petGrew) { text += ` 🐾 Ditt husdjur växte och blev ${r.petGrew}!`; celebrate('🐾 HUSDJURET VÄXTE!', `Nu är det ${r.petGrew} — och slåss ännu hårdare!`, true); }
+  if (r.babyGrew) { text += ` 🍼 ${game.acct.baby ? game.acct.baby.name : 'Robotungen'} växte och är nu "${r.babyGrew}"!`; celebrate('🍼 UNGEN VÄXTE!', `Nu är den ${r.babyGrew.toLowerCase()} och starkare!`, true); }
+  if (r.cbKilled) { text += ' 👥 Du gav klanbossen det sista slaget! Hämta priset i Klanbossens rum.'; celebrate('👥 KLANBOSSEN FÖLL!', 'Hämta priset i Klanbossens rum!', true); }
+  if (game.chaos && r.won) text += ` 🌀 Du överlevde kaoset! +${Shared.CHAOS_COINS} 🪙.`;
   if (r.finalWon) { text += ` 🏟 DU VANN SÖNDAGSFINALEN! +${Shared.FINAL_WIN_COINS} 🪙, en guldlåda och två lådor — och en pokal i ditt hem!`; celebrate('🏟 SÖNDAGSMÄSTARE!', 'Pokalen står i ditt hem!', true); }
   else if (r.final && r.won) text += ` 🏟 Du vann ${Shared.FINAL_ROUNDS[r.final - 1].toLowerCase()}en! Gå tillbaka till Söndagsfinalen för nästa match.`;
   else if (r.finalOut) text += ' 🏟 Du åkte ut ur Söndagsfinalen. Nästa söndag blir det en ny!';
@@ -13995,7 +14361,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'final' || game.phase === 'aicoach' || game.phase === 'fusion' || game.phase === 'league' || game.phase === 'santa' || game.phase === 'ski' || game.phase === 'ninja' || game.phase === 'escape' || game.phase === 'dragon' || game.phase === 'museum' || game.phase === 'archery' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'final' || game.phase === 'aicoach' || game.phase === 'weapons' || game.phase === 'chaos' || game.phase === 'clanboss' || game.phase === 'nursery' || game.phase === 'shelf' || game.phase === 'fusion' || game.phase === 'league' || game.phase === 'santa' || game.phase === 'ski' || game.phase === 'ninja' || game.phase === 'escape' || game.phase === 'dragon' || game.phase === 'museum' || game.phase === 'archery' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -14066,6 +14432,7 @@ function update(dt) {
       updateMapEvent(dt, [player, ai, ...game.allies.map((a) => a.f), ...game.foes.map((x) => x.f)]);
       updatePet(dt);
       updateDrone(dt);
+      updateChaos(dt, [player, ai]);
       if (game.mini === 'sumo') updateSumo();
       if (game.mini === 'soccer') updateSoccer(dt);
       if (game.flags) updateFlag(dt);
@@ -14738,7 +15105,9 @@ function draw() {
     const mcd = player.moveCd || {};
     const ultText = player.ultUsed ? '🌟 använd' : player.ult >= 100 ? '🌟 ULTIMAT KLAR (X)!' : `🌟 ${Math.floor(player.ult || 0)}%`;
     const moveText = [ultText, player.chargeT > 0 ? `🔫 ${'▮'.repeat(Math.ceil(player.chargeT / CHARGE_MAX * 5))}${'▯'.repeat(5 - Math.ceil(player.chargeT / CHARGE_MAX * 5))}` : cdText('🔫', player.shootCd || 0), cdText('💨', player.dodgeCd || 0), cdText('👊💨', mcd.dashpunch || 0)].join(' ');
-    hud.superPlayer.textContent = [moveText, pasText, supText].filter(Boolean).join(' · ');
+    const twText = game.tw ? (game.tw.used ? `${game.tw.w.icon} använt` : game.tw.charge >= TW_CHARGE ? `${game.tw.w.icon} ${game.tw.w.name.toUpperCase()} KLAR (R)!` : `${game.tw.w.icon} ${Math.floor(game.tw.charge / TW_CHARGE * 100)}%`) : '';
+    const chaosText = game.chaos && game.chaos.rule ? `🌀 ${game.chaos.rule.name} (${Math.ceil(CHAOS_EVERY - game.chaos.t)} s)` : '';
+    hud.superPlayer.textContent = [moveText, twText, chaosText, pasText, supText].filter(Boolean).join(' · ');
     hud.superPlayer.classList.toggle('used', !!sp && !player.superReady);
     hud.enAi.classList.toggle('ready', ai.energy >= specialCost(ai));
   }

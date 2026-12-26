@@ -1192,6 +1192,22 @@
       passive: { type: 'steadfast', name: 'Titanhud', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
       special: { type: 'meteorslam', name: 'Lilla titanstampen', dmg: 30, desc: 'Hoppar högt och landar med en smäll.' },
     },
+    // ---- Klanbossen ----
+    // clanRobot: true → får man bara när ens klan besegrat veckans klanboss.
+    {
+      id: 'klanvakten', name: 'Klanvakten', rarity: 'legendary', clanRobot: true, types: ['stål', 'strid'],
+      color: '#3a4a7a', accent: '#ffd93d', eye: '#ffffff', head: 'crown', extra: 'shield',
+      scale: 1.15, hp: 140, speed: 240, punch: 12,
+      passive: { type: 'steadfast', name: 'Klanens sköld', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
+      special: { type: 'shockwave', name: 'Klanstöt', dmg: 26, desc: 'En chockvåg med hela klanens kraft.' },
+    },
+    {
+      id: 'klanfursten', name: 'Klanfursten', rarity: 'divine', clanRobot: true, types: ['drake', 'stål'],
+      color: '#7a1a2a', accent: '#ffd93d', eye: '#ffe066', head: 'crown', extra: 'cape',
+      scale: 1.25, hp: 150, speed: 255, punch: 13,
+      passive: { type: 'dragonscale', name: 'Furstepansar', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' },
+      special: { type: 'meteor', name: 'Klanens meteorer', dmg: 11, desc: 'Sju meteorer faller där motståndaren står. En röd ring visar var!' },
+    },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
     // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
@@ -1952,7 +1968,7 @@
   // Robotar som bara finns på ett ställe (event, natten, havet, månen, Vulkanön, Spökslottet,
   // Skattön, vädret, drakäggen): aldrig i lådor, hos Handlaren eller som slumpad motståndare,
   // och de syns inte i garaget förrän man har dem.
-  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja || r.fusion || r.titan));
+  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja || r.fusion || r.titan || r.clanRobot));
   // Monster som bor i en egen värld (inte i Monstervärlden eller grottan).
   const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster || r.titanMonster));
   // Robotbygget: ens egen robot, ihopsatt av delar från tre robotar man äger (se byggeDef).
@@ -2900,6 +2916,9 @@
       if (raw.final && typeof raw.final.week === 'string' && raw.final.week.length <= 10 && Array.isArray(raw.final.field) && raw.final.field.length === FINAL_ROUNDS.length && raw.final.field.every((id) => robotById[id])) {
         acct.final = { week: raw.final.week, round: clampInt(raw.final.round, FINAL_ROUNDS.length), field: [...raw.final.field], out: raw.final.out === true, won: raw.final.won === true };
       }
+      if (Array.isArray(raw.tw)) acct.tw = raw.tw.filter((id) => typeWeaponById[id]).filter((id, i, l) => l.indexOf(id) === i);
+      if (typeof raw.twOn === 'string' && (acct.tw || []).includes(raw.twOn)) acct.twOn = raw.twOn;
+      if (typeof raw.cbClaimed === 'string' && raw.cbClaimed.length <= 10) acct.cbClaimed = raw.cbClaimed;
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -2969,6 +2988,10 @@
       if (isDay(raw.dailyWon)) acct.dailyWon = raw.dailyWon;
       // Robotbygget står inte i ROBOTS (se BYGGE_BASE), så det läses in för sig.
       const bygge = cleanBygge(raw.bygge);
+      if (raw.baby && babyParent(raw.baby.a) && babyParent(raw.baby.b) && raw.baby.a !== raw.baby.b && inv.ungen > 0) {
+        acct.baby = { a: raw.baby.a, b: raw.baby.b, name: cleanName(raw.baby.name) || 'Robotungen', sp: raw.baby.sp === 'b' ? 'b' : 'a', xp: clampInt(raw.baby.xp, 100000) };
+        acct.inv.ungen = 1;
+      }
       if (bygge && inv.bygge > 0) { acct.bygge = bygge; acct.inv.bygge = 1; }
       if (typeof raw.clanWarClaimed === 'string' && /^\d{4}-v\d{1,2}$/.test(raw.clanWarClaimed)) acct.clanWarClaimed = raw.clanWarClaimed;
       if (raw.home && Array.isArray(raw.home.show)) {
@@ -3146,7 +3169,7 @@
   // bort men aldrig att få; jokern och monstren går inte att byta alls.
   const TRADE_VALUE = { common: 1, rare: 3, epic: 10, legendary: 100, divine: 500, boss: 150, mythic: 300 };
   // Robotbygget går inte att byta (varken ge eller få) — det är ens eget.
-  const tradeValue = (id) => (robotById[id] && id !== 'bygge' ? TRADE_VALUE[robotById[id].rarity] || 0 : 0);
+  const tradeValue = (id) => (robotById[id] && id !== 'bygge' && id !== 'ungen' ? TRADE_VALUE[robotById[id].rarity] || 0 : 0);
   const canTradeFor = (id) => !!robotById[id] && !robotById[id].boss && !robotById[id].secret && !isLimited(robotById[id]) && tradeValue(id) > 0;
 
   // give: { robotId: antal }. Returnerar { got } eller { error }.
@@ -3326,7 +3349,7 @@
     { prefix: 'Mega', mul: 1.25, scale: 1.12, coins: 400 },
   ];
   const EVO_COPIES = 3;
-  const canEvolve = (def) => def && !def.monster && !['wildcard', 'mimik', 'bygge'].includes(def.id);
+  const canEvolve = (def) => def && !def.monster && !['wildcard', 'mimik', 'bygge', 'ungen'].includes(def.id);
   function evolveRobot(acct, id) {
     const def = robotById[id];
     if (!canEvolve(def)) return { error: 'Den roboten kan inte utvecklas.' };
@@ -3764,7 +3787,7 @@
     const da = robotById[a];
     const db = robotById[b];
     if (!da || !db || a === b) return { error: 'Välj två olika robotar.' };
-    if (da.monster || db.monster || a === 'bygge' || b === 'bygge') return { error: 'Den roboten går inte att smälta.' };
+    if (da.monster || db.monster || da.rarity === 'custom' || db.rarity === 'custom') return { error: 'Den roboten går inte att smälta.' };
     if (count(acct, a) < 2 || count(acct, b) < 2) return { error: 'Du behöver minst två av varje robot — en blir alltid kvar hos dig.' };
     const f = fusionFor(da, db);
     if (!f) return { error: 'Pff ... ingenting händer. De här två går inte att smälta ihop. Testa en annan kombination!' };
@@ -3848,7 +3871,7 @@
   ];
   const mutationById = Object.fromEntries(MUTATIONS.map((m) => [m.id, m]));
   function maybeMutate(acct, id, rng, result) {
-    if (!robotById[id] || robotById[id].monster || id === 'bygge') return;
+    if (!robotById[id] || robotById[id].monster || id === 'bygge' || id === 'ungen') return;
     if (rng() >= MUTATION_CHANCE) return;
     acct.mut = acct.mut || {};
     const options = MUTATIONS.filter((m) => m.id !== acct.mut[id]);
@@ -3916,6 +3939,128 @@
     const start = 30 * 60000;
     const end = 45 * 60000;
     return { open: into >= start && into < end, endsInMs: end - into, startsInMs: into < start ? start - into : 3600000 - into + start, id: hour };
+  }
+
+  // ---------- Vapenkammaren: typvapen ----------
+  // Ett vapen per typ. Vapenmätaren laddas när man slåss; när den är full trycker man R för
+  // vapnets superslag (en gång per match). Man väljer ett vapen åt gången.
+  const TYPE_WEAPON_PRICE = 500;
+  const TYPE_WEAPONS = [
+    { id: 'eldhammare', icon: '🔨', name: 'Eldhammaren', type: 'eld', desc: 'Ett jätteslag som sätter eld på motståndaren.' },
+    { id: 'isbage', icon: '🏹', name: 'Isbågen', type: 'is', desc: 'Tre ispilar som fryser fast motståndaren.' },
+    { id: 'blixtsvard', icon: '⚡', name: 'Blixtsvärdet', type: 'elektrisk', desc: 'Rusar fram med ett blixthugg som bedövar.' },
+    { id: 'giftspjut', icon: '🔱', name: 'Giftspjutet', type: 'gift', desc: 'Ett stick som förgiftar länge.' },
+    { id: 'stenklubba', icon: '🪨', name: 'Stenklubban', type: 'sten', desc: 'Slår motståndaren tvärs över banan.' },
+    { id: 'skuggdolk', icon: '🗡', name: 'Skuggdolken', type: 'mörk', desc: 'Dyker upp bakom motståndaren, hugger och stjäl liv.' },
+    { id: 'vattenstav', icon: '🌊', name: 'Vattenstaven', type: 'vatten', desc: 'En våg som sköljer bort motståndaren och läker dig.' },
+    { id: 'lovsabel', icon: '🍃', name: 'Lövsabeln', type: 'gräs', desc: 'Ett virvlande hugg med vassa löv.' },
+  ];
+  const typeWeaponById = Object.fromEntries(TYPE_WEAPONS.map((w) => [w.id, w]));
+  function buyTypeWeapon(acct, id) {
+    const w = typeWeaponById[id];
+    if (!w) return { error: 'Det vapnet finns inte.' };
+    acct.tw = acct.tw || [];
+    if (acct.tw.includes(id)) return { error: 'Du har redan det vapnet.' };
+    if (acct.coins < TYPE_WEAPON_PRICE) return { error: `Det kostar ${TYPE_WEAPON_PRICE} mynt.` };
+    acct.coins -= TYPE_WEAPON_PRICE;
+    acct.tw.push(id);
+    acct.twOn = id;
+    return { weapon: id };
+  }
+  function equipTypeWeapon(acct, id) {
+    if (id && !(acct.tw || []).includes(id)) return { error: 'Du har inte det vapnet.' };
+    acct.twOn = id || null;
+    return { weapon: acct.twOn };
+  }
+
+  // ---------- Klanbossen ----------
+  // En jätteboss per vecka som bara ens egen klan slåss mot (livet räknas per klan på servern,
+  // se api/match). När klanen fällt den hämtar varje medlem som hjälpt till priset en gång.
+  const CLANBOSS_HP = 10000;
+  const CLANBOSS_COINS = 300;
+  function clanBossOf(week) {
+    const pool = ROBOTS.filter((r) => r.rarity === 'legendary' && !r.monster && !r.boss && !r.secret && !isLimited(r));
+    return pool[hashName(`klanboss-${week}`) % pool.length].id;
+  }
+  function claimClanBoss(acct, week, rng) {
+    if (acct.cbClaimed === week) return { error: 'Du har redan hämtat klanbossens pris den här veckan.' };
+    acct.cbClaimed = week;
+    acct.boxes += 1;
+    const robot = rng() < 0.08 ? 'klanfursten' : 'klanvakten';
+    addRobot(acct, robot);
+    return { coins: addCoins(acct, CLANBOSS_COINS), robot, box: true };
+  }
+
+  // ---------- Pokalhyllan ----------
+  // Det som står på ens pokalhylla (visas för en själv och för kompisar som hälsar på).
+  function shelfOf(a) {
+    const stars = Object.entries(a.rw || {}).filter(([id]) => robotById[id]).map(([id, w]) => ({ id, stars: starsFor(w), wins: w }))
+      .sort((x, y) => y.wins - x.wins).slice(0, 5);
+    return {
+      finals: a.finalTrophies || 0,
+      trophies: (a.stats && a.stats.trophies) || 0,
+      level: a.level || 1,
+      lp: a.lp || 0,
+      medals: (a.medals || []).filter((m) => MEDALS.some((x) => x.id === m)),
+      stars,
+      robots: ((a.home && a.home.show) || []).filter((id) => id && robotById[id]),
+      tower: a.tower || 1,
+    };
+  }
+
+  // ---------- Kaosmatchen ----------
+  const CHAOS_COINS = 25;
+
+  // ---------- Robotbarnkammaren ----------
+  // Två av ens robotar får en robotunge (inv.ungen): huvud och ögon från den ena föräldern,
+  // kroppen i en blandning av båda färgerna, en typ från var och en, och en av föräldrarnas
+  // attacker. Den växer när man vinner med den (acct.baby.xp). En unge åt gången.
+  const BABY_COST = 300;
+  const BABY_STAGES = [
+    { xp: 0, name: 'Bebis', mul: 0.8, scale: 0.65 },
+    { xp: 10, name: 'Liten', mul: 0.92, scale: 0.8 },
+    { xp: 30, name: 'Stor', mul: 1.04, scale: 0.95 },
+    { xp: 60, name: 'Vuxen', mul: 1.15, scale: 1.08 },
+  ];
+  const babyStage = (xp) => BABY_STAGES.reduce((s, st, i) => (xp >= st.xp ? i : s), 0);
+  const BABY_BASE = {
+    id: 'ungen', name: 'Robotungen', rarity: 'custom', types: ['normal'],
+    color: '#c8d0e8', accent: '#ff9ad8', eye: '#3ee8ff', head: 'round', extra: 'none',
+    scale: 0.7, hp: 90, speed: 240, punch: 7,
+    special: { type: 'projectile', name: 'Ungskott', dmg: 16, desc: 'Ett litet men snabbt skott.' },
+  };
+  robotById.ungen = BABY_BASE;
+  const babyParent = (id) => typeof id === 'string' && ROBOTS.some((r) => r.id === id && !r.monster && !r.boss);
+  function mixColor(a, b) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return a;
+    const [x, y] = [p(a), p(b)];
+    return `#${x.map((v, i) => Math.round((v + y[i]) / 2).toString(16).padStart(2, '0')).join('')}`;
+  }
+  function babyDef(baby) {
+    if (!baby || !babyParent(baby.a) || !babyParent(baby.b)) return BABY_BASE;
+    const A = robotById[baby.a];
+    const B = robotById[baby.b];
+    const st = BABY_STAGES[babyStage(baby.xp || 0)];
+    const types = [...new Set([A.types[0], B.types[0]])];
+    const src = baby.sp === 'b' ? B : A;
+    return {
+      ...BABY_BASE, name: `${baby.name || 'Robotungen'} (${st.name})`,
+      head: A.head, eye: A.eye, extra: B.extra, color: mixColor(A.color, B.color), accent: B.accent, types,
+      scale: ((A.scale + B.scale) / 2) * st.scale,
+      hp: Math.round(((A.hp + B.hp) / 2) * st.mul), speed: Math.round((A.speed + B.speed) / 2), punch: ((A.punch + B.punch) / 2) * st.mul,
+      special: { ...src.special, dmg: Math.round(src.special.dmg * st.mul) },
+      passive: (baby.sp === 'b' ? A : B).passive || undefined,
+    };
+  }
+  function makeBaby(acct, a, b, name, sp) {
+    if (!babyParent(a) || !babyParent(b) || a === b) return { error: 'Välj två olika robotar som föräldrar.' };
+    if (count(acct, a) < 1 || count(acct, b) < 1) return { error: 'Du måste äga båda föräldrarna.' };
+    if (acct.coins < BABY_COST) return { error: `Det kostar ${BABY_COST} mynt.` };
+    acct.coins -= BABY_COST;
+    acct.baby = { a, b, name: cleanName(name) || 'Robotungen', sp: sp === 'b' ? 'b' : 'a', xp: 0 };
+    acct.inv.ungen = 1;
+    return { baby: acct.baby };
   }
 
   // ---------- Vattenlandet ----------
@@ -5384,6 +5529,8 @@
     { id: 'stars5', icon: '🌟', name: 'Femstjärnig', desc: 'Ge en robot fem stjärnor (100 vinster).', check: (a) => Object.values(a.rw || {}).some((w) => w >= STAR_WINS[4]) },
     { id: 'mutant', icon: '🧪', name: 'Mutant', desc: 'Få en robot att mutera.', check: (a) => Object.keys(a.mut || {}).length >= 1 },
     { id: 'finalist', icon: '🏟', name: 'Söndagsmästare', desc: 'Vinn Söndagsfinalen.', check: (a) => (a.finalTrophies || 0) >= 1 },
+    { id: 'clanboss', icon: '👥', name: 'Klanhjälte', desc: 'Hjälp din klan att fälla klanbossen.', check: (a) => !!a.cbClaimed },
+    { id: 'babygrown', icon: '🍼', name: 'Robotförälder', desc: 'Låt en robotunge växa upp till vuxen.', check: (a) => !!(a.baby && babyStage(a.baby.xp) >= 3) },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -5459,6 +5606,15 @@
       if (room === 'chest') return { error: 'Här finns en kista — öppna den!' };
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: c.opps[c.at], cave: { at: c.at, room } };
+    }
+    if (mode === 'clanboss') {
+      const week = weekOf(now);
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: clanBossOf(week), clanboss: week };
+    }
+    if (mode === 'chaos') {
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: pickOpponent(robotId, false, rng).id, chaos: true };
     }
     if (mode === 'worldboss') {
       const week = weekOf(now);
@@ -5622,7 +5778,7 @@
     }
     // Bolt går aldrig att sätta i insats som sista kopian — man ska alltid ha minst en kvar.
     // Robotbygget sätts aldrig på spel (det är ens eget, och skulle försvinna för gott).
-    const canStakeThis = !(robotId === 'bolt' && count(acct, robotId) <= 1) && robotId !== 'bygge';
+    const canStakeThis = !(robotId === 'bolt' && count(acct, robotId) <= 1) && robotId !== 'bygge' && robotId !== 'ungen';
     const stake = mode === 'stake' && canStake(acct) && canStakeThis;
     if (stake) removeRobot(acct, robotId);
     return { robot: robotId, stake, opp: pickOpponent(robotId, stake, rng).id };
@@ -5685,6 +5841,19 @@
     if (match.final) finalResult(acct, match, won, result);
     // Stjärnor och mutationer: bara riktiga strider med en egen robot.
     if (won && !match.mini && !match.olympics && match.robot) { addRobotWin(acct, match.robot, result); maybeMutate(acct, match.robot, rng, result); }
+    // Husdjuret får erfarenhet av att slåss med en, och robotungen växer när den vinner.
+    if (won && !match.mini && acct.pet && petById[acct.pet]) {
+      acct.petXp = acct.petXp || {};
+      const before = petStage(acct.petXp[acct.pet]);
+      acct.petXp[acct.pet] = Math.min(1e6, (acct.petXp[acct.pet] || 0) + 2);
+      if (petStage(acct.petXp[acct.pet]) > before) result.petGrew = PET_NAMES[acct.pet][petStage(acct.petXp[acct.pet])];
+    }
+    if (won && match.robot === 'ungen' && acct.baby) {
+      const before = babyStage(acct.baby.xp);
+      acct.baby.xp = Math.min(100000, acct.baby.xp + 1);
+      if (babyStage(acct.baby.xp) > before) result.babyGrew = BABY_STAGES[babyStage(acct.baby.xp)].name;
+    }
+    if (won && match.chaos) result.coins += addCoins(acct, CHAOS_COINS);
     if (match.olympics !== undefined) olympicsResult(acct, match, won, result);
     if (match.champ) champResult(acct, match, won, perfect === true, result);
     if (match.ufo && won) {
@@ -5752,8 +5921,8 @@
       }
       return result;
     }
-    if (match.worldboss) {
-      // Världsbossen: lite mynt för att man var med; skadan räknas av servern (api/match).
+    if (match.worldboss || match.clanboss) {
+      // Världsbossen (och klanbossen): lite mynt för att man var med; skadan räknas av servern (api/match).
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0 };
       result.coins = addCoins(acct, WORLDBOSS_FIGHT_COINS * (won ? 3 : 1));
       result.wbDmg = Math.max(0, Math.min(WORLDBOSS_FIGHT_MAX, Math.floor(Number(extra.wbDmg)) || 0));
@@ -6142,6 +6311,10 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      tw: acct.tw || [],
+      twOn: acct.twOn || null,
+      cbClaimed: acct.cbClaimed || null,
+      baby: acct.baby || null,
       rw: acct.rw || {},
       mut: acct.mut || {},
       aiStyle: acct.aiStyle || AI_STYLE_DEFAULT,
@@ -6566,7 +6739,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

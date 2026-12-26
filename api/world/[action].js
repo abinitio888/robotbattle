@@ -26,7 +26,7 @@
 //   wb:<vecka>:hit       sorterad mängd: spelarnamn -> skada på veckans världsboss
 //   wb:<vecka>:killer    vem som gav världsbossen det sista slaget
 const crypto = require('crypto');
-const { dispatch, requireSession, sessionOf, redis, HttpError, S, tooMany, saveUser, acctView, getUser } = require('../_lib.js');
+const { dispatch, requireSession, sessionOf, redis, HttpError, S, tooMany, saveUser, acctView, getUser, randomFloat } = require('../_lib.js');
 
 const LEADERS = 'world:leaders';
 const ANSWER_SECONDS = 45;          // så länge en utmaning väntar på svar
@@ -115,6 +115,25 @@ async function topClans() {
 // ---------- Världsbossen ----------
 // Veckans och förra veckans boss: hur mycket liv som är kvar, de som slagit hårdast, och om man
 // får hämta priset (bossen har fallit, man har hjälpt till och inte redan hämtat).
+// Klanbossen: varje klan har sitt eget liv på veckans boss (se api/match).
+async function clanBossState(session, now = Date.now()) {
+  const clan = session.user.clan || null;
+  const me = session.user.name;
+  const one = async (week) => {
+    if (!clan) return null;
+    const k = `cb:${clan}:${week}`;
+    const [dmg, mine, raw] = await Promise.all([redis.get(`${k}:dmg`), redis.zscore(`${k}:hit`, me), redis.zrange(`${k}:hit`, 0, 9, { rev: true, withScores: true })]);
+    const top = [];
+    for (let i = 0; i < raw.length; i += 2) top.push({ name: raw[i], dmg: Number(raw[i + 1]) || 0 });
+    const total = Math.min(S.CLANBOSS_HP, Number(dmg) || 0);
+    const myDmg = Number(mine) || 0;
+    const dead = total >= S.CLANBOSS_HP;
+    return { week, boss: S.clanBossOf(week), hp: S.CLANBOSS_HP - total, maxHp: S.CLANBOSS_HP, top, myDmg, dead, canClaim: dead && myDmg > 0 && session.user.acct.cbClaimed !== week };
+  };
+  const [cur, last] = await Promise.all([one(S.weekOf(now)), one(S.weekOf(now - 7 * DAY_MS))]);
+  return { clan, cur, last };
+}
+
 async function worldBossState(session, now = Date.now()) {
   const me = session ? session.user.name : null;
   const claimed = (session && session.user.acct.wbClaimed) || [];
@@ -356,6 +375,38 @@ module.exports = dispatch({
       if (r.error) throw new HttpError(400, r.error);
       await saveUser(session.key, session.user);
       return { acct: acctView(session.user), medals: r.medals };
+    },
+  },
+
+  // ---------- Klanbossen ----------
+  clanboss: {
+    method: 'GET',
+    async handler(req) {
+      return clanBossState(await requireSession(req));
+    },
+  },
+  'clanboss-claim': {
+    method: 'POST',
+    async handler(req) {
+      const session = await requireSession(req);
+      const st = await clanBossState(session);
+      const w = [st.cur, st.last].find((x) => x && x.canClaim);
+      if (!w) throw new HttpError(400, 'Inget pris att hämta: klanbossen måste ha fallit, och du måste ha hjälpt till.');
+      const r = S.claimClanBoss(session.user.acct, w.week, randomFloat);
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
+  // Pokalhyllan: titta på någons pokaler, medaljer och bästa robotar (?name=).
+  shelf: {
+    method: 'GET',
+    async handler(req) {
+      const key = friendKey((req.query || {}).name);
+      const user = key && (await getUser(key));
+      if (!user) throw new HttpError(404, 'Det finns ingen spelare som heter så.');
+      const a = user.acct || {};
+      return { name: user.name, shelf: S.shelfOf(a) };
     },
   },
 

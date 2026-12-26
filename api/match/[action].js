@@ -34,12 +34,18 @@ module.exports = dispatch({
       const session = await requireSession(req);
       const { robot, mode } = body;
       const acct = session.user.acct;
-      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics', 'saga', 'ufo', 'champ', 'final'].includes(mode) ? mode : 'normal';
+      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics', 'saga', 'ufo', 'champ', 'final', 'clanboss', 'chaos'].includes(mode) ? mode : 'normal';
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
         : typeof body.target === 'string' || Number.isInteger(body.target) ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
       const match = mode === 'raid' ? await raidMatch(session, robot, body.target) : S.startMatch(acct, robot, wantMode, randomFloat, target);
       if (match.error) throw new HttpError(400, match.error);
+      if (match.clanboss) {
+        // Klanbossen: bara för den som är med i en klan, och bara så länge klanens boss lever.
+        if (!session.user.clan) throw new HttpError(400, 'Gå med i en klan först — klanbossen slåss man mot tillsammans med sin klan.');
+        match.clan = session.user.clan;
+        if ((Number(await redis.get(`cb:${match.clan}:${match.clanboss}:dmg`)) || 0) >= S.CLANBOSS_HP) throw new HttpError(400, 'Din klan har redan fällt veckans klanboss! Hämta priset i klanbossens rum.');
+      }
       if (match.worldboss && (Number(await redis.get(`wb:${match.worldboss}:dmg`)) || 0) >= S.WORLDBOSS_HP) {
         throw new HttpError(400, 'Veckans världsboss har redan fallit! En ny kommer på måndag.');
       }
@@ -120,6 +126,17 @@ module.exports = dispatch({
         await redis.lpush(`raidlog:${fk}`, JSON.stringify({ by: name, won: result.won, robot: entry.match.robot, at: Date.now() }));
         await redis.ltrim(`raidlog:${fk}`, 0, 9);
         await redis.expire(`raidlog:${fk}`, 14 * 24 * 3600);
+      }
+      // Klanbossen: skadan dras från klanens gemensamma liv, och den som hjälpt till får hämta priset.
+      if (entry.match.clanboss && entry.match.clan && result.wbDmg > 0) {
+        const k = `cb:${entry.match.clan}:${entry.match.clanboss}`;
+        const total = await redis.incrby(`${k}:dmg`, result.wbDmg);
+        if (total - result.wbDmg < S.CLANBOSS_HP) {
+          await redis.zincrby(`${k}:hit`, result.wbDmg, name);
+          if (total >= S.CLANBOSS_HP) result.cbKilled = true;
+        } else result.wbDmg = 0;
+        await redis.expire(`${k}:dmg`, 21 * 24 * 3600);
+        await redis.expire(`${k}:hit`, 21 * 24 * 3600);
       }
       // Världsbossen: skadan dras från det gemensamma livet (bara så länge den lever).
       if (entry.match.worldboss && result.wbDmg > 0) {
