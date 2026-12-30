@@ -1208,6 +1208,49 @@
       passive: { type: 'dragonscale', name: 'Furstepansar', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' },
       special: { type: 'meteor', name: 'Klanens meteorer', dmg: 11, desc: 'Sju meteorer faller där motståndaren står. En röd ring visar var!' },
     },
+    // ---- Nyårsrobotarna (newyear: true → bara från Nyårsstriden) ----
+    {
+      id: 'smallaren', name: 'Smällaren', rarity: 'rare', newyear: true, types: ['eld', 'elektrisk'],
+      color: '#ff3b3b', accent: '#ffd93d', eye: '#ffffff', head: 'round', extra: 'jet',
+      scale: 0.95, hp: 95, speed: 260, punch: 9,
+      special: { type: 'projectile', name: 'Smällare', dmg: 22, desc: 'Ett knallande skott rakt fram.' },
+    },
+    {
+      id: 'konfettibot', name: 'Konfettibot', rarity: 'epic', newyear: true, types: ['fe', 'normal'],
+      color: '#ff9ad8', accent: '#3ee8ff', eye: '#ffe066', head: 'dome', extra: 'wings',
+      scale: 1, hp: 110, speed: 250, punch: 9,
+      passive: { type: 'solar', name: 'Festglädje', desc: 'Energin laddas dubbelt så snabbt.' },
+      special: { type: 'meteor', name: 'Konfettiregn', dmg: 8, desc: 'Konfettibomber faller där motståndaren står!' },
+    },
+    {
+      id: 'raketkungen', name: 'Raketkungen', rarity: 'legendary', newyear: true, types: ['eld', 'flygande'],
+      color: '#2a1a5a', accent: '#ffd93d', eye: '#ff5ad8', head: 'crown', extra: 'jet',
+      scale: 1.3, hp: 150, speed: 230, punch: 12,
+      passive: { type: 'bloodrage', name: 'Nyårsraseri', desc: 'Slår hårdare när den har under halva livet kvar.' },
+      special: { type: 'meteor', name: 'Raketregn', dmg: 11, desc: 'Sju raketer slår ner där motståndaren står. En röd ring visar var!' },
+    },
+    {
+      id: 'tolvslaget', name: 'Tolvslaget', rarity: 'divine', newyear: true, types: ['psykisk', 'fe'],
+      color: '#0a1a4a', accent: '#ffd93d', eye: '#ffffff', head: 'crown', extra: 'wings',
+      scale: 1.2, hp: 160, speed: 265, punch: 13,
+      passive: { type: 'dragonscale', name: 'Midnattsglans', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' },
+      special: { type: 'meteor', name: 'Tolv slag', dmg: 13, desc: 'Klockan slår tolv — och stjärnor regnar ner över motståndaren!' },
+    },
+    // ---- Bossjakten ----
+    {
+      id: 'jaktkungen', name: 'Skuggjägaren', rarity: 'boss', monster: true, chainBoss: true, difficulty: 'hard', types: ['mörk', 'drake'],
+      color: '#140a1e', accent: '#ff3b5a', eye: '#ff3b5a', head: 'horn', extra: 'cape',
+      scale: 1.45, hp: 200, speed: 210, punch: 14,
+      passive: { type: 'steadfast', name: 'Jägarens pansar', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
+      special: { type: 'meteor', name: 'Skuggregn', dmg: 12, desc: 'Skuggklot regnar över motståndaren.' },
+    },
+    {
+      id: 'bossjagaren', name: 'Bossjägaren', rarity: 'legendary', chainPrize: true, types: ['strid', 'mörk'],
+      color: '#3a1020', accent: '#ffd93d', eye: '#ff3b5a', head: 'hood', extra: 'cape',
+      scale: 1.15, hp: 145, speed: 250, punch: 13,
+      passive: { type: 'bloodrage', name: 'Jaktinstinkt', desc: 'Slår hårdare när den har under halva livet kvar.' },
+      special: { type: 'dash', name: 'Jaktsprång', dmg: 28, desc: 'Rusar fram och slår till.' },
+    },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
     // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
@@ -1968,9 +2011,9 @@
   // Robotar som bara finns på ett ställe (event, natten, havet, månen, Vulkanön, Spökslottet,
   // Skattön, vädret, drakäggen): aldrig i lådor, hos Handlaren eller som slumpad motståndare,
   // och de syns inte i garaget förrän man har dem.
-  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja || r.fusion || r.titan || r.clanRobot));
+  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja || r.fusion || r.titan || r.clanRobot || r.newyear || r.chainPrize));
   // Monster som bor i en egen värld (inte i Monstervärlden eller grottan).
-  const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster || r.titanMonster));
+  const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster || r.titanMonster || r.chainBoss));
   // Robotbygget: ens egen robot, ihopsatt av delar från tre robotar man äger (se byggeDef).
   // Den står med flit INTE i ROBOTS, så den hamnar aldrig i lådor, på gatan, i tornet eller som
   // motståndare — men den går att äga (inv.bygge) och spela med som vilken robot som helst.
@@ -2622,6 +2665,11 @@
     // Eventbanorna: bara för striden mot eventets boss (se HOLIDAYS). Också monster: true, så
     // de aldrig slumpas fram som vanliga banor.
     {
+      id: 'nyarsnatt', name: 'Nyårsbanan', hint: 'Fyrverkerier slår ner — spring från de färgade ringarna!', monster: true,
+      gravityMul: 1, speedMul: 1, dmgMul: 1, events: ['fireworks'], eventGap: [3, 5],
+      sky: '#0a0a2a', ground: '#06061a', line: '#ff5ad8',
+    },
+    {
       id: 'drakfest', name: 'Drakporten', hint: 'Drakfest med lyktor — vinn ett rött kuvert!', monster: true,
       gravityMul: 1, speedMul: 1, dmgMul: 1,
       sky: '#2a0a12', ground: '#1a0608', line: '#ffd93d',
@@ -2919,6 +2967,11 @@
       if (Array.isArray(raw.tw)) acct.tw = raw.tw.filter((id) => typeWeaponById[id]).filter((id, i, l) => l.indexOf(id) === i);
       if (typeof raw.twOn === 'string' && (acct.tw || []).includes(raw.twOn)) acct.twOn = raw.twOn;
       if (typeof raw.cbClaimed === 'string' && raw.cbClaimed.length <= 10) acct.cbClaimed = raw.cbClaimed;
+      if (Array.isArray(raw.sf)) acct.sf = [...new Set(raw.sf.filter((id) => robotById[id] && !robotById[id].monster))];
+      if (raw.chain && typeof raw.chain.week === 'string' && raw.chain.week.length <= 10) {
+        const at = clampInt(raw.chain.at, CHAIN_LEN);
+        acct.chain = { week: raw.chain.week, at, hp: Math.max(0.05, Math.min(1, Number(raw.chain.hp) || 1)), best: Math.max(at, clampInt(raw.chain.best, CHAIN_LEN)), done: raw.chain.done === true };
+      }
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -4062,6 +4115,66 @@
     acct.inv.ungen = 1;
     return { baby: acct.baby };
   }
+
+  // ---------- Nyårsstriden ----------
+  // Pågår 28 december – 6 januari (UTC). Runt tolvslaget på nyårsnatten (svensk tid 22–03) kan
+  // man vinna den gudomliga Tolvslaget.
+  const NEWYEAR_COINS = 80;
+  function isNewYear(now) {
+    const d = new Date(now);
+    return (d.getUTCMonth() === 11 && d.getUTCDate() >= 28) || (d.getUTCMonth() === 0 && d.getUTCDate() <= 6);
+  }
+  function isMidnightNY(now) {
+    const d = new Date(now);
+    return (d.getUTCMonth() === 11 && d.getUTCDate() === 31 && d.getUTCHours() >= 21) || (d.getUTCMonth() === 0 && d.getUTCDate() === 1 && d.getUTCHours() < 2);
+  }
+  function newYearPrize(midnight, rng) {
+    if (midnight && rng() < 0.25) return 'tolvslaget';
+    const r = rng();
+    if (r < 0.18) return 'raketkungen';
+    if (r < 0.4) return 'konfettibot';
+    if (r < 0.7) return 'smallaren';
+    return null;
+  }
+
+  // ---------- Bossjakten ----------
+  // Fem bossar i rad, och livet följer med från match till match (ingen läkning). Veckans fyra
+  // första bossar slumpas fram ur bossrushens bossar; den femte är den hemliga Skuggjägaren.
+  const CHAIN_LEN = 5;
+  const CHAIN_COINS = [80, 150, 250, 400, 800];
+  const CHAIN_BOXES = 3;
+  function chainBosses(week) {
+    const pool = [...BOSSRUSH];
+    let h = hashName(`bossjakt-${week}`);
+    const out = [];
+    for (let i = 0; i < CHAIN_LEN - 1; i++) { out.push(pool.splice(h % pool.length, 1)[0]); h = Math.floor(h / 7) + 13; }
+    return [...out, 'jaktkungen'];
+  }
+  function chainState(acct, week) {
+    if (!acct.chain || acct.chain.week !== week) acct.chain = { week, at: 0, hp: 1, best: 0, done: false };
+    return acct.chain;
+  }
+
+  // ---------- Superformen ----------
+  // En robot med fem stjärnor kan låsa upp sin superform: större, starkare och en superattack.
+  const SUPERFORM_COST = 1500;
+  function unlockSuperform(acct, id) {
+    const r = robotById[id];
+    if (!r || r.monster || count(acct, id) < 1) return { error: 'Du äger inte den roboten.' };
+    if (starsFor((acct.rw || {})[id]) < 5) return { error: `${r.name} behöver fem stjärnor (${STAR_WINS[4]} vinster) först.` };
+    acct.sf = acct.sf || [];
+    if (acct.sf.includes(id)) return { error: `${r.name} har redan sin superform.` };
+    if (acct.coins < SUPERFORM_COST) return { error: `Det kostar ${SUPERFORM_COST} mynt.` };
+    acct.coins -= SUPERFORM_COST;
+    acct.sf.push(id);
+    return { robot: id };
+  }
+
+  // ---------- Arenakriget ----------
+  // Varje vanlig bana ägs av den klan som vunnit flest matcher där den här veckan (räknas i
+  // api/match). Vinner man på en bana som ens egen klan äger får man bonusmynt.
+  const ARENA_OWNER_COINS = 5;
+  const warArena = (id) => typeof id === 'string' && !!arenaById[id] && !arenaById[id].monster;
 
   // ---------- Vattenlandet ----------
   // Vattenrutschkanan: styr nedför kanan, ta bubblor och undvik ringarna. Poängen ger mynt (högst
@@ -5531,6 +5644,9 @@
     { id: 'finalist', icon: '🏟', name: 'Söndagsmästare', desc: 'Vinn Söndagsfinalen.', check: (a) => (a.finalTrophies || 0) >= 1 },
     { id: 'clanboss', icon: '👥', name: 'Klanhjälte', desc: 'Hjälp din klan att fälla klanbossen.', check: (a) => !!a.cbClaimed },
     { id: 'babygrown', icon: '🍼', name: 'Robotförälder', desc: 'Låt en robotunge växa upp till vuxen.', check: (a) => !!(a.baby && babyStage(a.baby.xp) >= 3) },
+    { id: 'chain', icon: '🐉', name: 'Bossjägare', desc: 'Klara alla fem bossar i bossjakten.', check: (a) => count(a, 'bossjagaren') > 0 },
+    { id: 'superform', icon: '⚙️', name: 'Superform', desc: 'Lås upp en robots superform.', check: (a) => (a.sf || []).length > 0 },
+    { id: 'newyear', icon: '🎆', name: 'Gott nytt år', desc: 'Vinn en nyårsrobot i Nyårsstriden.', check: (a) => ['smallaren', 'konfettibot', 'raketkungen', 'tolvslaget'].some((id) => count(a, id) > 0) },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -5606,6 +5722,18 @@
       if (room === 'chest') return { error: 'Här finns en kista — öppna den!' };
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: c.opps[c.at], cave: { at: c.at, room } };
+    }
+    if (mode === 'newyear') {
+      if (!isNewYear(now)) return { error: 'Nyårsstriden är bara mellan 28 december och 6 januari.' };
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: 'raketkungen', newyear: true, midnight: isMidnightNY(now) };
+    }
+    if (mode === 'chain') {
+      const week = weekOf(now);
+      const c = chainState(acct, week);
+      if (c.done) return { error: 'Du har klarat veckans bossjakt! En ny jakt börjar på måndag.' };
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: chainBosses(week)[c.at], chain: c.at + 1, chainWeek: week, chainHp: c.hp };
     }
     if (mode === 'clanboss') {
       const week = weekOf(now);
@@ -5926,6 +6054,35 @@
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0 };
       result.coins = addCoins(acct, WORLDBOSS_FIGHT_COINS * (won ? 3 : 1));
       result.wbDmg = Math.max(0, Math.min(WORLDBOSS_FIGHT_MAX, Math.floor(Number(extra.wbDmg)) || 0));
+      return result;
+    }
+    if (match.newyear) {
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, newyear: true };
+      if (won) {
+        result.coins = addCoins(acct, NEWYEAR_COINS);
+        const prize = newYearPrize(!!match.midnight, rng);
+        if (prize) { addRobot(acct, prize); result.bossWon = prize; }
+      }
+      return result;
+    }
+    if (match.chain) {
+      const c = chainState(acct, match.chainWeek);
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, chain: match.chain };
+      if (c.at !== match.chain - 1) return result; // en gammal match
+      if (!won) {
+        result.chainLost = true;
+        acct.chain = { week: c.week, at: 0, hp: 1, best: c.best, done: false };
+        return result;
+      }
+      c.at = match.chain;
+      c.hp = Math.max(0.05, Math.min(1, Number(extra.hpLeft) || 0.05));
+      if (c.at > c.best) { c.best = c.at; result.coins = addCoins(acct, CHAIN_COINS[c.at - 1]); }
+      if (c.at >= CHAIN_LEN) {
+        c.done = true;
+        acct.boxes += CHAIN_BOXES;
+        result.chainDone = true;
+        if (count(acct, 'bossjagaren') < 1) { addRobot(acct, 'bossjagaren'); result.gained = 'bossjagaren'; }
+      }
       return result;
     }
     if (match.holiday) {
@@ -6311,6 +6468,8 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      sf: acct.sf || [],
+      chain: acct.chain || null,
       tw: acct.tw || [],
       twOn: acct.twOn || null,
       cbClaimed: acct.cbClaimed || null,
@@ -6739,7 +6898,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, NEWYEAR_COINS, isNewYear, isMidnightNY, CHAIN_LEN, CHAIN_COINS, CHAIN_BOXES, chainBosses, SUPERFORM_COST, unlockSuperform, ARENA_OWNER_COINS, warArena, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

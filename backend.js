@@ -226,6 +226,7 @@
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
     buyTypeWeapon(id) { return this.harbor((a) => S.buyTypeWeapon(a, id)); }
+    unlockSuperform(id) { return this.harbor((a) => S.unlockSuperform(a, id)); }
     equipTypeWeapon(id) { return this.harbor((a) => S.equipTypeWeapon(a, id)); }
     makeBaby(a, b, name, sp) { return this.harbor((x) => S.makeBaby(x, a, b, name, sp)); }
     setAiStyle(style) { return this.harbor((a) => S.setAiStyle(a, style)); }
@@ -266,6 +267,7 @@
     olympicsQuit() { return this.harbor((a) => { a.olympics = null; return {}; }); }
     async zooVisit() { throw new Error('Logga in för att besöka andras zoo.'); }
     async shelfVisit() { throw new Error('Logga in för att besöka andras pokalhyllor.'); }
+    async arenaWar() { throw new Error('Logga in och gå med i en klan för att vara med i arenakriget.'); }
     async clanBoss() { throw new Error('Logga in och gå med i en klan för att slåss mot klanbossen.'); }
     async clanBossClaim() { throw new Error('Logga in och gå med i en klan först.'); }
     async zooStar() { throw new Error('Logga in för att ge stjärnor.'); }
@@ -494,6 +496,8 @@
     makeBaby(a, b, name, sp) { return this.api('/api/baby-make', { a, b, name, sp }); }
     shelfVisit(name) { return this.api(`/api/world/shelf?name=${encodeURIComponent(name)}`); }
     clanBoss() { return this.api('/api/world/clanboss'); }
+    arenaWar() { return this.api('/api/world/arenawar'); }
+    unlockSuperform(id) { return this.api('/api/superform', { id }); }
     clanBossClaim() { return this.api('/api/world/clanboss-claim', {}); }
     setAiStyle(style) { return this.api('/api/ai-style', { style }); }
     fuseRobots(a, b) { return this.api('/api/fusion-fuse', { a, b }); }
@@ -738,6 +742,7 @@
     scoreGame(id, score) { return this.harbor((a) => S.finishScoreGame(a, todayKey(), id, score)); }
     potionBrew(id) { return this.harbor((a) => S.brewPotion(a, id)); }
     buyTypeWeapon(id) { return this.harbor((a) => S.buyTypeWeapon(a, id)); }
+    unlockSuperform(id) { return this.harbor((a) => S.unlockSuperform(a, id)); }
     equipTypeWeapon(id) { return this.harbor((a) => S.equipTypeWeapon(a, id)); }
     makeBaby(a, b, name, sp) { return this.harbor((x) => S.makeBaby(x, a, b, name, sp)); }
     setAiStyle(style) { return this.harbor((a) => S.setAiStyle(a, style)); }
@@ -778,6 +783,7 @@
     olympicsQuit() { return this.harbor((a) => { a.olympics = null; return {}; }); }
     async zooVisit() { throw new Error('Logga in för att besöka andras zoo.'); }
     async shelfVisit() { throw new Error('Logga in för att besöka andras pokalhyllor.'); }
+    async arenaWar() { throw new Error('Logga in och gå med i en klan för att vara med i arenakriget.'); }
     async clanBoss() { throw new Error('Logga in och gå med i en klan för att slåss mot klanbossen.'); }
     async clanBossClaim() { throw new Error('Logga in och gå med i en klan först.'); }
     async zooStar() { throw new Error('Logga in för att ge stjärnor.'); }

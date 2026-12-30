@@ -34,7 +34,7 @@ module.exports = dispatch({
       const session = await requireSession(req);
       const { robot, mode } = body;
       const acct = session.user.acct;
-      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics', 'saga', 'ufo', 'champ', 'final', 'clanboss', 'chaos'].includes(mode) ? mode : 'normal';
+      const wantMode = ['stake', 'boss', 'monster', 'street', 'tower', 'weekly', 'team', 'tourney', 'event', 'daily', 'wchallenge', 'story', 'survival', 'mini', 'master', 'bossrush', 'xmas', 'holiday', 'worldboss', 'cave', 'olympics', 'saga', 'ufo', 'champ', 'final', 'clanboss', 'chaos', 'newyear', 'chain'].includes(mode) ? mode : 'normal';
       // Dagens utmaning: dagen bestäms av servern, aldrig av klienten.
       const target = wantMode === 'daily' ? clock().today
         : typeof body.target === 'string' || Number.isInteger(body.target) ? body.target : typeof body.monsterId === 'string' ? body.monsterId : null;
@@ -76,6 +76,7 @@ module.exports = dispatch({
         jumps: Math.floor(Number(rawExtra.jumps)) || 0,
         noPunch: rawExtra.noPunch === true,
         lowHp: rawExtra.lowHp === true,
+        hpLeft: Number(rawExtra.hpLeft) || 0,
         // Världsbossen: man hinner inte göra mer skada än tiden räcker till.
         // Under invasionen i staden räknas skadan dubbelt (se S.bossInvasionAt).
         wbDmg: Math.min(Math.floor(((Date.now() - entry.startedAt) / 1000) * S.WORLDBOSS_DPS_MAX), Math.floor(Number(rawExtra.wbDmg)) || 0) * (entry.match.invasion ? 2 : 1),
@@ -126,6 +127,20 @@ module.exports = dispatch({
         await redis.lpush(`raidlog:${fk}`, JSON.stringify({ by: name, won: result.won, robot: entry.match.robot, at: Date.now() }));
         await redis.ltrim(`raidlog:${fk}`, 0, 9);
         await redis.expire(`raidlog:${fk}`, 14 * 24 * 3600);
+      }
+      // Arenakriget: klanens vinster på banan. Äger klanen redan banan blir det bonusmynt.
+      const arena = rawExtra.arena;
+      if (result.won && session.user.clan && S.warArena(arena) && !entry.match.mini) {
+        const k = `arenawar:${S.weekOf(Date.now())}:${arena}`;
+        const lead = (await redis.zrange(k, 0, 0, { rev: true })) || [];
+        if (lead[0] === session.user.clan) {
+          const acct = session.user.acct;
+          acct.coins = Math.min(1e9, (acct.coins || 0) + S.ARENA_OWNER_COINS);
+          result.coins = (result.coins || 0) + S.ARENA_OWNER_COINS;
+          result.arenaBonus = S.ARENA_OWNER_COINS;
+        }
+        await redis.zincrby(k, 1, session.user.clan);
+        await redis.expire(k, 21 * 24 * 3600);
       }
       // Klanbossen: skadan dras från klanens gemensamma liv, och den som hjälpt till får hämta priset.
       if (entry.match.clanboss && entry.match.clan && result.wbDmg > 0) {

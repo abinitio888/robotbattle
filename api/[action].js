@@ -489,6 +489,16 @@ module.exports = dispatch({
       return { acct: acctView(session.user), r };
     },
   },
+  superform: {
+    method: 'POST',
+    async handler(req, res, body) {
+      const session = await requireSession(req);
+      const r = S.unlockSuperform(session.user.acct, typeof body.id === 'string' ? body.id : '');
+      if (r.error) throw new HttpError(400, r.error);
+      await saveUser(session.key, session.user);
+      return { acct: acctView(session.user), r };
+    },
+  },
   'tw-buy': {
     method: 'POST',
     async handler(req, res, body) {

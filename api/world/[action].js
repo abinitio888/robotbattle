@@ -378,6 +378,20 @@ module.exports = dispatch({
     },
   },
 
+  // ---------- Arenakriget ----------
+  arenawar: {
+    method: 'GET',
+    async handler(req) {
+      const session = await sessionOf(req);
+      const week = S.weekOf(Date.now());
+      const arenas = await Promise.all(S.ARENAS.filter((a) => !a.monster).map(async (a) => {
+        const raw = (await redis.zrange(`arenawar:${week}:${a.id}`, 0, 0, { rev: true, withScores: true })) || [];
+        return { id: a.id, name: a.name, owner: raw[0] || null, wins: Number(raw[1]) || 0 };
+      }));
+      return { week, clan: (session && session.user.clan) || null, arenas };
+    },
+  },
+
   // ---------- Klanbossen ----------
   clanboss: {
     method: 'GET',
