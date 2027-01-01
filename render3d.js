@@ -2378,6 +2378,11 @@
         m.rotation.x = -Math.PI / 2;
         return m;
       }),
+      floodWater: makePool(scene, () => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#2a7ac8', transparent: true, opacity: 0.55, depthWrite: false }));
+        m.rotation.x = -Math.PI / 2;
+        return m;
+      }),
       tornado: makePool(scene, () => {
         // Tre trattar i varandra som snurrar åt olika håll.
         const g = new THREE.Group();
@@ -2631,6 +2636,7 @@
         const t = f.act.t;
         pose.alpha = t < 0.25 ? 1 - (t / 0.25) * 0.95 : Math.min(1, 0.05 + (t - 0.25) / 0.15);
       }
+      if (f.ghostT > 0) pose.alpha = 0.04; // spökmatchen: nästan helt osynlig
       poseRobot(rigFor(f, 'main', f.def), pose);
       fighterEffects(f, entry.isPlayer);
     }
@@ -2919,6 +2925,13 @@
           m.scale.set(t.w, t.d, 1);
           m.position.set(wx(t.x), 2, t.z);
         }
+      }
+      if (s.flood && s.flood.level > 1) {
+        const m = pools.floodWater.get();
+        m.scale.set(W + 400, 1200, 1);
+        m.material.color.set(s.flood.level >= 30 ? '#3a8ae8' : '#2a7ac8');
+        m.material.opacity = 0.5 + (s.flood.level >= 30 ? Math.sin(s.flood.t * 12) * 0.08 : 0);
+        m.position.set(0, s.flood.level, 0);
       }
       if (ev && ev.tor) {
         const g = pools.tornado.get();

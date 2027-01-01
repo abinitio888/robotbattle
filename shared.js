@@ -4289,7 +4289,7 @@
 
   // ---------- Golvet rasar ----------
   const FLOOR_COINS = 20;          // extra mynt för en vinst i en specialmatch
-  const SPECIAL_MATCHES = ['floor', 'tornado', 'freeze', 'crystal'];
+  const SPECIAL_MATCHES = ['floor', 'tornado', 'freeze', 'crystal', 'flood', 'ghost', 'vote', 'zombie'];
 
   // ---------- Bossens hämnd ----------
   // När man besegrat en boss kommer den tillbaka en stund senare, arg och med en ny attack, och
