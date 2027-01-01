@@ -2378,6 +2378,20 @@
         m.rotation.x = -Math.PI / 2;
         return m;
       }),
+      tornado: makePool(scene, () => {
+        // Tre trattar i varandra som snurrar åt olika håll.
+        const g = new THREE.Group();
+        const layers = [];
+        for (let i = 0; i < 3; i++) {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(95 - i * 18, 16 + i * 4, 330 - i * 30, 24, 1, true),
+            new THREE.MeshBasicMaterial({ color: i === 1 ? '#9aa7c7' : '#c8d0e0', transparent: true, opacity: 0.22 - i * 0.04, side: THREE.DoubleSide, depthWrite: false }));
+          m.position.y = (330 - i * 30) / 2;
+          g.add(m);
+          layers.push(m);
+        }
+        g.userData = { layers };
+        return g;
+      }),
       magnetPlate: makePool(scene, () => {
         const g = new THREE.Group();
         const red = new THREE.Mesh(new THREE.CircleGeometry(48, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#ff3b5a', transparent: true, opacity: 0.8 }));
@@ -2905,6 +2919,11 @@
           m.scale.set(t.w, t.d, 1);
           m.position.set(wx(t.x), 2, t.z);
         }
+      }
+      if (ev && ev.tor) {
+        const g = pools.tornado.get();
+        g.userData.layers.forEach((m, i) => { m.rotation.y = ev.tor.a * (i % 2 ? -1.4 : 1) + i; });
+        g.position.set(wx(ev.tor.x), 0, ev.tor.z);
       }
       // Magnetfällorna: röd-blå plattor som snurrar, med en ring som visar hur långt de drar.
       if (ev && ev.plates) {
