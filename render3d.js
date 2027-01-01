@@ -2362,6 +2362,32 @@
         return g;
       }),
       eventWall: makePool(scene, () => new THREE.Mesh(box(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#5a6a80', emissive: '#3ee8ff', emissiveIntensity: 0.15, roughness: 0.6 }))),
+      floorPit: makePool(scene, () => {
+        const g = new THREE.Group();
+        const hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#010104' }));
+        hole.rotation.x = -Math.PI / 2;
+        const edge = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ff7a1a', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+        edge.rotation.x = -Math.PI / 2;
+        edge.position.y = -0.5;
+        g.add(edge, hole);
+        g.userData = { hole, edge };
+        return g;
+      }),
+      floorWarn: makePool(scene, () => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ff2a1a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+        m.rotation.x = -Math.PI / 2;
+        return m;
+      }),
+      magnetPlate: makePool(scene, () => {
+        const g = new THREE.Group();
+        const red = new THREE.Mesh(new THREE.CircleGeometry(48, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#ff3b5a', transparent: true, opacity: 0.8 }));
+        const blue = new THREE.Mesh(new THREE.CircleGeometry(48, 24, Math.PI, Math.PI), new THREE.MeshBasicMaterial({ color: '#3ee8ff', transparent: true, opacity: 0.8 }));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(230, 240, 48), new THREE.MeshBasicMaterial({ color: '#b388ff', transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending }));
+        for (const m of [red, blue, ring]) m.rotation.x = -Math.PI / 2;
+        g.add(red, blue, ring);
+        g.userData = { ring };
+        return g;
+      }),
       lavaFloor: makePool(scene, () => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ff4a1a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
         m.rotation.x = -Math.PI / 2;
@@ -2864,6 +2890,29 @@
           const m = pools.eventWall.get();
           m.scale.set(w.w, w.h, w.d);
           m.position.set(wx(w.x), w.h / 2, w.z);
+        }
+      }
+      // Golvet rasar: hål där plattorna fallit, och blinkande rött på den som är på väg att falla.
+      for (const t of s.floorTiles || []) {
+        if (t.state === 'gone') {
+          const g = pools.floorPit.get();
+          g.userData.hole.scale.set(t.w, t.d, 1);
+          g.userData.edge.scale.set(t.w + 8, t.d + 8, 1);
+          g.position.set(wx(t.x), 2.5, t.z);
+        } else if (t.state === 'warn') {
+          const m = pools.floorWarn.get();
+          m.material.opacity = Math.sin(t.t * (8 + t.t * 10)) > 0 ? 0.6 : 0.15;
+          m.scale.set(t.w, t.d, 1);
+          m.position.set(wx(t.x), 2, t.z);
+        }
+      }
+      // Magnetfällorna: röd-blå plattor som snurrar, med en ring som visar hur långt de drar.
+      if (ev && ev.plates) {
+        for (const pl of ev.plates) {
+          const g = pools.magnetPlate.get();
+          g.rotation.y = (ev.t || 0) * 3;
+          g.userData.ring.material.opacity = 0.15 + Math.sin((ev.t || 0) * 6) * 0.1;
+          g.position.set(wx(pl.x), 2.2, pl.z);
         }
       }
       // Husdjuret.

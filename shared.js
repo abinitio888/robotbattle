@@ -1278,6 +1278,26 @@
       special: { type: 'shockwave', name: 'Snöskred', dmg: 24, desc: 'Ett snöskred längs marken. Hoppa över det!' } },
     { id: 'arshjulet', name: 'Årshjulet', rarity: 'divine', monthBoss: 13, types: ['psykisk', 'drake'], color: '#1a1a3a', accent: '#ffd93d', eye: '#ff5ad8', head: 'crown', extra: 'wings', scale: 1.2, hp: 160, speed: 265, punch: 13,
       passive: { type: 'dragonscale', name: 'Tolv månader', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' }, special: { type: 'meteor', name: 'Årets stjärnor', dmg: 13, desc: 'Tolv stjärnor regnar ner över motståndaren!' } },
+    // ---- Magnetrobotarna ----
+    {
+      id: 'magnetus', name: 'Magnetus', rarity: 'epic', types: ['stål', 'elektrisk'],
+      color: '#d8263a', accent: '#c8d0e0', eye: '#3ee8ff', head: 'box', extra: 'antenna',
+      scale: 1.05, hp: 115, speed: 235, punch: 10,
+      special: { type: 'magnet', name: 'Supermagnet', dmg: 22, desc: 'Drar motståndaren rakt in till dig och ger den en stöt.' },
+    },
+    {
+      id: 'stotaren', name: 'Stötaren', rarity: 'rare', types: ['elektrisk', 'normal'],
+      color: '#2a5ad8', accent: '#ffd93d', eye: '#ffffff', head: 'round', extra: 'shoulders',
+      scale: 1, hp: 105, speed: 245, punch: 9,
+      special: { type: 'repel', name: 'Magnetstöt', dmg: 18, desc: 'Kastar bort motståndaren långt om den står nära.' },
+    },
+    {
+      id: 'polstjarnan', name: 'Polstjärnan', rarity: 'divine', types: ['stål', 'psykisk'],
+      color: '#1a1a3a', accent: '#ff3b5a', eye: '#3ee8ff', head: 'crown', extra: 'wings',
+      scale: 1.2, hp: 155, speed: 260, punch: 13,
+      passive: { type: 'steadfast', name: 'Magnetfötter', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' },
+      special: { type: 'magnet', name: 'Polstjärnans drag', dmg: 32, desc: 'Drar in motståndaren med norrskenets kraft och slår till.' },
+    },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
     // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
@@ -3002,6 +3022,8 @@
       if (raw.lotto && typeof raw.lotto.day === 'string' && raw.lotto.day.length <= 10) acct.lotto = { day: raw.lotto.day, n: clampInt(raw.lotto.n, LOTTO_PER_DAY) };
       if (['fart', 'kraft', 'skold'].includes(raw.nextPower)) acct.nextPower = raw.nextPower;
       if (Number.isInteger(raw.hillBest) && raw.hillBest > 0) acct.hillBest = Math.min(HILL_TIME, raw.hillBest);
+      if (raw.revenge && typeof raw.revenge.id === 'string' && robotById[raw.revenge.id] && Number.isFinite(raw.revenge.at)) acct.revenge = { id: raw.revenge.id, at: raw.revenge.at };
+      if (Number.isInteger(raw.revengeWins) && raw.revengeWins > 0) acct.revengeWins = Math.min(1e6, raw.revengeWins);
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -4259,6 +4281,23 @@
   const HILL_WIN = 30;       // så många sekunder på kullen = vinst
   const HILL_COINS = 2;      // per sekund på kullen
   const HILL_BOX_AT = 60;
+
+  // ---------- Golvet rasar ----------
+  const FLOOR_COINS = 20;
+
+  // ---------- Bossens hämnd ----------
+  // När man besegrat en boss kommer den tillbaka en stund senare, arg och med en ny attack, och
+  // väntar på en i staden (i ett dygn).
+  const REVENGE_DELAY_MS = 10 * 60 * 1000;
+  const REVENGE_TTL_MS = 24 * 3600 * 1000;
+  const REVENGE_COINS = 150;
+  const isBossDef = (d) => !!(d && (d.boss || d.rarity === 'boss') && !d.titanMonster && !d.chainBoss);
+  function revengeOf(acct, now) {
+    const r = acct.revenge;
+    if (!r || !robotById[r.id]) return null;
+    if (now > r.at + REVENGE_TTL_MS) { acct.revenge = null; return null; }
+    return { id: r.id, at: r.at, ready: now >= r.at };
+  }
 
   // ---------- Vattenlandet ----------
   // Vattenrutschkanan: styr nedför kanan, ta bubblor och undvik ringarna. Poängen ger mynt (högst
@@ -5733,6 +5772,7 @@
     { id: 'newyear', icon: '🎆', name: 'Gott nytt år', desc: 'Vinn en nyårsrobot i Nyårsstriden.', check: (a) => ['smallaren', 'konfettibot', 'raketkungen', 'tolvslaget'].some((id) => count(a, id) > 0) },
     { id: 'hill', icon: '👑', name: 'Kullens kung', desc: 'Stå 60 sekunder på kullen i en match.', check: (a) => (a.hillBest || 0) >= 60 },
     { id: 'monthboss', icon: '📅', name: 'Månadsjägare', desc: 'Vinn en av månadens bossar.', check: (a) => ROBOTS.some((r) => r.monthBoss && r.monthBoss <= 12 && count(a, r.id) > 0) },
+    { id: 'revenge', icon: '😤', name: 'Bosshämnaren', desc: 'Slå en boss som kom tillbaka för att hämnas.', check: (a) => (a.revengeWins || 0) >= 1 },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -5810,6 +5850,17 @@
       if (room === 'chest') return { error: 'Här finns en kista — öppna den!' };
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: c.opps[c.at], cave: { at: c.at, room } };
+    }
+    if (mode === 'floor') {
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: pickOpponent(robotId, false, rng).id, floor: true };
+    }
+    if (mode === 'revenge') {
+      const rv = revengeOf(acct, now);
+      if (!rv) return { error: 'Ingen boss väntar på hämnd just nu.' };
+      if (!rv.ready) return { error: `${robotById[rv.id].name} samlar kraft... den kommer snart!` };
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: rv.id, revenge: true };
     }
     if (mode === 'month') {
       const mb = monthBossOf(now);
@@ -6079,6 +6130,12 @@
       if (babyStage(acct.baby.xp) > before) result.babyGrew = BABY_STAGES[babyStage(acct.baby.xp)].name;
     }
     if (won && match.chaos) result.coins += addCoins(acct, CHAOS_COINS);
+    if (won && match.floor) result.coins += addCoins(acct, FLOOR_COINS);
+    // Bossens hämnd: en besegrad boss kommer tillbaka senare (om ingen annan redan väntar).
+    if (won && !match.mini && !match.revenge && isBossDef(robotById[match.opp]) && !revengeOf(acct, Date.now())) {
+      acct.revenge = { id: match.opp, at: Date.now() + REVENGE_DELAY_MS };
+      result.revengeSoon = match.opp;
+    }
     if (won && !match.mini && !match.olympics) { const spin = spinLotto(acct, today, rng); if (spin) result.lotto = spin; }
     if (match.olympics !== undefined) olympicsResult(acct, match, won, result);
     if (match.champ) champResult(acct, match, won, perfect === true, result);
@@ -6152,6 +6209,17 @@
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0 };
       result.coins = addCoins(acct, WORLDBOSS_FIGHT_COINS * (won ? 3 : 1));
       result.wbDmg = Math.max(0, Math.min(WORLDBOSS_FIGHT_MAX, Math.floor(Number(extra.wbDmg)) || 0));
+      return result;
+    }
+    if (match.revenge) {
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, revenge: true };
+      if (won) {
+        acct.revenge = null;
+        result.coins = addCoins(acct, REVENGE_COINS);
+        acct.boxes += 1;
+        result.box = true;
+        acct.revengeWins = (acct.revengeWins || 0) + 1;
+      }
       return result;
     }
     if (match.month) {
@@ -6583,6 +6651,8 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      revenge: acct.revenge || null,
+      revengeWins: acct.revengeWins || 0,
       lotto: acct.lotto || null,
       nextPower: acct.nextPower || null,
       hillBest: acct.hillBest || 0,
@@ -7016,7 +7086,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, MONTH_COINS, MONTH_NAMES, monthBossOf, LOTTO, LOTTO_PER_DAY, HILL_TIME, HILL_WIN, HILL_COINS, HILL_BOX_AT, NEWYEAR_COINS, isNewYear, isMidnightNY, CHAIN_LEN, CHAIN_COINS, CHAIN_BOXES, chainBosses, SUPERFORM_COST, unlockSuperform, ARENA_OWNER_COINS, warArena, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, FLOOR_COINS, REVENGE_COINS, REVENGE_DELAY_MS, revengeOf, isBossDef, MONTH_COINS, MONTH_NAMES, monthBossOf, LOTTO, LOTTO_PER_DAY, HILL_TIME, HILL_WIN, HILL_COINS, HILL_BOX_AT, NEWYEAR_COINS, isNewYear, isMidnightNY, CHAIN_LEN, CHAIN_COINS, CHAIN_BOXES, chainBosses, SUPERFORM_COST, unlockSuperform, ARENA_OWNER_COINS, warArena, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,
