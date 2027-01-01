@@ -2378,6 +2378,50 @@
         m.rotation.x = -Math.PI / 2;
         return m;
       }),
+      bigBall: makePool(scene, () => {
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.SphereGeometry(34, 20, 14), new THREE.MeshStandardMaterial({ color: '#ff5a5a', roughness: 0.4 }));
+        const band = new THREE.Mesh(new THREE.TorusGeometry(34.5, 4, 6, 24), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }));
+        g.add(m, band);
+        g.userData = { m, band };
+        return g;
+      }),
+      castle: makePool(scene, () => {
+        const g = new THREE.Group();
+        const stone = new THREE.MeshStandardMaterial({ color: '#8a8070', roughness: 0.9 });
+        const keep = new THREE.Mesh(new THREE.BoxGeometry(70, 110, 110), stone);
+        keep.position.y = 55;
+        const t1 = new THREE.Mesh(new THREE.CylinderGeometry(20, 22, 150, 10), stone);
+        t1.position.set(0, 75, -60);
+        const t2 = t1.clone();
+        t2.position.z = 60;
+        const flagMat = new THREE.MeshBasicMaterial({ color: '#3ee8ff', side: THREE.DoubleSide });
+        const flag = new THREE.Mesh(new THREE.PlaneGeometry(36, 22), flagMat);
+        flag.position.set(0, 180, 0);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 60, 4), new THREE.MeshBasicMaterial({ color: '#dddddd' }));
+        pole.position.set(-18, 160, 0);
+        g.add(keep, t1, t2, flag, pole);
+        g.userData = { stone, flagMat, flag };
+        return g;
+      }),
+      prankTrap: makePool(scene, () => {
+        const g = new THREE.Group();
+        const banana = new THREE.Mesh(new THREE.TorusGeometry(12, 4, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: '#ffe14d' }));
+        banana.rotation.x = -Math.PI / 2;
+        banana.position.y = 4;
+        const spring = new THREE.Mesh(new THREE.TorusGeometry(10, 2.5, 6, 14), new THREE.MeshStandardMaterial({ color: '#c0c8d8', metalness: 0.6 }));
+        spring.rotation.x = -Math.PI / 2;
+        const spring2 = spring.clone();
+        spring.position.y = 4; spring2.position.y = 12;
+        const springGroup = new THREE.Group();
+        springGroup.add(spring, spring2);
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(12, 30, 12, 1, true), new THREE.MeshStandardMaterial({ color: '#ff4d4d', side: THREE.DoubleSide }));
+        horn.rotation.z = Math.PI / 2;
+        horn.position.y = 14;
+        g.add(banana, springGroup, horn);
+        g.userData = { banana, spring: springGroup, horn };
+        return g;
+      }),
       floodWater: makePool(scene, () => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#2a7ac8', transparent: true, opacity: 0.55, depthWrite: false }));
         m.rotation.x = -Math.PI / 2;
@@ -2925,6 +2969,29 @@
           m.scale.set(t.w, t.d, 1);
           m.position.set(wx(t.x), 2, t.z);
         }
+      }
+      for (const b of s.bigBalls || []) {
+        const g = pools.bigBall.get();
+        g.userData.m.material.color.set(b.color);
+        g.position.set(wx(b.x), 34, b.z);
+        g.rotation.set(0, 0, -b.spin);
+      }
+      for (const c of s.castles || []) {
+        const g = pools.castle.get();
+        const k = Math.max(0.15, c.hp / 160);
+        g.scale.set(1, k, 1);
+        g.position.set(wx(c.x) + (c.hitT > 0 ? (Math.random() - 0.5) * 8 : 0), 0, 0);
+        g.userData.flagMat.color.set(c.side === 'A' ? '#3ee8ff' : '#ff4d6d');
+        g.userData.stone.color.set(c.hitT > 0 ? '#c8b090' : '#8a8070');
+        g.userData.flag.rotation.y = Math.sin(performance.now() / 300) * 0.3;
+      }
+      for (const t of s.pranks || []) {
+        const g = pools.prankTrap.get();
+        g.userData.banana.visible = t.kind === 'banana';
+        g.userData.spring.visible = t.kind === 'spring';
+        g.userData.horn.visible = t.kind === 'horn';
+        g.position.set(wx(t.x), 0, t.z);
+        g.scale.setScalar(t.t < t.arm ? 0.5 + (t.t / t.arm) * 0.5 : 1);
       }
       if (s.flood && s.flood.level > 1) {
         const m = pools.floodWater.get();

@@ -234,6 +234,8 @@ function hurt(target, dmg, dirX, knock, source) {
   if (game.training && target === game.ai) trainingHit(dmg);
   if (game.training && target === game.player) game.training.taken += dmg;
   if (game.freezeFight && dmg > 0) dmg *= freezeHit(target, source); // frysstriden
+  if (game.dayNight && dmg > 0) dmg *= dayNightMul(source); // dag och natt
+  if (source && source.scrap) dmg *= 1 + 0.06 * source.scrap; // metallregnet: tyngre slag
   target.hp = Math.max(0, target.hp - dmg);
   // Taggrustningen: den som slår tar en del av skadan själv.
   if (target.def.thorns && punching && source !== target && !source.dead) {
@@ -264,7 +266,7 @@ function hurt(target, dmg, dirX, knock, source) {
   target.hurt = blocked ? 0 : 0.22; // blockerat: man står kvar i blocket
   target.invuln = 0.28;
   target.flash = 0.1;
-  target.kx = dirX * knock * (game.voteRule === 'bouncy' ? 2 : 1);
+  target.kx = dirX * knock * (game.voteRule === 'bouncy' ? 2 : 1) * (target.scrap ? 1 - 0.07 * target.scrap : 1);
   target.energy = Math.min(MAX_ENERGY, target.energy + 8);
   source.energy = Math.min(MAX_ENERGY, source.energy + 10);
   sparks(target.x, target.y - target.h * 0.6, target.def.color, dmg >= 15 ? 18 : 10, target.z);
@@ -1311,7 +1313,7 @@ class Fighter {
     this.frozenT = Math.max(0, this.frozenT - dt);
     this.jinxT = Math.max(0, this.jinxT - dt);
     this.vulnT = Math.max(0, this.vulnT - dt);
-    const slow = (this.slowT > 0 ? 0.33 : 1) * iceSlow(this) * floodSlow(this);
+    const slow = (this.slowT > 0 ? 0.33 : 1) * iceSlow(this) * floodSlow(this) * (this.scrap ? 1 - 0.03 * this.scrap : 1);
     this.slowT = Math.max(0, this.slowT - dt);
     this.dragonT = Math.max(0, this.dragonT - dt);
     this.mirrorT = Math.max(0, this.mirrorT - dt);
@@ -2530,6 +2532,7 @@ const screens = {
   floorgame: document.getElementById('screen-floorgame'),
   specials: document.getElementById('screen-specials'),
   vote: document.getElementById('screen-vote'),
+  mtour: document.getElementById('screen-mtour'),
   hill: document.getElementById('screen-hill'),
   chain: document.getElementById('screen-chain'),
   superform: document.getElementById('screen-superform'),
@@ -2762,7 +2765,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   // Banan slumpas lokalt för matcher mot AI — den påverkar inte ekonomin eller vem som vinner,
   // bara känslan i just den matchen, så den behöver inte vara server-synkad som i vänmatcher.
   // Monstervärlden har sin egen, fasta bana i stället för en slumpad — "en annan värld".
-  game.arena = robotById[started.match.opp] && robotById[started.match.opp].titanBoss ? arenaById.titan1 : game.worldFight ? arenaById[EXPLORE_WORLDS[game.worldFight].arena] : game.ufo ? arenaById.space : game.moonFight ? arenaById.manen : game.oceanFight ? arenaById.havet : game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : started.match.newyear ? arenaById.nyarsnatt : started.match.monthArena ? arenaById[started.match.monthArena] : started.match.tornado ? arenaById.tornadodalen : started.match.flood ? arenaById.platforms : Shared.pickArena(Math.random);
+  game.arena = robotById[started.match.opp] && robotById[started.match.opp].titanBoss ? arenaById.titan1 : game.worldFight ? arenaById[EXPLORE_WORLDS[game.worldFight].arena] : game.ufo ? arenaById.space : game.moonFight ? arenaById.manen : game.oceanFight ? arenaById.havet : game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : started.match.newyear ? arenaById.nyarsnatt : started.match.monthArena ? arenaById[started.match.monthArena] : started.match.tornado ? arenaById.tornadodalen : started.match.flood ? arenaById.platforms : started.match.balls ? arenaById.colosseum : started.match.castle ? arenaById.classic : started.match.scrap ? arenaById.scrapyard : Shared.pickArena(Math.random);
   if (game.nextArena) { game.arena = game.nextArena; game.nextArena = null; }
   game.mini = started.match.mini || null;
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
@@ -2789,7 +2792,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.potion = started.match.potion || null;
   if (game.potion) pDef = { ...potionDef(pDef, game.potion), name: `${pDef.name} ${Shared.potionById[game.potion].icon}` };
   game.raid = started.match.raid ? started.match.raidName : null;
-  const oppDef = started.match.oppMods ? Shared.friendDef(robotById[started.match.opp], started.match.oppMods) : started.match.revenge ? revengeDef(robotById[started.match.opp]) : robotById[started.match.opp]; // en eventuell AI-joker är alltid namnlös, får förvalet
+  const oppDef = started.match.mirror ? mirrorDef(pDef) : started.match.oppMods ? Shared.friendDef(robotById[started.match.opp], started.match.oppMods) : started.match.revenge ? revengeDef(robotById[started.match.opp]) : robotById[started.match.opp]; // en eventuell AI-joker är alltid namnlös, får förvalet
   game.elite = !!started.match.elite;
   game.champion = !!started.match.champion;
   game.tower = started.match.tower || 0;
@@ -2810,6 +2813,15 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.voteRule = started.match.vote ? pendingVote || VOTE_RULES[Math.floor(Math.random() * VOTE_RULES.length)].id : null;
   pendingVote = null;
   game.zombies = null;
+  game.mirror = !!started.match.mirror;
+  mirrorLog.length = 0;
+  game.dice = started.match.dice ? { t: 2, rule: null } : null;
+  game.bigBalls = null;
+  game.castles = null;
+  game.dayNight = started.match.daynight ? { t: 0, night: false } : null;
+  game.scrapRain = started.match.scrap ? { t: 1 } : null;
+  game.pranks = started.match.prank ? { traps: [] } : null;
+  game.masters = started.match.masters || 0;
   game.crystal = started.match.crystal ? { t: 3 } : null;
   game.hill = null;
   game.chain = started.match.chain || null;
@@ -2823,7 +2835,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss || game.clanboss ? WORLD_TIER : game.chain ? towerTier(12 + game.chain * 5) : game.revengeFight ? towerTier(26) : game.month ? towerTier(22) : game.newyear ? bossTier(oppDef) : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.final ? towerTier(22 + game.final * 6) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.titanBoss ? TITAN_TIER : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss || oppDef.pastBoss || oppDef.futureBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = started.match.masters ? towerTier(12 + started.match.masters * 4) : game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss || game.clanboss ? WORLD_TIER : game.chain ? towerTier(12 + game.chain * 5) : game.revengeFight ? towerTier(26) : game.month ? towerTier(22) : game.newyear ? bossTier(oppDef) : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.final ? towerTier(22 + game.final * 6) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.titanBoss ? TITAN_TIER : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss || oppDef.pastBoss || oppDef.futureBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
   const aDef = applyRule(game.wchallenge, game.event || game.worldboss || game.clanboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : game.month ? { ...tierDef, scale: tierDef.scale * 1.6 } : tierDef); // jättebossen och världsbossen är jättestora
@@ -2872,6 +2884,13 @@ async function startMatch(modeOverride, monsterId, forceAi) {
     : started.match.flood ? `🌊 ÖVERSVÄMNINGEN · ${aDef.name}`
     : started.match.ghost ? `👻 SPÖKMATCHEN · ${aDef.name}`
     : started.match.vote ? `🎪 PUBLIKENS VAL · ${aDef.name}`
+    : started.match.mirror ? `🪞 SPEGELMATCHEN · ${aDef.name}`
+    : started.match.dice ? `🎲 TÄRNINGSSTRIDEN · ${aDef.name}`
+    : started.match.balls ? `⚽ BOLLKRIGET · ${aDef.name}`
+    : started.match.castle ? `🏰 BORGSTRIDEN · ${aDef.name}`
+    : started.match.daynight ? `🌗 DAG OCH NATT · ${aDef.name}`
+    : started.match.scrap ? `🔩 METALLREGNET · ${aDef.name}`
+    : started.match.prank ? `🤡 BUSMATCHEN · ${aDef.name}`
     : game.chain ? `🐉 BOSSJAKT ${game.chain}/${Shared.CHAIN_LEN} · ${aDef.name}`
     : game.chaos ? `🌀 KAOSMATCH · ${aDef.name}`
     : game.raid ? `⚔ RAID · ${game.raid}s ${aDef.name}`
@@ -2904,6 +2923,9 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   if (started.match.hill) setupHill();
   if (started.match.floor) setupFloor();
   if (started.match.zombie) setupZombies();
+  if (started.match.balls) setupBalls();
+  if (started.match.castle) setupCastles();
+  if (game.masters) hud.nameAi.textContent = `🏆 MÄSTARNAS TURNERING ${game.masters}/${Shared.MASTERS_MODES.length} · ${hud.nameAi.textContent}`;
   if (game.voteRule) hud.arena.textContent += ` · 🎪 Publikens val: ${voteRule().icon} ${voteRule().name}`;
   if (game.survival) spawnWave();
   game.miniOver = null;
@@ -3171,6 +3193,7 @@ const POWERUPS = {
   kraft: { icon: '💪', name: 'DUBBEL SKADA', color: '#ff4f4f', t: 5 },
   skold: { icon: '🛡', name: 'SKÖLD', color: '#3ee8ff', t: 4 },
   kristall: { icon: '💎', name: 'EN KRISTALL', color: '#d08aff', t: 0, crystal: true }, // bara i kristalljakten
+  skrot: { icon: '🔩', name: 'SKROT', color: '#a0a8b8', t: 0, crystal: true }, // bara i metallregnet
 };
 function updatePowerups(dt, fighters) {
   if (game.mini || game.online || game.training) return;
@@ -3198,6 +3221,7 @@ function grabPowerup(f, pu) {
   if (pu.kind === 'kraft') f.powerT = p.t;
   if (pu.kind === 'skold') { f.shieldT = p.t; f.invuln = Math.max(f.invuln, p.t); }
   if (pu.kind === 'kristall') f.crystals = (f.crystals || 0) + 1;
+  if (pu.kind === 'skrot') f.scrap = Math.min(SCRAP_MAX, (f.scrap || 0) + 1);
   sparks(pu.x, FLOOR - 20, p.color, 24, pu.z);
   const mine = f === game.player;
   game.superBanner = { name: `${p.icon} ${mine ? 'DU' : f.def.name.toUpperCase()} TOG ${p.name}!`, t: 1.4, mine };
@@ -4154,6 +4178,8 @@ function fightAgain() {
     showClanBoss();
   } else if (game.chain) {
     showChain();
+  } else if (game.masters) {
+    showMTour();
   } else if (game.hill) {
     startMatch('hill');
   } else if (game.floor) {
@@ -4162,6 +4188,20 @@ function fightAgain() {
     startMatch('freeze');
   } else if (game.crystal) {
     startMatch('crystal');
+  } else if (game.mirror) {
+    startMatch('mirror');
+  } else if (game.dice) {
+    startMatch('dice');
+  } else if (game.castles) {
+    startMatch('castle');
+  } else if (game.dayNight) {
+    startMatch('daynight');
+  } else if (game.scrapRain) {
+    startMatch('scrap');
+  } else if (game.pranks) {
+    startMatch('prank');
+  } else if (game.bigBalls) {
+    startMatch('balls');
   } else if (game.flood) {
     startMatch('flood');
   } else if (game.ghost) {
@@ -11564,8 +11604,8 @@ function updateCrystals(dt, fighters) {
 }
 // AI:n springer efter en kristall som ligger närmare än motståndaren.
 function crystalSeekInput(f, input) {
-  if (!game.crystal || !input) return input;
-  const cr = game.powerups.filter((pu) => pu.kind === 'kristall' && pu.y >= FLOOR - 5)
+  if (!(game.crystal || game.scrapRain) || !input) return input;
+  const cr = game.powerups.filter((pu) => (pu.kind === 'kristall' || pu.kind === 'skrot') && pu.y >= FLOOR - 5)
     .sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
   if (!cr) return input;
   const d = Math.hypot(cr.x - f.x, cr.z - f.z);
@@ -11576,6 +11616,14 @@ function crystalSeekInput(f, input) {
 
 // ---------- Specialmatcherna ----------
 const SPECIAL_LIST = [
+  { id: 'masters', icon: '🏆', name: 'Mästarnas turnering', desc: 'Fem specialmatcher i rad mot allt starkare robotar. Stort pris!', go: () => showMTour() },
+  { id: 'mirror', icon: '🪞', name: 'Spegelmatchen', desc: 'Möt en glasblank kopia av din egen robot — den härmar dina attacker!', go: () => startMatch('mirror') },
+  { id: 'dice', icon: '🎲', name: 'Tärningsstriden', desc: 'En tärning kastas var tolfte sekund och kan bestämma vad som helst!', go: () => startMatch('dice') },
+  { id: 'balls', icon: '⚽', name: 'Bollkriget', desc: 'Slå in stora studsbollar i motståndaren så ramlar den omkull.', go: () => startMatch('balls') },
+  { id: 'castle', icon: '🏰', name: 'Borgstriden', desc: 'Slå sönder motståndarens borg innan den slår sönder din!', go: () => startMatch('castle') },
+  { id: 'daynight', icon: '🌗', name: 'Dag och natt', desc: 'På natten blir mörka robotar starkare, på dagen eld, gräs, fe och el.', go: () => startMatch('daynight') },
+  { id: 'scrap', icon: '🔩', name: 'Metallregnet', desc: 'Plocka skrot som regnar ner — roboten blir större och starkare.', go: () => startMatch('scrap') },
+  { id: 'prank', icon: '🤡', name: 'Busmatchen', desc: 'Bananskal, fjädrar och tryckluftshorn överallt!', go: () => startMatch('prank') },
   { id: 'floor', icon: '🌋', name: 'Golvet rasar', desc: 'Plattorna rasar en i taget — ramla inte ner!', go: () => startMatch('floor') },
   { id: 'tornado', icon: '🌪', name: 'Tornadodalen', desc: 'En tornado vandrar över banan, suger upp robotar och kastar ut dem.', go: () => startMatch('tornado') },
   { id: 'freeze', icon: '🧊', name: 'Frysstriden', desc: 'Varje träff fryser lite mer. Fem träffar = isblock — krossa det för trippel skada!', go: () => startMatch('freeze') },
@@ -11596,7 +11644,7 @@ function showSpecials() {
   for (const m of SPECIAL_LIST) {
     const card = el('div', 'tw-card');
     card.style.setProperty('--tw', '#ff8a3d');
-    card.append(el('div', 'tw-icon', m.icon), el('b', '', m.name), el('span', 'hint', m.desc), worldButton('▶ Spela', () => { if (m.id !== 'hill' && m.id !== 'vote') showHub(); m.go(); }));
+    card.append(el('div', 'tw-icon', m.icon), el('b', '', m.name), el('span', 'hint', m.desc), worldButton('▶ Spela', () => { if (m.id !== 'hill' && m.id !== 'vote' && m.id !== 'masters') showHub(); m.go(); }));
     grid.append(card);
   }
   byId('specials-body').replaceChildren(el('p', 'hint', `Vanliga motståndare men helt andra regler! Vinner du får du ${Shared.FLOOR_COINS} 🪙 extra (kullen räknas för sig). Du spelar med ${myDef(robotById[game.selectedId]).name}.`), grid);
@@ -11767,6 +11815,256 @@ function showVote() {
   }
 }
 byId('btn-vote-back').addEventListener('click', () => showHub());
+
+// ---------- Spegelmatchen ----------
+// Du möter en glasblank kopia av din egen robot — och den härmar dina attacker en kort stund senare.
+function mirrorDef(def) {
+  return { ...def, name: `Spegel-${def.name}`, skin: { ...(def.skin || {}), mat: { crystal: true } } };
+}
+const mirrorLog = [];
+function mirrorInput(input, pIn, dt) {
+  if (!game.mirror || !input) return input;
+  mirrorLog.push({ t: 0, shoot: !!(pIn && pIn.shoot), special: !!(pIn && pIn.special), attack: !!(pIn && pIn.attack) });
+  for (const e of mirrorLog) e.t += dt;
+  while (mirrorLog.length && mirrorLog[0].t > 0.35) {
+    const e = mirrorLog.shift();
+    if (e.shoot || e.special || e.attack) return { ...input, shoot: input.shoot || e.shoot, special: input.special || e.special, attack: input.attack || e.attack };
+  }
+  return input;
+}
+
+// ---------- Bollkriget ----------
+// Stora studsbollar rullar på banan. Slå till en boll så flyger den — träffar den motståndaren
+// blir den omkullknuffad.
+const BIGBALL_R = 34;
+function setupBalls() {
+  game.bigBalls = [0, 1, 2].map((i) => ({ x: W * (0.3 + i * 0.2), z: rand(-DEPTH * 0.5, DEPTH * 0.5), vx: 0, vz: 0, spin: 0, by: null, color: ['#ff5a5a', '#ffd93d', '#3ee8ff'][i] }));
+}
+function updateBalls(dt, fighters) {
+  if (!game.bigBalls) return;
+  for (const b of game.bigBalls) {
+    b.x += b.vx * dt;
+    b.z += b.vz * dt;
+    const fr = Math.exp(-1.2 * dt);
+    b.vx *= fr; b.vz *= fr;
+    b.spin += (b.vx * dt) / BIGBALL_R;
+    if (b.x < BIGBALL_R || b.x > AW() - BIGBALL_R) { b.vx = -b.vx * 0.8; b.x = clamp(b.x, BIGBALL_R, AW() - BIGBALL_R); }
+    if (b.z < -DEPTH || b.z > DEPTH) { b.vz = -b.vz * 0.8; b.z = clamp(b.z, -DEPTH, DEPTH); }
+    const speed = Math.hypot(b.vx, b.vz);
+    if (speed < 120) b.by = null;
+    for (const f of fighters) {
+      if (!f || f.dead || f === game.ballF) continue;
+      const dx = b.x - f.x;
+      const dz = b.z - (f.z || 0);
+      if (Math.abs(dx) > f.w / 2 + BIGBALL_R || Math.abs(dz) > f.d / 2 + BIGBALL_R || f.y < FLOOR - 90) continue;
+      if (speed > 330 && b.by && b.by !== f) { // en snabb boll träffar
+        hurt(f, 12, Math.sign(b.vx) || 1, 700, b.by);
+        f.vy = -320;
+        f.onGround = false;
+        sparks(f.x, f.y - f.h * 0.5, b.color, 18, f.z);
+        b.vx = -b.vx * 0.4; b.vz *= 0.4; b.by = null;
+        game.shake = Math.max(game.shake, 0.3);
+        continue;
+      }
+      const hitting = f.act && f.act.kind !== 'special' && f.act.t < f.act.dur * 0.7;
+      if (hitting && b.by !== f) { // ett slag skickar iväg bollen
+        b.vx = f.facing * 950;
+        b.vz = (dz / 60) * 250;
+        b.by = f;
+        sparks(b.x, FLOOR - BIGBALL_R, b.color, 12, b.z);
+      } else if (!hitting && speed < 330) { // man knuffar bollen framför sig
+        b.vx += Math.sign(dx || f.facing) * 260 * dt * 8;
+        b.vz += Math.sign(dz || 1) * 80 * dt * 8;
+      }
+    }
+  }
+}
+
+// ---------- Borgstriden ----------
+// Båda har en borg vid sin kant. Slå sönder motståndarens borg (slag, sparkar, specialattacker)
+// så vinner du direkt.
+const CASTLE_HP = 160;
+function setupCastles() {
+  game.castles = [
+    { side: 'A', owner: game.player, x: 70, hp: CASTLE_HP, hitT: 0 },
+    { side: 'B', owner: game.ai, x: AW() - 70, hp: CASTLE_HP, hitT: 0 },
+  ];
+  game.castleAiT = 0;
+  game.castleAiGo = false;
+}
+function updateCastles(dt, fighters) {
+  if (!game.castles) return;
+  for (const c of game.castles) {
+    c.hitT = Math.max(0, c.hitT - dt);
+    const attacker = c.owner === game.player ? game.ai : game.player;
+    const a = attacker.act;
+    if (!a || a._castle || attacker.dead || a.t < a.dur * 0.3 || Math.abs(attacker.x - c.x) > 110) continue;
+    a._castle = true;
+    const dmg = (a.kind === 'special' ? 22 : 9) * (attacker.powerT > 0 ? 1.5 : 1) * (attacker.giantT > 0 ? 1.6 : 1);
+    c.hp = Math.max(0, c.hp - dmg);
+    c.hitT = 0.2;
+    sparks(c.x, FLOOR - 80, '#d8c8a0', 14, 0);
+    game.shake = Math.max(game.shake, 0.2);
+    if (c.hp <= 0) {
+      game.superBanner = { name: c.owner === game.player ? '🏰 DIN BORG RASADE!' : '🏰 DU KROSSADE DERAS BORG!', t: 2, mine: c.owner !== game.player };
+      for (let i = 0; i < 60; i++) sparks(c.x + rand(-50, 50), FLOOR - rand(0, 160), '#b09870', 1, rand(-60, 60));
+      c.owner.hp = 0;
+      c.owner.dead = true;
+    }
+  }
+}
+// AI:n går då och då och slår på din borg i stället för på dig.
+function castleInput(f, input, dt) {
+  if (!game.castles || !input) return input;
+  game.castleAiT -= dt;
+  if (game.castleAiT <= 0) { game.castleAiT = rand(4, 7); game.castleAiGo = Math.random() < 0.5; }
+  if (!game.castleAiGo) return input;
+  const c = game.castles[0];
+  const dx = c.x - f.x;
+  if (Math.abs(dx) > 70) return { ...input, dir: Math.sign(dx), attack: false, depth: Math.abs(f.z) > 20 ? -Math.sign(f.z) : 0 };
+  f.facing = Math.sign(dx) || -1;
+  return { ...input, dir: 0, attack: Math.random() < 0.15 };
+}
+
+// ---------- Dag och natt ----------
+// Var tolfte sekund blir det natt eller dag. På natten är mörka robotar och spöken starkare,
+// på dagen eld-, gräs-, fe- och elrobotar.
+const DAY_TYPES = ['eld', 'gräs', 'fe', 'elektrisk', 'flygande'];
+const NIGHT_TYPES = ['mörk', 'spöke', 'psykisk', 'gift'];
+const DAYNIGHT_EVERY = 12;
+function updateDayNight(dt) {
+  const d = game.dayNight;
+  if (!d) return;
+  d.t += dt;
+  const night = Math.floor(d.t / DAYNIGHT_EVERY) % 2 === 1;
+  if (night !== d.night) {
+    d.night = night;
+    game.superBanner = { name: night ? '🌙 NATT — mörka robotar och spöken blir starkare!' : '☀ DAG — eld, gräs, fe och el blir starkare!', t: 1.8, mine: true };
+  }
+}
+function dayNightMul(source) {
+  const d = game.dayNight;
+  if (!d || !source || !source.def || !source.def.types) return 1;
+  const t = source.def.types;
+  const strong = (d.night ? NIGHT_TYPES : DAY_TYPES).some((x) => t.includes(x));
+  const weak = (d.night ? DAY_TYPES : NIGHT_TYPES).some((x) => t.includes(x));
+  return strong && !weak ? 1.3 : weak && !strong ? 0.8 : 1;
+}
+
+// ---------- Metallregnet ----------
+// Skrotbitar regnar ner. Varje bit gör din robot större, tyngre och starkare (men lite långsammare).
+const SCRAP_MAX = 8;
+function updateScrap(dt) {
+  const sc = game.scrapRain;
+  if (!sc) return;
+  sc.t -= dt;
+  if (sc.t <= 0 && game.powerups.filter((pu) => pu.kind === 'skrot').length < 4) {
+    sc.t = rand(1.8, 3);
+    game.powerups.push({ kind: 'skrot', color: POWERUPS.skrot.color, x: rand(W * 0.1, W * 0.9), z: rand(-DEPTH * 0.7, DEPTH * 0.7), y: FLOOR - 520, vy: 0, t: 0 });
+  }
+}
+const scrapSize = (f) => 1 + 0.07 * (f.scrap || 0);
+
+// ---------- Busmatchen ----------
+// Båda robotarna lägger ut busfällor bakom sig: bananskal (halkar), fjädrar (flyger upp)
+// och tryckluftshorn (en stöt bakåt). Fällorna tar bara den andra roboten.
+const PRANKS = {
+  banana: { icon: '🍌', name: 'BANANSKAL' },
+  spring: { icon: '🌀', name: 'FJÄDER' },
+  horn: { icon: '📯', name: 'TRYCKLUFTSHORN' },
+};
+function updatePranks(dt, fighters) {
+  const pr = game.pranks;
+  if (!pr) return;
+  for (const f of fighters) {
+    if (!f || f.dead) continue;
+    f.prankT = (f.prankT ?? rand(1.5, 3)) - dt;
+    if (f.prankT <= 0 && f.onGround) {
+      f.prankT = rand(3.5, 5.5);
+      const kinds = Object.keys(PRANKS);
+      if (pr.traps.filter((t) => t.by === f).length >= 3) pr.traps.splice(pr.traps.findIndex((t) => t.by === f), 1);
+      pr.traps.push({ kind: kinds[Math.floor(Math.random() * kinds.length)], by: f, x: clamp(f.x - f.facing * 50, 30, AW() - 30), z: f.z || 0, t: 0, arm: 0.8 });
+    }
+  }
+  for (const t of pr.traps) {
+    t.t += dt;
+    if (t.t < t.arm) continue;
+    const f = fighters.find((x) => x && !x.dead && x !== t.by && x.onGround && Math.abs(x.x - t.x) < 30 && Math.abs((x.z || 0) - t.z) < 30);
+    if (!f) continue;
+    t.done = true;
+    if (t.kind === 'banana') { f.frozenT = Math.max(f.frozenT, 0.9); f.vy = -260; f.onGround = false; f.kx = f.facing * 500; hurt(f, 5, f.facing, 0, t.by); }
+    if (t.kind === 'spring') { f.vy = -1000; f.onGround = false; sparks(t.x, FLOOR - 10, '#c0c8d8', 14, t.z); }
+    if (t.kind === 'horn') { hurt(f, 7, Math.sign(f.x - t.x) || 1, 950, t.by); for (let i = 0; i < 16; i++) game.particles.push({ x: t.x, y: FLOOR - 30, z: t.z, vx: rand(-300, 300), vy: rand(-250, -50), vz: rand(-80, 80), life: 0.5, max: 0.5, color: '#ffffff', float: true }); }
+    game.superBanner = { name: `${PRANKS[t.kind].icon} ${f === game.player ? 'DU' : f.def.name.toUpperCase()} GICK PÅ ETT ${PRANKS[t.kind].name}!`, t: 1.2, mine: f !== game.player };
+    Sound.hit && Sound.hit();
+  }
+  pr.traps = pr.traps.filter((t) => !t.done && t.t < 14);
+}
+
+// ---------- Tärningsstriden ----------
+// Var tolfte sekund kastas en stor tärning — och den kan bestämma nästan vad som helst.
+const DICE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+const DICE_EVERY = 12;
+const DICE_RULES = [
+  { name: 'JÄTTESTORA ROBOTAR', on: (fs) => fs.forEach((f) => { f.giantT = DICE_EVERY; }) },
+  { name: 'PYTTESMÅ ROBOTAR', on: (fs) => fs.forEach((f) => { f.miniT = DICE_EVERY; setMini(f, true); }) },
+  { name: 'INGEN TYNGDKRAFT', on: () => { game.gravityEvent = 0.35; } },
+  { name: 'DUBBEL FART', on: (fs) => fs.forEach((f) => { f.buffT = DICE_EVERY; }) },
+  { name: 'DUBBEL SKADA', on: (fs) => fs.forEach((f) => { f.powerT = DICE_EVERY; }) },
+  { name: 'ALLA FÅR LIV', on: (fs) => fs.forEach((f) => { f.hp = Math.min(f.maxHp, f.hp + f.maxHp * 0.25); sparks(f.x, f.y - f.h * 0.5, '#3ddc84', 20, f.z); }) },
+  { name: 'SPÖKEN — ALLA BLIR OSYNLIGA', on: () => { game.ghost = { t: 5, hidden: false }; }, off: (fs) => { game.ghost = null; fs.forEach((f) => { f.ghostT = 0; }); } },
+  { name: 'FRYSSTRID', on: () => { game.freezeFight = true; }, off: (fs) => { game.freezeFight = false; fs.forEach((f) => { f.ice = 0; f.iceBlock = false; }); } },
+  { name: 'KRISTALLREGN', on: () => { game.crystal = { t: 0 }; }, off: () => { game.crystal = null; game.powerups = game.powerups.filter((p) => p.kind !== 'kristall'); } },
+  { name: 'STUDSBOLLAR', on: () => setupBalls(), off: () => { game.bigBalls = null; } },
+  { name: 'METALLREGN', on: () => { game.scrapRain = { t: 0 }; }, off: () => { game.scrapRain = null; } },
+  { name: 'BUSFÄLLOR', on: () => { game.pranks = { traps: [] }; }, off: () => { game.pranks = null; } },
+  { name: 'NATT — MÖRKA ROBOTAR STARKARE', on: () => { game.dayNight = { t: DAYNIGHT_EVERY, night: true }; }, off: () => { game.dayNight = null; } },
+  { name: 'BYT PLATS', on: (fs) => { const [a, b] = fs; [a.x, b.x] = [b.x, a.x]; [a.z, b.z] = [b.z, a.z]; } },
+  { name: 'EN TORNADO', on: () => { game.mapEvent = { kind: 'tornado', t: 0, ...MAP_EVENTS.tornado, side: Math.random() < 0.5 ? -1 : 1, tick: 0 }; } },
+  { name: 'BARA SPECIALATTACKER', tick: (fs) => fs.forEach((f) => { f.energy = MAX_ENERGY; }) },
+];
+function updateDice(dt, fighters) {
+  const d = game.dice;
+  if (!d) return;
+  const fs = fighters.filter((f) => f && !f.dead);
+  d.t -= dt;
+  if (d.t <= 0) {
+    if (d.rule) { chaosOff(fighters); if (d.rule.off) d.rule.off(fighters); }
+    const pool = DICE_RULES.filter((r) => r !== d.rule);
+    d.rule = pool[Math.floor(Math.random() * pool.length)];
+    d.face = DICE_FACES[Math.floor(Math.random() * 6)];
+    d.t = DICE_EVERY;
+    if (d.rule.on) d.rule.on(fs);
+    game.superBanner = { name: `🎲 ${d.face} ${d.rule.name}!`, t: 2, mine: true };
+    Sound.bossPhase();
+  }
+  if (d.rule && d.rule.tick) d.rule.tick(fs);
+}
+
+// ---------- Mästarnas turnering ----------
+const MASTERS_INFO = {
+  tornado: '🌪 Tornadodalen', freeze: '🧊 Frysstriden', balls: '⚽ Bollkriget', castle: '🏰 Borgstriden', zombie: '🧟 Robotzombier',
+};
+function showMTour() {
+  if (!game.acct) return;
+  game.phase = 'mtour';
+  showScreen('mtour');
+  const ms = game.acct.mtour || { stage: 0, wins: 0 };
+  byId('mtour-status').textContent = '';
+  const list = el('div', 'masters-list');
+  Shared.MASTERS_MODES.forEach((m, i) => {
+    const row = el('div', `masters-row${i < ms.stage ? ' done' : i === ms.stage ? ' now' : ''}`);
+    row.append(el('b', '', `${i + 1}.`), el('span', '', MASTERS_INFO[m] || m), el('span', 'hint', i < ms.stage ? '✅ klar' : i === ms.stage ? '⬅ nästa' : ''));
+    list.append(row);
+  });
+  byId('mtour-body').replaceChildren(
+    el('p', 'hint', `Fem specialmatcher i rad mot allt starkare motståndare. Förlorar du börjar du om från början. Klarar du alla får du ${Shared.MASTERS_COINS} 🪙, ${Shared.MASTERS_BOXES} lådor och medaljen 🏆 Mästarnas mästare!`),
+    list,
+    el('p', 'hint', ms.wins ? `Du har vunnit turneringen ${ms.wins} ${ms.wins === 1 ? 'gång' : 'gånger'}.` : 'Ingen har vunnit den än på ditt konto — bli den första!'),
+    worldButton(ms.stage ? `▶ Fortsätt — match ${ms.stage + 1}` : '▶ Starta turneringen', () => { showHub(); startMatch('masters'); }),
+  );
+}
+byId('btn-mtour-back').addEventListener('click', () => showHub());
 
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
@@ -13873,6 +14171,12 @@ function showResult() {
     celebrate(top ? '🏆 TORNET KLART!' : `🗼 VÅNING ${r.tower} KLAR!`,
       top ? `Alla ${Shared.TOWER_TOP} våningar — du är en legend!` : r.gained ? `Pris: ${robotById[r.gained].name} + en låda!` : `Upp till våning ${r.tower + 1}!`,
       top || !!r.gained);
+  } else if (r.masters) {
+    const n = Shared.MASTERS_MODES.length;
+    text = r.mastersDone ? `🏆 Du vann Mästarnas turnering! Alla ${n} matcher — ${Shared.MASTERS_COINS} 🪙 och ${Shared.MASTERS_BOXES} lådor!`
+      : r.won ? `🏆 Match ${r.masters} av ${n} klar! Nästa: ${MASTERS_INFO[Shared.MASTERS_MODES[r.masters]]}.`
+      : `🏆 Turneringen är slut vid match ${r.masters} av ${n}. Försök igen från början!`;
+    if (r.mastersDone) celebrate('🏆 MÄSTARNAS MÄSTARE!', `Alla ${n} specialmatcher i rad!`, true);
   } else if (r.won) {
     text = game.zombies ? `🧟 Alla tre besegrade — med hjälp av ${game.allies.length} ${game.allies.length === 1 ? 'zombie' : 'zombier'}! ${boxLine(r)}`
       : game.team ? `👥 Ditt lag vann ${game.team} mot ${game.team}! ${boxLine(r)}`
@@ -15289,7 +15593,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'final' || game.phase === 'aicoach' || game.phase === 'weapons' || game.phase === 'newyear' || game.phase === 'monthboss' || game.phase === 'floorgame' || game.phase === 'specials' || game.phase === 'vote' || game.phase === 'hill' || game.phase === 'chain' || game.phase === 'superform' || game.phase === 'arenawar' || game.phase === 'chaos' || game.phase === 'clanboss' || game.phase === 'nursery' || game.phase === 'shelf' || game.phase === 'fusion' || game.phase === 'league' || game.phase === 'santa' || game.phase === 'ski' || game.phase === 'ninja' || game.phase === 'escape' || game.phase === 'dragon' || game.phase === 'museum' || game.phase === 'archery' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'final' || game.phase === 'aicoach' || game.phase === 'weapons' || game.phase === 'newyear' || game.phase === 'monthboss' || game.phase === 'floorgame' || game.phase === 'specials' || game.phase === 'vote' || game.phase === 'mtour' || game.phase === 'hill' || game.phase === 'chain' || game.phase === 'superform' || game.phase === 'arenawar' || game.phase === 'chaos' || game.phase === 'clanboss' || game.phase === 'nursery' || game.phase === 'shelf' || game.phase === 'fusion' || game.phase === 'league' || game.phase === 'santa' || game.phase === 'ski' || game.phase === 'ninja' || game.phase === 'escape' || game.phase === 'dragon' || game.phase === 'museum' || game.phase === 'archery' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -15319,7 +15623,7 @@ function update(dt) {
       if (soccer) syncBallF();
       const pIn = !fighting ? IDLE : soccer ? { ...playerInput(), special: false, super: false } : game.autoBrain ? aiInput(player, ai, game.autoBrain, dt) : voteInput(playerInput());
       player.step(dt, pIn, soccer ? game.ballF : ai, fighting);
-      const aiIn = !fighting ? IDLE : game.training ? trainingInput(dt) : voteInput(floodSafeInput(ai, crystalSeekInput(ai, floorSafeInput(ai, aiInput(ai, bossTarget, game.brain, dt)))));
+      const aiIn = !fighting ? IDLE : game.training ? trainingInput(dt) : castleInput(ai, mirrorInput(voteInput(floodSafeInput(ai, crystalSeekInput(ai, floorSafeInput(ai, aiInput(ai, bossTarget, game.brain, dt))))), pIn, dt), dt);
       ai.step(dt, aiIn, soccer ? game.ballF : bossTarget, fighting);
       for (const a of allies) a.f.step(dt, fighting ? aiInput(a.f, ai, a.brain, dt) : IDLE, ai, fighting);
       separate(player, ai);
@@ -15369,6 +15673,12 @@ function update(dt) {
       updateGhost(dt, [player, ai]);
       updateZombies(dt);
       updateVoteRule([player, ai]);
+      updateDice(dt, [player, ai]);
+      updateBalls(dt, [player, ai, ...allies.map((x) => x.f)]);
+      updateCastles(dt, [player, ai]);
+      updateDayNight(dt);
+      updateScrap(dt);
+      updatePranks(dt, [player, ai]);
       if (game.mini === 'sumo') updateSumo();
       if (game.mini === 'soccer') updateSoccer(dt);
       if (game.flags) updateFlag(dt);
@@ -15739,7 +16049,7 @@ function fighterPose(f, opp) {
     actKind: a ? a.kind : null, actMove: a ? a.move : null, actT: a ? a.t : 0, actDur: a ? a.dur : 1,
     ready: f.energy >= specialCost(f),
     blocking: !!f.blocking,
-    sizeMul: f.giantT > 0 ? 1.6 : f.miniT > 0 ? 0.55 : 1, // Bastions formskifte
+    sizeMul: (f.giantT > 0 ? 1.6 : f.miniT > 0 ? 0.55 : 1) * scrapSize(f), // Bastions formskifte och metallregnet
   };
 }
 
@@ -15970,6 +16280,10 @@ function draw() {
       mapEvent: fighting ? game.mapEvent : null,
       floorTiles: game.floor ? game.floor.tiles : null,
       flood: game.flood,
+      night: fighting && game.dayNight ? game.dayNight.night : false,
+      bigBalls: fighting ? game.bigBalls : null,
+      castles: fighting ? game.castles : null,
+      pranks: fighting && game.pranks ? game.pranks.traps : null,
     });
     ctx.clearRect(0, 0, W, H);
     if (fighting) drawAllyBars(proj3d);
@@ -16049,8 +16363,12 @@ function draw() {
     const iceText = game.freezeFight ? `🧊 ${'❄'.repeat(player.ice || 0)}${'·'.repeat(ICE_MAX - (player.ice || 0))} · AI ${'❄'.repeat(ai.ice || 0)}` : '';
     const crystalText = game.crystal ? `💎 ${player.crystals || 0}/${CRYSTALS_NEEDED} · AI 💎 ${ai.crystals || 0}` : '';
     const floodText = game.flood ? `🌊 ${Math.round(game.flood.level)}/${FLOOD_MAX}${game.flood.level >= FLOOD_ZAP ? ' ⚡' : ''}` : '';
+    const castleText = game.castles ? `🏰 Din borg ${Math.round((game.castles[0].hp / CASTLE_HP) * 100)}% · Deras ${Math.round((game.castles[1].hp / CASTLE_HP) * 100)}%` : '';
+    const dnText = game.dayNight ? (game.dayNight.night ? '🌙 Natt' : '☀ Dag') : '';
+    const scrapText = player.scrap || ai.scrap ? `🔩 ${player.scrap || 0} · AI 🔩 ${ai.scrap || 0}` : '';
+    const diceText = game.dice && game.dice.rule ? `🎲 ${game.dice.face} ${Math.ceil(game.dice.t)}s` : '';
     const chaosText = game.chaos && game.chaos.rule ? `🌀 ${game.chaos.rule.name} (${Math.ceil(CHAOS_EVERY - game.chaos.t)} s)` : '';
-    hud.superPlayer.textContent = [moveText, twText, crowdText, iceText, crystalText, floodText, chaosText, pasText, supText].filter(Boolean).join(' · ');
+    hud.superPlayer.textContent = [moveText, twText, crowdText, iceText, crystalText, floodText, castleText, dnText, scrapText, diceText, chaosText, pasText, supText].filter(Boolean).join(' · ');
     hud.superPlayer.classList.toggle('used', !!sp && !player.superReady);
     hud.enAi.classList.toggle('ready', ai.energy >= specialCost(ai));
   }

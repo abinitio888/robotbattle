@@ -3028,6 +3028,7 @@
       if (['fart', 'kraft', 'skold'].includes(raw.nextPower)) acct.nextPower = raw.nextPower;
       if (Number.isInteger(raw.hillBest) && raw.hillBest > 0) acct.hillBest = Math.min(HILL_TIME, raw.hillBest);
       if (raw.revenge && typeof raw.revenge.id === 'string' && robotById[raw.revenge.id] && Number.isFinite(raw.revenge.at)) acct.revenge = { id: raw.revenge.id, at: raw.revenge.at };
+      if (raw.mtour && typeof raw.mtour === 'object') acct.mtour = { stage: Math.max(0, Math.min(MASTERS_MODES.length - 1, Math.floor(Number(raw.mtour.stage) || 0))), wins: Math.max(0, Math.min(1e6, Math.floor(Number(raw.mtour.wins) || 0))) };
       if (Number.isInteger(raw.revengeWins) && raw.revengeWins > 0) acct.revengeWins = Math.min(1e6, raw.revengeWins);
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
@@ -4289,7 +4290,11 @@
 
   // ---------- Golvet rasar ----------
   const FLOOR_COINS = 20;          // extra mynt för en vinst i en specialmatch
-  const SPECIAL_MATCHES = ['floor', 'tornado', 'freeze', 'crystal', 'flood', 'ghost', 'vote', 'zombie'];
+  const SPECIAL_MATCHES = ['floor', 'tornado', 'freeze', 'crystal', 'flood', 'ghost', 'vote', 'zombie', 'mirror', 'dice', 'balls', 'castle', 'daynight', 'scrap', 'prank'];
+  // Mästarnas turnering: fem specialmatcher i rad mot allt starkare motståndare. En förlust = börja om.
+  const MASTERS_MODES = ['tornado', 'freeze', 'balls', 'castle', 'zombie'];
+  const MASTERS_COINS = 400;
+  const MASTERS_BOXES = 2;
 
   // ---------- Bossens hämnd ----------
   // När man besegrat en boss kommer den tillbaka en stund senare, arg och med en ny attack, och
@@ -5778,6 +5783,7 @@
     { id: 'newyear', icon: '🎆', name: 'Gott nytt år', desc: 'Vinn en nyårsrobot i Nyårsstriden.', check: (a) => ['smallaren', 'konfettibot', 'raketkungen', 'tolvslaget'].some((id) => count(a, id) > 0) },
     { id: 'hill', icon: '👑', name: 'Kullens kung', desc: 'Stå 60 sekunder på kullen i en match.', check: (a) => (a.hillBest || 0) >= 60 },
     { id: 'monthboss', icon: '📅', name: 'Månadsjägare', desc: 'Vinn en av månadens bossar.', check: (a) => ROBOTS.some((r) => r.monthBoss && r.monthBoss <= 12 && count(a, r.id) > 0) },
+    { id: 'mtour', icon: '🏆', name: 'Mästarnas mästare', desc: 'Vinn Mästarnas turnering — fem specialmatcher i rad.', check: (a) => ((a.mtour && a.mtour.wins) || 0) >= 1 },
     { id: 'revenge', icon: '😤', name: 'Bosshämnaren', desc: 'Slå en boss som kom tillbaka för att hämnas.', check: (a) => (a.revengeWins || 0) >= 1 },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
@@ -5860,7 +5866,12 @@
     if (SPECIAL_MATCHES.includes(mode)) {
       // Specialmatcherna: en vanlig motståndare men egna regler (se game.js).
       acct.selected = robotId;
-      return { robot: robotId, stake: false, opp: pickOpponent(robotId, false, rng).id, [mode]: true };
+      return { robot: robotId, stake: false, opp: mode === 'mirror' ? robotId : pickOpponent(robotId, false, rng).id, [mode]: true };
+    }
+    if (mode === 'masters') {
+      const stage = Math.min(MASTERS_MODES.length - 1, (acct.mtour && acct.mtour.stage) || 0);
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: pickOpponent(robotId, false, rng).id, masters: stage + 1, [MASTERS_MODES[stage]]: true };
     }
     if (mode === 'revenge') {
       const rv = revengeOf(acct, now);
@@ -6216,6 +6227,21 @@
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0 };
       result.coins = addCoins(acct, WORLDBOSS_FIGHT_COINS * (won ? 3 : 1));
       result.wbDmg = Math.max(0, Math.min(WORLDBOSS_FIGHT_MAX, Math.floor(Number(extra.wbDmg)) || 0));
+      return result;
+    }
+    if (match.masters) {
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, masters: match.masters };
+      const ms = acct.mtour || (acct.mtour = { stage: 0, wins: 0 });
+      if (!won) { ms.stage = 0; return result; }
+      ms.stage = match.masters;
+      if (ms.stage >= MASTERS_MODES.length) {
+        ms.stage = 0;
+        ms.wins = (ms.wins || 0) + 1;
+        result.coins = addCoins(acct, MASTERS_COINS);
+        acct.boxes += MASTERS_BOXES;
+        result.box = true;
+        result.mastersDone = true;
+      }
       return result;
     }
     if (match.revenge) {
@@ -6660,6 +6686,7 @@
       car: carView(acct),
       revenge: acct.revenge || null,
       revengeWins: acct.revengeWins || 0,
+      mtour: { stage: (acct.mtour && acct.mtour.stage) || 0, wins: (acct.mtour && acct.mtour.wins) || 0 },
       lotto: acct.lotto || null,
       nextPower: acct.nextPower || null,
       hillBest: acct.hillBest || 0,
@@ -7093,7 +7120,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, SPECIAL_MATCHES, FLOOR_COINS, REVENGE_COINS, REVENGE_DELAY_MS, revengeOf, isBossDef, MONTH_COINS, MONTH_NAMES, monthBossOf, LOTTO, LOTTO_PER_DAY, HILL_TIME, HILL_WIN, HILL_COINS, HILL_BOX_AT, NEWYEAR_COINS, isNewYear, isMidnightNY, CHAIN_LEN, CHAIN_COINS, CHAIN_BOXES, chainBosses, SUPERFORM_COST, unlockSuperform, ARENA_OWNER_COINS, warArena, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, SPECIAL_MATCHES, MASTERS_MODES, MASTERS_COINS, MASTERS_BOXES, FLOOR_COINS, REVENGE_COINS, REVENGE_DELAY_MS, revengeOf, isBossDef, MONTH_COINS, MONTH_NAMES, monthBossOf, LOTTO, LOTTO_PER_DAY, HILL_TIME, HILL_WIN, HILL_COINS, HILL_BOX_AT, NEWYEAR_COINS, isNewYear, isMidnightNY, CHAIN_LEN, CHAIN_COINS, CHAIN_BOXES, chainBosses, SUPERFORM_COST, unlockSuperform, ARENA_OWNER_COINS, warArena, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,
