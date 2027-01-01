@@ -1251,6 +1251,33 @@
       passive: { type: 'bloodrage', name: 'Jaktinstinkt', desc: 'Slår hårdare när den har under halva livet kvar.' },
       special: { type: 'dash', name: 'Jaktsprång', dmg: 28, desc: 'Rusar fram och slår till.' },
     },
+    // ---- Månadens bossar (monthBoss: true → bara från Månadens boss, en ny varje månad) ----
+    { id: 'isdraken', name: 'Isdraken', rarity: 'legendary', monthBoss: 1, types: ['is', 'drake'], color: '#bfe8ff', accent: '#2f8fae', eye: '#ffffff', head: 'horn', extra: 'wings', scale: 1.3, hp: 150, speed: 230, punch: 12,
+      passive: { type: 'dragonscale', name: 'Isfjäll', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' }, special: { type: 'meteor', name: 'Hagelstorm', dmg: 10, desc: 'Stora hagel faller där motståndaren står!' } },
+    { id: 'hjartbot', name: 'Hjärtkrossaren', rarity: 'legendary', monthBoss: 2, types: ['fe', 'strid'], color: '#ff5a8a', accent: '#ffd0e0', eye: '#ffffff', head: 'round', extra: 'wings', scale: 1.25, hp: 145, speed: 245, punch: 12,
+      special: { type: 'dash', name: 'Hjärtrusning', dmg: 28, desc: 'Rusar fram och slår till.' } },
+    { id: 'vargvind', name: 'Vårstormen', rarity: 'legendary', monthBoss: 3, types: ['flygande', 'gräs'], color: '#7fd94a', accent: '#35d0ff', eye: '#ffffff', head: 'dome', extra: 'jet', scale: 1.25, hp: 140, speed: 260, punch: 11,
+      special: { type: 'projectile', name: 'Vårvind', dmg: 26, desc: 'En virvlande vindstöt rakt fram.' } },
+    { id: 'aprilskamt', name: 'Aprilskämtaren', rarity: 'legendary', monthBoss: 4, types: ['psykisk', 'normal'], color: '#b388ff', accent: '#ffe066', eye: '#ff5ad8', head: 'cyclops', extra: 'question', scale: 1.2, hp: 140, speed: 255, punch: 11,
+      special: { type: 'meteor', name: 'Skämtregn', dmg: 9, desc: 'Överraskningar faller där motståndaren står!' } },
+    { id: 'blomjatten', name: 'Blomjätten', rarity: 'legendary', monthBoss: 5, types: ['gräs', 'fe'], color: '#3a8a3a', accent: '#ff9ad8', eye: '#ffe066', head: 'crown', extra: 'shoulders', scale: 1.4, hp: 165, speed: 200, punch: 12,
+      passive: { type: 'steadfast', name: 'Djupa rötter', desc: 'Kan aldrig knuffas undan och tar 15 % mindre skada.' }, special: { type: 'shockwave', name: 'Rotvåg', dmg: 24, desc: 'Rötter rusar längs marken. Hoppa över dem!' } },
+    { id: 'solbossen', name: 'Midsommarsolen', rarity: 'legendary', monthBoss: 6, types: ['eld', 'fe'], color: '#ffd93d', accent: '#ff7a1a', eye: '#ffffff', head: 'round', extra: 'spikes', scale: 1.3, hp: 150, speed: 230, punch: 12,
+      passive: { type: 'solar', name: 'Midnattssol', desc: 'Energin laddas dubbelt så snabbt.' }, special: { type: 'projectile', name: 'Solstråle', dmg: 28, desc: 'En het stråle rakt fram.' } },
+    { id: 'vagkungen', name: 'Vågkungen', rarity: 'legendary', monthBoss: 7, types: ['vatten', 'stål'], color: '#1a6aa0', accent: '#bfe8ff', eye: '#ffffff', head: 'crown', extra: 'fins', scale: 1.3, hp: 150, speed: 230, punch: 12,
+      special: { type: 'shockwave', name: 'Tidvåg', dmg: 24, desc: 'En våg sköljer längs marken. Hoppa över den!' } },
+    { id: 'askjatten', name: 'Åskjätten', rarity: 'legendary', monthBoss: 8, types: ['elektrisk', 'sten'], color: '#3a3a5a', accent: '#fff36b', eye: '#fff36b', head: 'box', extra: 'antenna', scale: 1.4, hp: 160, speed: 205, punch: 13,
+      special: { type: 'meteor', name: 'Åskregn', dmg: 10, desc: 'Blixtar slår ner där motståndaren står!' } },
+    { id: 'skolroboten', name: 'Rektorn', rarity: 'legendary', monthBoss: 9, types: ['psykisk', 'stål'], color: '#6a5a4a', accent: '#ffd93d', eye: '#7ac8ff', head: 'box', extra: 'shoulders', scale: 1.25, hp: 150, speed: 225, punch: 12,
+      special: { type: 'projectile', name: 'Kritkula', dmg: 26, desc: 'En kritvit kula rakt fram.' } },
+    { id: 'pumpajatten', name: 'Pumpajätten', rarity: 'legendary', monthBoss: 10, types: ['spöke', 'gräs'], color: '#ff7a1a', accent: '#2a1a0a', eye: '#ffe066', head: 'pumpkin', extra: 'cape', scale: 1.35, hp: 155, speed: 215, punch: 12,
+      special: { type: 'meteor', name: 'Pumparegn', dmg: 10, desc: 'Pumpor faller där motståndaren står!' } },
+    { id: 'dimvargen', name: 'Dimvargen', rarity: 'legendary', monthBoss: 11, types: ['mörk', 'spöke'], color: '#4a4a5a', accent: '#9aa7c7', eye: '#ff3b3b', head: 'horn', extra: 'spikes', scale: 1.25, hp: 145, speed: 270, punch: 12,
+      passive: { type: 'bloodrage', name: 'Vargblod', desc: 'Slår hårdare när den har under halva livet kvar.' }, special: { type: 'dash', name: 'Dimsprång', dmg: 28, desc: 'Rusar fram ur dimman och slår till.' } },
+    { id: 'snojatten', name: 'Snöjätten', rarity: 'legendary', monthBoss: 12, types: ['is', 'stål'], color: '#ffffff', accent: '#3ddc84', eye: '#d81b3a', head: 'dome', extra: 'shoulders', scale: 1.4, hp: 165, speed: 200, punch: 13,
+      special: { type: 'shockwave', name: 'Snöskred', dmg: 24, desc: 'Ett snöskred längs marken. Hoppa över det!' } },
+    { id: 'arshjulet', name: 'Årshjulet', rarity: 'divine', monthBoss: 13, types: ['psykisk', 'drake'], color: '#1a1a3a', accent: '#ffd93d', eye: '#ff5ad8', head: 'crown', extra: 'wings', scale: 1.2, hp: 160, speed: 265, punch: 13,
+      passive: { type: 'dragonscale', name: 'Tolv månader', desc: 'Tar 30 % mindre skada av allt som inte är vanliga slag.' }, special: { type: 'meteor', name: 'Årets stjärnor', dmg: 13, desc: 'Tolv stjärnor regnar ner över motståndaren!' } },
     // ---- Havsrobotarna ----
     // sea: true → finns bara i havet: man fiskar upp dem vid Fiskesjön (se FISH_TABLE), och
     // Leviatan i undervattensvärlden kan ge Hammarhajen eller Havskejsaren. Aldrig i lådor, hos
@@ -2011,7 +2038,7 @@
   // Robotar som bara finns på ett ställe (event, natten, havet, månen, Vulkanön, Spökslottet,
   // Skattön, vädret, drakäggen): aldrig i lådor, hos Handlaren eller som slumpad motståndare,
   // och de syns inte i garaget förrän man har dem.
-  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja || r.fusion || r.titan || r.clanRobot || r.newyear || r.chainPrize));
+  const isLimited = (r) => !!(r && (r.holiday || r.night || r.sea || r.moon || r.volcano || r.haunted || r.pirate || r.weatherBot || r.egg || r.jungle || r.garden || r.past || r.future || r.fossil || r.xmas || r.ninja || r.fusion || r.titan || r.clanRobot || r.newyear || r.chainPrize || r.monthBoss));
   // Monster som bor i en egen värld (inte i Monstervärlden eller grottan).
   const isWorldMonster = (r) => !!(r && (r.ocean || r.moonMonster || r.volcanoMonster || r.hauntedMonster || r.pirateMonster || r.jungleMonster || r.pastMonster || r.futureMonster || r.titanMonster || r.chainBoss));
   // Robotbygget: ens egen robot, ihopsatt av delar från tre robotar man äger (se byggeDef).
@@ -2972,6 +2999,9 @@
         const at = clampInt(raw.chain.at, CHAIN_LEN);
         acct.chain = { week: raw.chain.week, at, hp: Math.max(0.05, Math.min(1, Number(raw.chain.hp) || 1)), best: Math.max(at, clampInt(raw.chain.best, CHAIN_LEN)), done: raw.chain.done === true };
       }
+      if (raw.lotto && typeof raw.lotto.day === 'string' && raw.lotto.day.length <= 10) acct.lotto = { day: raw.lotto.day, n: clampInt(raw.lotto.n, LOTTO_PER_DAY) };
+      if (['fart', 'kraft', 'skold'].includes(raw.nextPower)) acct.nextPower = raw.nextPower;
+      if (Number.isInteger(raw.hillBest) && raw.hillBest > 0) acct.hillBest = Math.min(HILL_TIME, raw.hillBest);
       if (Array.isArray(raw.garden)) acct.garden = Array.from({ length: GARDEN_PLOTS }, (_, i) => { const g = raw.garden[i]; return g && seedById[g.seed] && Number(g.at) > 0 ? { seed: g.seed, at: Number(g.at) } : null; });
       if (raw.detective && isDay(raw.detective.day)) acct.detective = { day: raw.detective.day, tries: clampInt(raw.detective.tries, DETECTIVE_TRIES), solved: raw.detective.solved === true };
       if (Number(raw.carBest) >= CAR_MIN_SECS) acct.carBest = Math.round(Number(raw.carBest) * 10) / 10;
@@ -4175,6 +4205,60 @@
   // api/match). Vinner man på en bana som ens egen klan äger får man bonusmynt.
   const ARENA_OWNER_COINS = 5;
   const warArena = (id) => typeof id === 'string' && !!arenaById[id] && !arenaById[id].monster;
+
+  // ---------- Månadens boss ----------
+  // En ny jätteboss varje månad, med sin egen bana. Slår man den kan den följa med hem, och
+  // mycket sällan kommer det gudomliga Årshjulet.
+  const MONTH_ARENAS = ['glaciaren', 'candy', 'storm', 'maze', 'jungle', 'volcano', 'platforms', 'stormtoppen', 'ruins', 'fortress', 'scrapyard', 'ice'];
+  const MONTH_COINS = 70;
+  const MONTH_BOSS_CHANCE = 0.12;
+  const MONTH_DIVINE_CHANCE = 0.02;
+  const MONTH_NAMES = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+  function monthBossOf(now) {
+    const m = new Date(now).getUTCMonth() + 1;
+    const boss = ROBOTS.find((r) => r.monthBoss === m);
+    return { month: m, key: new Date(now).toISOString().slice(0, 7), boss: boss.id, arena: MONTH_ARENAS[m - 1], name: MONTH_NAMES[m - 1] };
+  }
+
+  // ---------- Robotlotteriet ----------
+  // Efter en vinst snurrar hjulet (högst LOTTO_PER_DAY gånger om dagen).
+  const LOTTO_PER_DAY = 10;
+  const LOTTO = [
+    { id: 'coins20', icon: '🪙', name: '20 mynt', weight: 38 },
+    { id: 'coins60', icon: '💰', name: '60 mynt', weight: 16 },
+    { id: 'box', icon: '📦', name: 'En låda', weight: 10 },
+    { id: 'fart', icon: '⚡', name: 'Fart i nästa match', weight: 12 },
+    { id: 'kraft', icon: '💥', name: 'Dubbel skada i nästa match', weight: 12 },
+    { id: 'skold', icon: '🛡', name: 'Sköld i nästa match', weight: 11.7 },
+    { id: 'divine', icon: '🌟', name: 'En GUDOMLIG robot!', weight: 0.3 },
+  ];
+  function spinLotto(acct, today, rng) {
+    if (!acct.lotto || acct.lotto.day !== today) acct.lotto = { day: today, n: 0 };
+    if (acct.lotto.n >= LOTTO_PER_DAY) return null;
+    acct.lotto.n += 1;
+    const total = LOTTO.reduce((s, x) => s + x.weight, 0);
+    let r = rng() * total;
+    let prize = LOTTO[0];
+    for (const x of LOTTO) { if (r < x.weight) { prize = x; break; } r -= x.weight; }
+    const out = { id: prize.id, left: LOTTO_PER_DAY - acct.lotto.n };
+    if (prize.id === 'coins20') addCoins(acct, 20);
+    if (prize.id === 'coins60') addCoins(acct, 60);
+    if (prize.id === 'box') acct.boxes += 1;
+    if (['fart', 'kraft', 'skold'].includes(prize.id)) acct.nextPower = prize.id;
+    if (prize.id === 'divine') {
+      const pool = ROBOTS.filter((x) => x.rarity === 'divine' && !x.monster && !x.boss && !x.secret && !isLimited(x));
+      out.robot = pool[Math.floor(rng() * pool.length)].id;
+      addRobot(acct, out.robot);
+    }
+    return out;
+  }
+
+  // ---------- Kungen av kullen ----------
+  // Stå i mitten så länge som möjligt medan fler och fler robotar försöker knuffa bort en.
+  const HILL_TIME = 90;      // sekunder
+  const HILL_WIN = 30;       // så många sekunder på kullen = vinst
+  const HILL_COINS = 2;      // per sekund på kullen
+  const HILL_BOX_AT = 60;
 
   // ---------- Vattenlandet ----------
   // Vattenrutschkanan: styr nedför kanan, ta bubblor och undvik ringarna. Poängen ger mynt (högst
@@ -5647,6 +5731,8 @@
     { id: 'chain', icon: '🐉', name: 'Bossjägare', desc: 'Klara alla fem bossar i bossjakten.', check: (a) => count(a, 'bossjagaren') > 0 },
     { id: 'superform', icon: '⚙️', name: 'Superform', desc: 'Lås upp en robots superform.', check: (a) => (a.sf || []).length > 0 },
     { id: 'newyear', icon: '🎆', name: 'Gott nytt år', desc: 'Vinn en nyårsrobot i Nyårsstriden.', check: (a) => ['smallaren', 'konfettibot', 'raketkungen', 'tolvslaget'].some((id) => count(a, id) > 0) },
+    { id: 'hill', icon: '👑', name: 'Kullens kung', desc: 'Stå 60 sekunder på kullen i en match.', check: (a) => (a.hillBest || 0) >= 60 },
+    { id: 'monthboss', icon: '📅', name: 'Månadsjägare', desc: 'Vinn en av månadens bossar.', check: (a) => ROBOTS.some((r) => r.monthBoss && r.monthBoss <= 12 && count(a, r.id) > 0) },
     { id: 'garden', icon: '🌻', name: 'Trädgårdsmästare', desc: 'Skörda fem gånger i Robotträdgården.', check: (a) => a.stats.harvests >= 5 },
     { id: 'detective', icon: '🕵', name: 'Mästerdetektiven', desc: 'Lös tre mysterier.', check: (a) => a.stats.solved >= 3 },
     { id: 'volcano', icon: '🌋', name: 'Vulkanhjälte', desc: 'Besegra Vulkandraken på Vulkanön.', check: (a) => a.stats.volcanoBoss >= 1 },
@@ -5710,6 +5796,8 @@
       }
       if (left <= 1) acct.potionOn = null;
     }
+    // Robotlotteriets powerup gäller i nästa match.
+    if (!m.error && acct.nextPower && mode !== 'mini' && mode !== 'olympics') { m.power = acct.nextPower; acct.nextPower = null; }
     return m;
   }
   function startMatchInner(acct, robotId, mode, rng, target, now = Date.now()) {
@@ -5722,6 +5810,15 @@
       if (room === 'chest') return { error: 'Här finns en kista — öppna den!' };
       acct.selected = robotId;
       return { robot: robotId, stake: false, opp: c.opps[c.at], cave: { at: c.at, room } };
+    }
+    if (mode === 'month') {
+      const mb = monthBossOf(now);
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: mb.boss, month: mb.key, monthArena: mb.arena };
+    }
+    if (mode === 'hill') {
+      acct.selected = robotId;
+      return { robot: robotId, stake: false, opp: pickOpponent(robotId, false, rng).id, hill: true };
     }
     if (mode === 'newyear') {
       if (!isNewYear(now)) return { error: 'Nyårsstriden är bara mellan 28 december och 6 januari.' };
@@ -5982,6 +6079,7 @@
       if (babyStage(acct.baby.xp) > before) result.babyGrew = BABY_STAGES[babyStage(acct.baby.xp)].name;
     }
     if (won && match.chaos) result.coins += addCoins(acct, CHAOS_COINS);
+    if (won && !match.mini && !match.olympics) { const spin = spinLotto(acct, today, rng); if (spin) result.lotto = spin; }
     if (match.olympics !== undefined) olympicsResult(acct, match, won, result);
     if (match.champ) champResult(acct, match, won, perfect === true, result);
     if (match.ufo && won) {
@@ -6054,6 +6152,23 @@
       const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0 };
       result.coins = addCoins(acct, WORLDBOSS_FIGHT_COINS * (won ? 3 : 1));
       result.wbDmg = Math.max(0, Math.min(WORLDBOSS_FIGHT_MAX, Math.floor(Number(extra.wbDmg)) || 0));
+      return result;
+    }
+    if (match.month) {
+      const result = { won, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, month: match.month };
+      if (won) {
+        result.coins = addCoins(acct, MONTH_COINS);
+        if (rng() < MONTH_DIVINE_CHANCE) { addRobot(acct, 'arshjulet'); result.bossWon = 'arshjulet'; }
+        else if (rng() < MONTH_BOSS_CHANCE) { addRobot(acct, match.opp); result.bossWon = match.opp; }
+      }
+      return result;
+    }
+    if (match.hill) {
+      const secs = Math.max(0, Math.min(HILL_TIME, Math.floor(Number(extra.hill)) || 0));
+      const result = { won: secs >= HILL_WIN, stake: false, gained: null, lost: null, box: false, levelUps: [], bossWon: null, itemWon: null, coins: 0, hill: secs };
+      result.coins = addCoins(acct, secs * HILL_COINS);
+      if (secs >= HILL_BOX_AT) { acct.boxes += 1; result.box = true; }
+      if (secs > (acct.hillBest || 0)) { acct.hillBest = secs; result.hillBest = true; }
       return result;
     }
     if (match.newyear) {
@@ -6468,6 +6583,9 @@
       nmarket: acct.nmarket || null,
       garden: acct.garden || Array(GARDEN_PLOTS).fill(null),
       car: carView(acct),
+      lotto: acct.lotto || null,
+      nextPower: acct.nextPower || null,
+      hillBest: acct.hillBest || 0,
       sf: acct.sf || [],
       chain: acct.chain || null,
       tw: acct.tw || [],
@@ -6898,7 +7016,7 @@
     EVO_STAGES, EVO_COPIES, canEvolve, evolveRobot, evoDef, friendDef, MELT_SCRAP, FORGE, forgeItem, meltRobot,
     MAZE_COINS, mazeFor, claimMaze, RAID_COINS, RAID_MAX,
     VOLCANO_ROBOT_CHANCE, VOLCANO_BOSS_CHANCE, PET_STAGES, PET_NAMES, PET_PLAY_MS, PET_PLAY_XP, petStage, playPet,
-    isLimited, isWorldMonster, NEWYEAR_COINS, isNewYear, isMidnightNY, CHAIN_LEN, CHAIN_COINS, CHAIN_BOXES, chainBosses, SUPERFORM_COST, unlockSuperform, ARENA_OWNER_COINS, warArena, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
+    isLimited, isWorldMonster, MONTH_COINS, MONTH_NAMES, monthBossOf, LOTTO, LOTTO_PER_DAY, HILL_TIME, HILL_WIN, HILL_COINS, HILL_BOX_AT, NEWYEAR_COINS, isNewYear, isMidnightNY, CHAIN_LEN, CHAIN_COINS, CHAIN_BOXES, chainBosses, SUPERFORM_COST, unlockSuperform, ARENA_OWNER_COINS, warArena, shelfOf, TYPE_WEAPONS, TYPE_WEAPON_PRICE, typeWeaponById, buyTypeWeapon, equipTypeWeapon, CLANBOSS_HP, CLANBOSS_COINS, clanBossOf, claimClanBoss, CHAOS_COINS, BABY_COST, BABY_STAGES, babyStage, babyDef, makeBaby, STAR_WINS, starsFor, MUTATIONS, mutationById, AI_STYLE_KEYS, AI_STYLE_DEFAULT, setAiStyle, FINAL_ROUNDS, FINAL_MIN_LEAGUE, FINAL_COINS, FINAL_WIN_COINS, isFinalDay, bossInvasionAt, FUSIONS, FUSION_COST, fusionFor, fuseRobots, LEAGUE_WEEK_REWARDS, LEAGUE_DECAY, claimLeagueWeek, isWarWeekend, isSantaSeason, isChristmasEve, SANTA_RUN_MAX, SANTA_DAY_MAX, SANTA_COIN, santaDeliver, santaOpen, ESCAPE_COINS, escapeRoomFor, escapeFinish, NINJA_BELTS, NINJA_GROUND, NINJA_SPEED, ninjaCourse, ninjaMinSecs, ninjaFinish, FOSSILS_PER_DAY, BONE_PARTS, SKELETONS, fossilsFor, digFossil, wakeSkeleton, CAR_PARTS, CAR_COLORS, CAR_PAINT_COST, buyCarPart, paintCar, GARDEN_PLOTS, SEEDS, seedById, plantSeed, harvestPlot, mysteryFor, detectiveGuess, DETECTIVE_TRIES, DETECTIVE_COINS, WORLD_PRIZES, EGG_SPOTS, EGGS_PER_DAY, EGGS_TO_HATCH, HATCH_MS, eggsFor, findEgg, startHatch, claimHatch,
     SCORE_GAMES, finishScoreGame, POTIONS, potionById, brewPotion, setPotion, HELI_CHESTS, HELI_COINS, heliFor, heliChest,
     ISLAND_W, ISLAND_H, DIG_TRIES, DIG_COINS, islandFor, digIsland, NIGHT_ITEMS, NIGHT_ROLLS, nightKey, nightOffers, nightState, nightBuy, nightDice, isNight,
     CAR_COINS, finishCarRace, WATER_MAX_COINS, finishWaterSlide,

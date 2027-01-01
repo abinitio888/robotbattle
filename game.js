@@ -2506,6 +2506,8 @@ const screens = {
   aicoach: document.getElementById('screen-aicoach'),
   weapons: document.getElementById('screen-weapons'),
   newyear: document.getElementById('screen-newyear'),
+  monthboss: document.getElementById('screen-monthboss'),
+  hill: document.getElementById('screen-hill'),
   chain: document.getElementById('screen-chain'),
   superform: document.getElementById('screen-superform'),
   arenawar: document.getElementById('screen-arenawar'),
@@ -2736,7 +2738,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   // Banan slumpas lokalt för matcher mot AI — den påverkar inte ekonomin eller vem som vinner,
   // bara känslan i just den matchen, så den behöver inte vara server-synkad som i vänmatcher.
   // Monstervärlden har sin egen, fasta bana i stället för en slumpad — "en annan värld".
-  game.arena = robotById[started.match.opp] && robotById[started.match.opp].titanBoss ? arenaById.titan1 : game.worldFight ? arenaById[EXPLORE_WORLDS[game.worldFight].arena] : game.ufo ? arenaById.space : game.moonFight ? arenaById.manen : game.oceanFight ? arenaById.havet : game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : started.match.newyear ? arenaById.nyarsnatt : Shared.pickArena(Math.random);
+  game.arena = robotById[started.match.opp] && robotById[started.match.opp].titanBoss ? arenaById.titan1 : game.worldFight ? arenaById[EXPLORE_WORLDS[game.worldFight].arena] : game.ufo ? arenaById.space : game.moonFight ? arenaById.manen : game.oceanFight ? arenaById.havet : game.monster ? arenaById.direworld : game.holiday ? arenaById[game.holiday.arena] : started.match.newyear ? arenaById.nyarsnatt : started.match.monthArena ? arenaById[started.match.monthArena] : Shared.pickArena(Math.random);
   if (game.nextArena) { game.arena = game.nextArena; game.nextArena = null; }
   game.mini = started.match.mini || null;
   if (game.mini === 'sumo') game.arena = SUMO_ARENA;
@@ -2774,6 +2776,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.worldboss = started.match.worldboss || null;
   game.clanboss = started.match.clanboss || null;
   game.newyear = !!started.match.newyear;
+  game.month = started.match.month || null;
+  game.hill = null;
   game.chain = started.match.chain || null;
   game.crowd = 0;
   game.chaos = started.match.chaos ? { t: 0, rule: null, n: 0 } : null;
@@ -2785,17 +2789,17 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   game.wchallenge = started.match.wchallenge ? Shared.CHALLENGE_RULES.find((r) => r.id === started.match.wchallenge.rule) : null;
   game.arena = ruleArena(game.wchallenge, game.arena);
   // Veckans torn är svårt redan från början: våning 1 är som tornets våning 32, våning 10 som toppen.
-  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss || game.clanboss ? WORLD_TIER : game.chain ? towerTier(12 + game.chain * 5) : game.newyear ? bossTier(oppDef) : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.final ? towerTier(22 + game.final * 6) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.titanBoss ? TITAN_TIER : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss || oppDef.pastBoss || oppDef.futureBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
+  game.bossTier = game.saga ? sagaTier(game.saga) : game.champ ? towerTier(8 + game.champ.n * 3) : game.master ? MASTER_TIER : game.story ? storyTier(game.story) : game.wchallenge ? WCHALLENGE_TIER : game.event ? GIANT_TIER : game.worldboss || game.clanboss ? WORLD_TIER : game.chain ? towerTier(12 + game.chain * 5) : game.month ? towerTier(22) : game.newyear ? bossTier(oppDef) : game.cave ? caveTier(game.cave.at, game.cave.room) : game.daily ? towerTier(20) : game.final ? towerTier(22 + game.final * 6) : game.tourney ? tourneyTier(game.tourney) : game.weekly ? towerTier(30 + game.weekly * 2) : game.tower ? towerTier(game.tower) : game.boss || game.holiday ? bossTier(oppDef) : oppDef.titanBoss ? TITAN_TIER : oppDef.oceanBoss || oppDef.moonBoss || oppDef.volcanoBoss || oppDef.hauntedBoss || oppDef.pirateBoss || oppDef.jungleBoss || oppDef.pastBoss || oppDef.futureBoss ? OCEAN_TIER : oppDef.royal ? ROYAL_TIERS[oppDef.royal]
     : game.elite ? eliteTier(game.acct.level, game.champion) : null;
   const tierDef = game.bossTier && game.bossTier.hpMul ? { ...oppDef, hp: Math.round(oppDef.hp * game.bossTier.hpMul) } : oppDef;
-  const aDef = applyRule(game.wchallenge, game.event || game.worldboss || game.clanboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : tierDef); // jättebossen och världsbossen är jättestora
+  const aDef = applyRule(game.wchallenge, game.event || game.worldboss || game.clanboss ? { ...tierDef, scale: tierDef.scale * GIANT_SCALE } : game.month ? { ...tierDef, scale: tierDef.scale * 1.6 } : tierDef); // jättebossen och världsbossen är jättestora
   // Bossar byter fas när de har halva livet kvar (se updateBossEnrage).
   game.titan = !!oppDef.titanBoss;
   game.titanPhase = 0;
   game.playerComboId = started.match.robot;
   game.comboCd = 0;
   comboBuf = [];
-  game.bossPhases = !!oppDef.titanBoss || !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!game.clanboss || game.newyear || game.chain === 5 || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!oppDef.volcanoBoss || !!oppDef.hauntedBoss || !!oppDef.pirateBoss || !!oppDef.jungleBoss || !!oppDef.pastBoss || !!oppDef.futureBoss || (game.saga && !!Shared.SAGA[game.saga.ch - 1].boss) || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
+  game.bossPhases = !!oppDef.titanBoss || !!game.master || game.boss || !!game.holiday || game.event || !!game.worldboss || !!game.clanboss || game.newyear || game.chain === 5 || !!game.month || !!oppDef.oceanBoss || !!oppDef.moonBoss || !!oppDef.volcanoBoss || !!oppDef.hauntedBoss || !!oppDef.pirateBoss || !!oppDef.jungleBoss || !!oppDef.pastBoss || !!oppDef.futureBoss || (game.saga && !!Shared.SAGA[game.saga.ch - 1].boss) || !!(game.cave && game.cave.room === 'boss') || !!oppDef.royal || !!oppDef.boss || (game.story && !!Shared.STORY[game.story - 1].boss) || game.tourney === 3;
   game.online = null;
   game.fighters = null;
   const [pMim, aMim] = mimicSpecials(applyRule(game.wchallenge, pDef), aDef);
@@ -2825,6 +2829,7 @@ async function startMatch(modeOverride, monsterId, forceAi) {
     : game.worldboss ? `🌋 VÄRLDSBOSSEN · ${aDef.name}`
     : game.clanboss ? `👥 KLANBOSSEN · ${aDef.name}`
     : game.newyear ? `🎆 NYÅRSSTRIDEN · ${aDef.name}`
+    : game.month ? `📅 MÅNADENS BOSS · ${aDef.name}`
     : game.chain ? `🐉 BOSSJAKT ${game.chain}/${Shared.CHAIN_LEN} · ${aDef.name}`
     : game.chaos ? `🌀 KAOSMATCH · ${aDef.name}`
     : game.raid ? `⚔ RAID · ${game.raid}s ${aDef.name}`
@@ -2853,6 +2858,8 @@ async function startMatch(modeOverride, monsterId, forceAi) {
   setupTypeWeapon();
   if (game.chain && started.match.chainHp < 1) game.player.hp = Math.max(1, Math.round(game.player.maxHp * started.match.chainHp)); // bossjakten: ingen läkning
   announceArenaOwner();
+  if (started.match.power) applyLottoPower(started.match.power);
+  if (started.match.hill) setupHill();
   if (game.survival) spawnWave();
   game.miniOver = null;
   if (miniTeams()) setupMiniTeams();
@@ -4048,7 +4055,7 @@ function updateBossEnrage(dt) {
 function endMatch() {
   // I en kungastrid vinner laget när kungen faller, även om du själv redan ligger ner. I en
   // lagstrid när hela motståndarlaget ligger ner.
-  const won = game.miniOver ? game.miniOver === 'A' : game.team ? teamDown(teamB()) : game.allies.length ? game.ai.hp <= 0 : game.player.hp > 0;
+  const won = game.hill ? game.hill.score >= Shared.HILL_WIN : game.miniOver ? game.miniOver === 'A' : game.team ? teamDown(teamB()) : game.allies.length ? game.ai.hp <= 0 : game.player.hp > 0;
   game.phase = 'over';
   game.slowMo = 1.2;
   game.winner = won ? game.player : game.ai;
@@ -4060,6 +4067,7 @@ function endMatch() {
     jumps: game.jumps || 0, noPunch: (game.punches || 0) <= 5, lowHp: game.player.hp > 0 && game.player.hp < game.player.maxHp * 0.25,
     waves: game.survival ? game.survival.wave - 1 : 0,
     rush: game.bossrush ? game.bossrush.i + (game.ai.hp <= 0 ? 1 : 0) : 0,
+    hill: game.hill ? Math.floor(game.hill.score) : 0,
     hpLeft: game.player.maxHp ? Math.max(0, game.player.hp) / game.player.maxHp : 0,
     arena: game.arena && game.arena.id,
     wbDmg: game.worldboss || game.clanboss ? Math.round(game.ai.maxHp - Math.max(0, game.ai.hp)) : 0,
@@ -4095,6 +4103,10 @@ function fightAgain() {
     showClanBoss();
   } else if (game.chain) {
     showChain();
+  } else if (game.hill) {
+    startMatch('hill');
+  } else if (game.month) {
+    startMatch('month');
   } else if (game.newyear) {
     showNewYear();
   } else if (game.chaos) {
@@ -11123,6 +11135,127 @@ async function showArenaWar(message) {
 }
 byId('btn-arenawar-back').addEventListener('click', () => showHub());
 
+// ---------- Robotlotteriet ----------
+// Hjulet snurrar efter en vinst (servern har redan bestämt priset) och stannar på det.
+function showLottoWheel(spin) {
+  const items = Shared.LOTTO;
+  const idx = Math.max(0, items.findIndex((x) => x.id === spin.id));
+  const seg = 360 / items.length;
+  const colors = ['#3ee8ff', '#ffd93d', '#ff8a3d', '#7ee2a8', '#ff5a5a', '#7ac8ff', '#ff5ad8'];
+  const wrap = el('div', 'lotto-wrap');
+  const wheel = el('div', 'lotto-wheel');
+  wheel.style.background = `conic-gradient(${items.map((x, i) => `${colors[i % colors.length]} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ')})`;
+  items.forEach((x, i) => {
+    const lab = el('span', 'lotto-label', x.icon);
+    lab.style.transform = `rotate(${i * seg + seg / 2}deg) translateY(-92px) rotate(${-(i * seg + seg / 2)}deg)`;
+    wheel.append(lab);
+  });
+  const prize = items[idx];
+  const text = el('div', 'lotto-text', '🎲 Robotlotteriet snurrar...');
+  wrap.append(el('div', 'lotto-pointer', '▼'), wheel, text);
+  wrap.addEventListener('click', () => wrap.remove());
+  document.body.append(wrap);
+  // Pilen sitter högst upp: vrid hjulet så att prisets mitt hamnar där.
+  const end = 360 * 5 + (360 - (idx * seg + seg / 2)) + (Math.random() * 0.6 - 0.3) * seg;
+  requestAnimationFrame(() => requestAnimationFrame(() => { wheel.style.transform = `rotate(${end}deg)`; }));
+  setTimeout(() => {
+    const bot = spin.robot && robotById[spin.robot];
+    text.textContent = `${prize.icon} ${bot ? `GUDOMLIG ROBOT: ${bot.name}!` : prize.name}${spin.left ? ` · ${spin.left} snurr kvar i dag` : ' · inga snurr kvar i dag'}`;
+    if (bot) celebrate('🌟 LOTTERIETS STORVINST!', `${bot.name} är din!`, true);
+    Sound.quest && Sound.quest();
+  }, 3200);
+  setTimeout(() => wrap.remove(), 6500);
+}
+const LOTTO_POWER_SECS = 14; // räcker genom introt och en bra bit in i matchen
+function applyLottoPower(kind) {
+  const p = game.player;
+  const pu = POWERUPS[kind];
+  if (!p || !pu) return;
+  if (kind === 'fart') p.speedT = LOTTO_POWER_SECS;
+  if (kind === 'kraft') p.powerT = LOTTO_POWER_SECS;
+  if (kind === 'skold') { p.shieldT = 8; p.invuln = Math.max(p.invuln, 8); }
+  hud.arena.textContent += ` · 🎲 Lotteriet: ${pu.icon} ${pu.name}!`;
+}
+
+// ---------- Kungen av kullen ----------
+const HILL_R = 100;
+function setupHill() {
+  game.hill = { score: 0, t: 0, spawnT: 12, respawn: [] };
+  game.team = 1;
+  game.player.side = 'A';
+  game.allies = [];
+  game.ai.side = 'B';
+  game.foes = [];
+  hud.nameAi.textContent = `👑 KUNGEN AV KULLEN · stå i ringen i mitten!`;
+}
+function hillFoe() {
+  const pool = ROBOTS.filter((r) => !r.monster && !r.boss && !Shared.isLimited(r) && r.rarity !== 'divine' && r.id !== 'wildcard');
+  const def = pool[Math.floor(Math.random() * pool.length)];
+  const side = Math.random() < 0.5 ? 1 : -1;
+  const f = new Fighter(def, side > 0 ? W * 0.92 : W * 0.08, -side);
+  f.side = 'B';
+  f.z = rand(-DEPTH * 0.6, DEPTH * 0.6);
+  return { f, brain: makeBrain(skillForLevel(Math.min(SKILL_MAX_LEVEL, game.acct.level + 2))) };
+}
+function updateHill(dt) {
+  const h = game.hill;
+  const p = game.player;
+  h.t += dt;
+  const cx = W / 2;
+  const on = !p.dead && Math.hypot(p.x - cx, p.z * 1.4) < HILL_R && p.y > FLOOR - 160;
+  if (on) h.score += dt;
+  h.on = on;
+  // Ringen i mitten: guld när man står där, annars vit.
+  for (let i = 0; i < 2; i++) {
+    const a = Math.random() * Math.PI * 2;
+    game.particles.push({ x: cx + Math.cos(a) * HILL_R, y: FLOOR - 3, z: (Math.sin(a) * HILL_R) / 1.4, vx: 0, vy: -30, vz: 0, life: 0.5, max: 0.5, color: on ? '#ffd93d' : '#ffffff', float: true });
+  }
+  // Fler och fler robotar: en till var 12:e sekund (högst fyra åt gången), och de som faller kommer tillbaka.
+  h.spawnT -= dt;
+  if (h.spawnT <= 0 && game.foes.length < 3) {
+    h.spawnT = 12;
+    game.foes.push(hillFoe());
+    game.superBanner = { name: '👑 EN ROBOT TILL VILL HA KULLEN!', t: 1.4, mine: false };
+  }
+  if (game.ai.dead && !h.aiBack) h.aiBack = 3;
+  if (h.aiBack != null) { h.aiBack -= dt; if (h.aiBack <= 0) { const n = hillFoe(); game.ai = n.f; game.brain = n.brain; h.aiBack = null; } }
+  for (const x of game.foes) if (x.f.dead) x.gone = (x.gone || 0) + dt;
+  game.foes = game.foes.filter((x) => !(x.gone > 2));
+  const left = Math.max(0, Shared.HILL_TIME - h.t);
+  hud.nameAi.textContent = `👑 KULLEN · ${Math.floor(h.score)} s på kullen${on ? ' 👑' : ''} · ${Math.ceil(left)} s kvar`;
+  if (p.dead || left <= 0) endMatch();
+}
+function showHill() {
+  if (!game.acct) return;
+  game.phase = 'hill';
+  showScreen('hill');
+  byId('hill-status').textContent = '';
+  byId('hill-body').replaceChildren(
+    el('p', 'hint', `Stå i den gyllene ringen mitt på banan så länge du kan! Fler och fler robotar försöker knuffa bort dig. Matchen är ${Shared.HILL_TIME} sekunder — eller tills du faller. ${Shared.HILL_WIN} sekunder på kullen är en vinst, varje sekund ger ${Shared.HILL_COINS} 🪙 och ${Shared.HILL_BOX_AT} sekunder ger en låda.`),
+    el('p', 'xmas-count', `👑 Ditt rekord: ${game.acct.hillBest || 0} sekunder`),
+    worldButton(`👑 Spela med ${myDef(robotById[game.selectedId]).name}`, () => { showHub(); startMatch('hill'); }),
+  );
+}
+byId('btn-hill-back').addEventListener('click', () => showHub());
+
+// ---------- Månadens boss ----------
+function showMonthBoss() {
+  if (!game.acct) return;
+  game.phase = 'monthboss';
+  showScreen('monthboss');
+  byId('monthboss-status').textContent = '';
+  const mb = Shared.monthBossOf(Date.now());
+  const def = robotById[mb.boss];
+  const box = byId('monthboss-body');
+  box.replaceChildren(
+    el('p', 'xmas-count', `📅 Månadens boss i ${mb.name}: ${def.name}!`),
+    createCard(def, {}),
+    el('p', 'hint', `En ny jätteboss varje månad, på sin egen bana (${Shared.arenaById[mb.arena].name}). Vinn så får du ${Shared.MONTH_COINS} 🪙 — och ibland följer ${def.name} med dig hem. Mycket sällan kommer det gudomliga Årshjulet! Nästa månad kommer en ny boss.${invCount(mb.boss) ? ` ✓ Du har redan ${def.name}.` : ''}`),
+    worldButton(`⚔ Slåss mot ${def.name} med ${myDef(robotById[game.selectedId]).name}`, () => { showHub(); startMatch('month'); }),
+  );
+}
+byId('btn-monthboss-back').addEventListener('click', () => showHub());
+
 // ---------- Robotrace ----------
 // Fyra robotar springer från vänster till mållinjen längst till höger. Lådor hoppar man över,
 // höga väggar och pelare går man runt, studsmattor skjuter en högt och lava bränner. Slag gör
@@ -11907,15 +12040,17 @@ const STATIONS = [
   { id: 'league', name: 'Ligan', emoji: '🎖', color: '#3ee8ff', x: 850, z: 120, hall: 'hall-compete' },
   { id: 'final', name: 'Söndagsfinalen', emoji: '🏟', color: '#ffd93d', x: 850, z: 120, hall: 'hall-compete' },
   { id: 'aicoach', name: 'AI-tränaren', emoji: '🧠', color: '#7ac8ff', x: 600, z: -120, hall: 'hall-mine' },
+  { id: 'monthboss', name: 'Månadens boss', emoji: '📅', color: '#bfe8ff', x: 2750, z: 120, hall: 'hall-adventure', isNew: true },
+  { id: 'hill', name: 'Kungen av kullen', emoji: '👑', color: '#ffd93d', x: 850, z: 120, hall: 'hall-compete', isNew: true },
   { id: 'newyear', name: 'Nyårsstriden', emoji: '🎆', color: '#ff5ad8', x: 2050, z: 120, newyearOnly: true, isNew: true },
   { id: 'chain', name: 'Bossjakten', emoji: '🐉', color: '#ff3b5a', x: 2750, z: 120, hall: 'hall-adventure', isNew: true },
   { id: 'superform', name: 'Superformen', emoji: '⚙️', color: '#ff5ad8', x: 2750, z: 120, hall: 'hall-workshop', isNew: true },
   { id: 'arenawar', name: 'Arenakriget', emoji: '🚩', color: '#ff8a3d', x: 850, z: 120, hall: 'hall-compete', isNew: true },
-  { id: 'weapons', name: 'Vapenkammaren', emoji: '🔨', color: '#ff8a3d', x: 2750, z: 120, hall: 'hall-workshop', isNew: true },
-  { id: 'chaos', name: 'Kaosmatchen', emoji: '🌀', color: '#ff5ad8', x: 850, z: 120, hall: 'hall-compete', isNew: true },
-  { id: 'clanboss', name: 'Klanbossen', emoji: '👥', color: '#b388ff', x: 850, z: 120, hall: 'hall-compete', isNew: true },
-  { id: 'nursery', name: 'Robotbarnkammaren', emoji: '🍼', color: '#ff9ad8', x: 600, z: -120, hall: 'hall-mine', isNew: true },
-  { id: 'shelf', name: 'Pokalhyllan', emoji: '🏆', color: '#ffd93d', x: 600, z: -120, hall: 'hall-mine', isNew: true },
+  { id: 'weapons', name: 'Vapenkammaren', emoji: '🔨', color: '#ff8a3d', x: 2750, z: 120, hall: 'hall-workshop' },
+  { id: 'chaos', name: 'Kaosmatchen', emoji: '🌀', color: '#ff5ad8', x: 850, z: 120, hall: 'hall-compete' },
+  { id: 'clanboss', name: 'Klanbossen', emoji: '👥', color: '#b388ff', x: 850, z: 120, hall: 'hall-compete' },
+  { id: 'nursery', name: 'Robotbarnkammaren', emoji: '🍼', color: '#ff9ad8', x: 600, z: -120, hall: 'hall-mine' },
+  { id: 'shelf', name: 'Pokalhyllan', emoji: '🏆', color: '#ffd93d', x: 600, z: -120, hall: 'hall-mine' },
   { id: 'santa', name: 'Tomtens verkstad', emoji: '🎅', color: '#d81b3a', x: 1300, z: 120, xmasOnly: true, isNew: true },
   { id: 'ski', name: 'Skidbacken', emoji: '⛷', color: '#bfe4ff', x: 3300, z: -120, hall: 'hall-games', isNew: true },
   { id: 'ninja', name: 'Ninjaskolan', emoji: '🥷', color: '#d81b3a', x: 3300, z: -120, hall: 'hall-games', isNew: true },
@@ -11950,6 +12085,8 @@ const STATION_HINT = {
   aicoach: 'lär din robot hur den ska slåss själv',
   weapons: 'supervapen för varje typ — tryck R i matchen',
   newyear: 'slå Raketkungen bland fyrverkerierna',
+  monthboss: 'en ny jätteboss varje månad',
+  hill: 'stå i mitten så länge du kan!',
   chain: 'fem bossar i rad utan att läka',
   superform: 'fem stjärnor? Lås upp robotens superform',
   arenawar: 'vilken klan äger vilken bana?',
@@ -12277,6 +12414,8 @@ function enterStation(id) {
     case 'aicoach': showAiCoach(); break;
     case 'weapons': showWeapons(); break;
     case 'newyear': showNewYear(); break;
+    case 'monthboss': showMonthBoss(); break;
+    case 'hill': showHill(); break;
     case 'chain': showChain(); break;
     case 'superform': showSuperform(); break;
     case 'arenawar': showArenaWar(); break;
@@ -13006,6 +13145,17 @@ function showResult() {
     const name = robotById[Shared.clanBossOf(game.clanboss)].name;
     byId('result-title').textContent = r.cbKilled ? 'KLANBOSSEN FÖLL!' : r.won ? 'WOW, DU VANN!' : 'BRA KÄMPAT!';
     text = r.wbDmg ? `Du gjorde ${r.wbDmg} skada på klanbossen ${name}. Hela klanen hjälps åt!` : `Din klan har redan fällt ${name} den här veckan.`;
+  } else if (game.month) {
+    byId('result-title').textContent = r.won ? 'MÅNADENS BOSS BESEGRAD!' : 'BRA KÄMPAT!';
+    text = r.won ? `📅 Du besegrade ${game.ai.def.name}! +${Shared.MONTH_COINS} 🪙.` : `${game.ai.def.name} var för stark. Försök igen!`;
+    if (r.bossWon) {
+      const bot = robotById[r.bossWon];
+      text += ` Och ${bot.name} följer med dig hem!`;
+      rewardItem(`${bot.name.toUpperCase()} ÄR DIN!`, bot, { isNew: invCount(r.bossWon) === 1, n: invCount(r.bossWon) });
+    }
+  } else if (game.hill) {
+    byId('result-title').textContent = r.won ? 'KUNGEN AV KULLEN!' : 'KNUFFAD AV KULLEN!';
+    text = `👑 Du stod ${r.hill || 0} sekunder på kullen! +${r.coins || 0} 🪙.${r.box ? ' Och en låda!' : ''}${r.hillBest ? ' 🏆 Nytt rekord!' : ''}${r.won ? '' : ` Stå ${Shared.HILL_WIN} sekunder för att vinna.`}`;
   } else if (game.newyear) {
     byId('result-title').textContent = r.won ? 'GOTT NYTT ÅR!' : 'BRA KÄMPAT!';
     text = r.won ? `🎆 Du besegrade Raketkungen! +${Shared.NEWYEAR_COINS} 🪙.` : 'Raketkungen var för stark. Försök igen — och se upp för fyrverkerierna!';
@@ -13227,6 +13377,7 @@ function showResult() {
   if (r.petGrew) { text += ` 🐾 Ditt husdjur växte och blev ${r.petGrew}!`; celebrate('🐾 HUSDJURET VÄXTE!', `Nu är det ${r.petGrew} — och slåss ännu hårdare!`, true); }
   if (r.babyGrew) { text += ` 🍼 ${game.acct.baby ? game.acct.baby.name : 'Robotungen'} växte och är nu "${r.babyGrew}"!`; celebrate('🍼 UNGEN VÄXTE!', `Nu är den ${r.babyGrew.toLowerCase()} och starkare!`, true); }
   if (r.cbKilled) { text += ' 👥 Du gav klanbossen det sista slaget! Hämta priset i Klanbossens rum.'; celebrate('👥 KLANBOSSEN FÖLL!', 'Hämta priset i Klanbossens rum!', true); }
+  if (r.lotto) setTimeout(() => showLottoWheel(r.lotto), 900);
   if (r.arenaBonus) text += ` 🚩 Din klan äger banan: +${r.arenaBonus} 🪙.`;
   if (game.chaos && r.won) text += ` 🌀 Du överlevde kaoset! +${Shared.CHAOS_COINS} 🪙.`;
   if (r.finalWon) { text += ` 🏟 DU VANN SÖNDAGSFINALEN! +${Shared.FINAL_WIN_COINS} 🪙, en guldlåda och två lådor — och en pokal i ditt hem!`; celebrate('🏟 SÖNDAGSMÄSTARE!', 'Pokalen står i ditt hem!', true); }
@@ -14600,7 +14751,7 @@ function update(dt) {
 
   const { player, ai } = game;
   if (!player || game.phase === 'menu' || game.phase === 'select' || game.phase === 'auth'
-    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'final' || game.phase === 'aicoach' || game.phase === 'weapons' || game.phase === 'newyear' || game.phase === 'chain' || game.phase === 'superform' || game.phase === 'arenawar' || game.phase === 'chaos' || game.phase === 'clanboss' || game.phase === 'nursery' || game.phase === 'shelf' || game.phase === 'fusion' || game.phase === 'league' || game.phase === 'santa' || game.phase === 'ski' || game.phase === 'ninja' || game.phase === 'escape' || game.phase === 'dragon' || game.phase === 'museum' || game.phase === 'archery' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
+    || game.phase === 'friend' || game.phase === 'box' || game.phase === 'world' || game.phase === 'trade' || game.phase === 'shop' || game.phase === 'teleport' || game.phase === 'clan' || game.phase === 'xmas' || game.phase === 'wboss' || game.phase === 'cave' || game.phase === 'quiz' || game.phase === 'friends' || game.phase === 'fishing' || game.phase === 'defense' || game.phase === 'treasure' || game.phase === 'cards' || game.phase === 'rocket' || game.phase === 'olympics' || game.phase === 'codes' || game.phase === 'bank' || game.phase === 'zoo' || game.phase === 'wheel' || game.phase === 'school' || game.phase === 'secret' || game.phase === 'evolab' || game.phase === 'forge' || game.phase === 'portal' || game.phase === 'hall' || game.phase === 'final' || game.phase === 'aicoach' || game.phase === 'weapons' || game.phase === 'newyear' || game.phase === 'monthboss' || game.phase === 'hill' || game.phase === 'chain' || game.phase === 'superform' || game.phase === 'arenawar' || game.phase === 'chaos' || game.phase === 'clanboss' || game.phase === 'nursery' || game.phase === 'shelf' || game.phase === 'fusion' || game.phase === 'league' || game.phase === 'santa' || game.phase === 'ski' || game.phase === 'ninja' || game.phase === 'escape' || game.phase === 'dragon' || game.phase === 'museum' || game.phase === 'archery' || game.phase === 'carshop' || game.phase === 'football' || game.phase === 'police' || game.phase === 'garden' || game.phase === 'space' || game.phase === 'detective' || game.phase === 'island' || game.phase === 'hatchery' || game.phase === 'circus' || game.phase === 'lab' || game.phase === 'heli' || game.phase === 'nightmarket' || game.phase === 'boat' || game.phase === 'pethome' || game.phase === 'carRace' || game.phase === 'water' || game.phase === 'saga' || game.phase === 'champ' || game.phase === 'metro' || game.phase === 'maze' || game.phase === 'questboard' || game.phase === 'tower' || game.phase === 'teampick' || game.phase === 'tourneypick' || game.phase === 'tops' || game.phase === 'album' || game.phase === 'daily' || game.phase === 'story' || game.phase === 'survival' || game.phase === 'minigames' || game.phase === 'editor' || game.phase === 'wchallenge' || game.phase === 'masters' || game.phase === 'bossrush' || game.phase === 'home' || game.phase === 'bygge' || game.phase === 'mimikbuild' || game.phase === 'travel' || game.phase === 'royals') return;
 
   if (game.online) {
     updateFriendMatch(dt);
@@ -14681,6 +14832,7 @@ function update(dt) {
     const beaten = game.team ? teamDown(teamB()) : ai.hp <= 0;
     if (miniTeams() || isRaceMini()) { if (fighting && game.miniOver) endMatch(); }
     else if (game.training) updateTraining(dt);
+    else if (fighting && game.hill) updateHill(dt);
     else if (fighting && game.survival && beaten && !player.dead) nextWave();
     else if (fighting && game.bossrush && beaten && !player.dead && game.bossrush.i < Shared.BOSSRUSH.length - 1) nextRushBoss();
     else if (fighting && (lost || beaten)) endMatch();

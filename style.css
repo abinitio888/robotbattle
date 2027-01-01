@@ -1438,3 +1438,10 @@ button.linklike, button.linklike:hover:not(:disabled) {
 .arenawar-tile b { color: #fff; font-size: 13px; }
 .arenawar-tile.taken { border-color: #ff8a3d; }
 .arenawar-tile.mine { border-color: #7ee2a8; box-shadow: 0 0 12px rgba(126, 226, 168, 0.5); }
+
+/* Robotlotteriet */
+.lotto-wrap { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(4, 8, 18, 0.72); cursor: pointer; }
+.lotto-pointer { color: #ffd93d; font-size: 34px; text-shadow: 0 0 10px #ffd93d; margin-bottom: -10px; z-index: 1; }
+.lotto-wheel { position: relative; width: 240px; height: 240px; border-radius: 50%; border: 6px solid #ffd93d; box-shadow: 0 0 30px rgba(255, 217, 61, 0.5); transition: transform 3s cubic-bezier(0.15, 0.7, 0.2, 1); }
+.lotto-label { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; font-size: 26px; display: flex; align-items: center; justify-content: center; }
+.lotto-text { margin-top: 18px; font-size: 20px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff5ad8; text-align: center; padding: 0 16px; }
